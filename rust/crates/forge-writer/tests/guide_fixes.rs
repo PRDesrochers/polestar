@@ -39,6 +39,28 @@ fn assert_warning(tip: &str) {
 	assert!(tip.ends_with(ESCORT), "a replacement tip must retain the combat order and escort/ambusher advice: {tip}");
 }
 
+// #7078: the forge door and the basement note are two records. In one record the writer placed the door and never the note.
+#[test]
+fn sunnyglade_forge_gets_its_door_and_its_basement_note_7078() {
+	let file = "forever/horde/40-50/01b-riverglades.guide";
+	let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
+	let all = document("data/guide-fixes.json");
+	let records = json!({ "fixes": all["fixes"].as_array().unwrap().iter().filter(|r| r["issue"] == 7078).collect::<Vec<_>>() });
+	let seed = std::fs::read_to_string(root.join("forge/seed/guides").join(file)).unwrap().replace("\r\n", "\n");
+	// The seed carries both since the hand edit; the writer's input before the records has neither.
+	let door = "  keep door Enter the forge before heading down to the basement.\n";
+	let note = " -- In the basement of Sunnyglade's forge. Take the stairs down from the entrance.";
+	assert!(seed.contains(door) && seed.contains(note));
+	let mut tree = BTreeMap::from([(file.to_string(), seed.replacen(door, "", 1).replacen(note, "", 1))]);
+	let write = |tree: &mut BTreeMap<String, String>| apply(tree, &[file.into()], &HashSet::from([97884]), Some("Horde"), Records { places: None, guide_fixes: Some(&records) }, None);
+	let rows = write(&mut tree);
+	assert!(rows.len() == 2 && rows.iter().all(|r| r.state == "applied"), "{rows:?}");
+	assert_eq!(tree[file], seed);
+	let again = write(&mut tree);
+	assert!(again.iter().all(|r| r.state == "redundant"), "{again:?}");
+	assert_eq!(tree[file], seed);
+}
+
 #[test]
 fn riverglades_old_rot_chum_hand_in_waits_for_the_harpoon() {
 	let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");

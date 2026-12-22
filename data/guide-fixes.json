@@ -26376,6 +26376,24 @@
 			"issue": 7079
 		},
 		{
+			"id": "7078-sunnyglade-forge-note",
+			"at": {
+				"quest": 97884,
+				"goal": "objective",
+				"objective": 1,
+				"guide": "forever/horde/40-50/01b-riverglades"
+			},
+			"goalNote": "In the basement of Sunnyglade's forge. Take the stairs down from the entrance.",
+			"note": "The book is downstairs.",
+			"source": [
+				{
+					"kind": "client",
+					"ref": "Object 668295 in Sunnyglade."
+				}
+			],
+			"issue": 7078
+		},
+		{
 			"id": "7078-sunnyglade-forge",
 			"at": {
 				"quest": 97884,
@@ -26389,8 +26407,7 @@
 					"reason": "Enter the forge before heading down to the basement."
 				}
 			},
-			"goalNote": "In the basement of Sunnyglade's forge. Take the stairs down from the entrance.",
-			"note": "Approach the door at 45.68,51.19 only while outdoors. The book is downstairs.",
+			"note": "Approach the door at 45.68,51.19 only while outdoors.",
 			"source": [
 				{
 					"kind": "client",
