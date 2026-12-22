@@ -1253,9 +1253,9 @@ test('the release data: Death to the Dragonmaw (#2256) and Open the Maw (#2437) 
 });
 
 // bsolca (#3102): Bloodpetal Poison's goal named the Workers, Reavers and Hive Guards for the Gorishi Sting; players'
-// recordings tick the line only on Wasps and Stingers.
-test('Gorishi Sting is not dropped by the Gorishi Workers, Reavers or Hive Guards (#3102)', () => {
-	assert.deepEqual(corrections.items[22435].removeDrops, { npc: [6552, 6553, 10040] });
+// recordings tick the line only on Wasps and Stingers. xaring (#7202): nor do the Tunnelers drop it.
+test('Gorishi Sting is not dropped by the Gorishi Workers, Reavers, Tunnelers or Hive Guards (#3102, #7202)', () => {
+	assert.deepEqual(corrections.items[22435].removeDrops, { npc: [6552, 6553, 6555, 10040] });
 });
 
 // Soggy (#3235): The Super Snapper FX read "Kill Gammerita (elite)"; the snapshot comes from using the camera on her.

@@ -885,6 +885,7 @@
 			"npc": [
 				6552,
 				6553,
+				6555,
 				10040
 			]
 		},
@@ -896,9 +897,17 @@
 			{
 				"kind": "in-game-check",
 				"ref": "#3102 (bsolca, 0.4.1.1): stings from the Wasps and the Hive Queen only; none from the Workers, Reavers and Hive Guard killed"
+			},
+			{
+				"kind": "in-game-check",
+				"ref": "#7202 (xaring, 0.5.0.3): Gorishi Tunnelers (6555) do not drop the sting; the report's goal stood at 7/8"
+			},
+			{
+				"kind": "recording",
+				"ref": "data/codex/recorded.json: 28 recorded loots of Gorishi Tunnelers (6555) without a sting; the Wasps' 58 have it (5 people)"
 			}
 		],
-		"note": "Gorishi Sting (Bloodpetal Poison, 9052): the Wasps and Stingers drop it, the Hive Queen too. pfQuest and CMaNGOS list the Workers, Reavers and Hive Guards at 15-30% as well, a template the game does not follow (#3102)."
+		"note": "Gorishi Sting (Bloodpetal Poison, 9052): the Wasps and Stingers drop it, the Hive Queen too. pfQuest and CMaNGOS list the Workers, Reavers, Tunnelers and Hive Guards at 15-30% as well, a template the game does not follow (#3102, #7202)."
 	},
 	"6256": {
 		"removeVendors": [5163],
