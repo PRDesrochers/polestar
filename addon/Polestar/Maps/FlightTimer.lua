@@ -7,7 +7,8 @@
 -- (CharState().flightTimes, learned on every landing at the destination),
 -- otherwise an estimate from the travel data: the shortest chain of known
 -- flight legs at gryphon speed. Estimates show with a "≈" ("~" in a face
--- without it: Theme.Approx, #1906).
+-- without it: Theme.Approx, #1906). On the open flight map each destination's
+-- tooltip says the same time before the flight is picked (#1981).
 --
 -- Its look (size, width, type, outline, the bar's thickness and colour, the
 -- time as time left or percent, the ground) and whether it shows in a fight
@@ -384,6 +385,42 @@ local function resolve(id, name)
 	return id, nodeName(id, name and (name:match("^([^,]+),") or name))
 end
 
+-- The flight map's own tooltip of a destination (TaxiFrame's TaxiButton<i>: its
+-- name and price) gets the flight's time: the one flown before, else the
+-- estimate. The button's script is hooked, never replaced, and the line is
+-- added after the game's; nothing for the node the player is at or one with no
+-- flight. With the flight timer off (or in Lite Mode, or Polestar hidden)
+-- there is none.
+local function addTime(button, slot)
+	if (ns.LiteMode and ns.LiteMode()) or ns.Hidden() or not ns.Get("maps.flightTimer") then return end
+	local dest, tip = slots[slot], GameTooltip
+	if not (dest and current and tip) or (tip.IsForbidden and tip:IsForbidden()) or tip:GetOwner() ~= button then return end
+	if TaxiNodeGetType and TaxiNodeGetType(slot) ~= "REACHABLE" then return end
+	local seconds, source = Maps.FlightSeconds(current[1], dest[1], current[2], dest[2])
+	if not seconds then return end
+	local text = Maps.FormatTime(seconds)
+	-- Drawn in the tooltip's font, the client's (as Maps/TravelPins.lua).
+	if source == "estimate" then
+		text = ns.Theme.Approx(GameTooltipText and GameTooltipText.GetFont and GameTooltipText:GetFont() or STANDARD_TEXT_FONT) .. text
+	end
+	local r, g, b = ns.Theme.Color("textDim")
+	ns.Hooks.AddLine(tip, L["In flight"], text, r, g, b, ns.Theme.Color("text"))
+	ns.Theme.TipDots(tip)
+	tip:Show()
+end
+
+local hooked = {}
+local function hookButtons()
+	if ns.GamepadUI() then return end
+	for i = 1, NumTaxiNodes and NumTaxiNodes() or 0 do
+		local b = _G["TaxiButton" .. i]
+		if b and not hooked[b] then
+			hooked[b] = true
+			b:HookScript("OnEnter", ns.Hook("hook TaxiButton FlightTimer", function(self) addTime(self, i) end))
+		end
+	end
+end
+
 ns.RegisterEvent("TAXIMAP_OPENED", function()
 	for k in pairs(slots) do slots[k] = nil end
 	local cid, cname = Client.TaxiCurrent()
@@ -394,6 +431,8 @@ ns.RegisterEvent("TAXIMAP_OPENED", function()
 			if name then slots[i] = { resolve(id, name) } end
 		end
 	end
+	-- The map makes its buttons in the same event.
+	ns.After(0, hookButtons)
 end)
 
 local function onTake(slot)

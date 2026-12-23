@@ -8976,7 +8976,9 @@ them makes a frame or loads data until it's on. The icon layers (dungeon
 entrances, flight masters `maps.taxiPins`, docks `maps.dockPins`, inns
 `maps.innPins`, NPC services `maps.servicePins`, and `maps.travelMinimap` for
 the minimap) default to off. The
-flight timer and the instance tracker are set under Quality of Life.
+flight timer and the instance tracker are set under Quality of Life. While
+`maps.flightTimer` is on, a destination's tooltip on the open flight map
+(TaxiFrame) also says the flight's time (`Maps.FlightSeconds`, #1981).
 
 - Spawn markers for your quests (`mobMarkers.*`, on for a new install and off
   for a profile from before them, migration `mobMarkersOff`;
