@@ -25649,6 +25649,29 @@
 			"issue": 6748
 		},
 		{
+			"id": "7234-raging-owlbeasts-tip",
+			"faction": "Horde",
+			"at": {
+				"quest": 4521,
+				"goal": "objective",
+				"objective": 1,
+				"guide": "forever/horde/50-60/03-winterspring"
+			},
+			"tip": "Raging Owlbeasts (54-56) roam the hills north-west of Everlook. Circle the marked spots and pull them one at a time. Keep away from Ursius, a level 56 elite at the loop's eastern side.",
+			"note": "#7234: the tip sent players along the western slope, where few of the owlbeasts are. The loop now circles the hills where players killed them (data/places.json, horde-winterspring-raging-owlbeasts).",
+			"source": [
+				{
+					"kind": "recording",
+					"ref": "data/recorded/quests.json, quest 4521 objective 1 (trusted, 6 players): the kills are between 55,32.71 and 60.46,29.81 on map 1452, none by 51.32,33.83"
+				},
+				{
+					"kind": "client",
+					"ref": "forever-db/data/npc.jsonl and spawn.jsonl: Raging Owlbeast (7451) is level 54 to 56; Ursius (10806) is level 56, rank 1, at 60.92,32.9 on map 1452"
+				}
+			],
+			"issue": 7234
+		},
+		{
 			"id": "6979-badlands-supplies-and-studies-tip",
 			"faction": "Horde",
 			"at": {

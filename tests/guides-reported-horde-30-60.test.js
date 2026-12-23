@@ -4121,3 +4121,27 @@ test('Badlands (#6836, #6979) tracks the supplies and both rubbings separately',
 		['use', 3, 1418, 28.85, 60.4],
 	]);
 });
+
+// #7234 (bron, 0.5.1 Beta): the Raging Owlbeast step (4521.1) searched two points on Winterspring's western slope, so
+// the area on the map left out most of the spawns. The loop circles the hills where players' recordings place the kills.
+test('Winterspring (#7234): the Raging Owlbeast loop in data/places.json passes the places where players killed them', () => {
+	const read = (file) => JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', file), 'utf8'));
+	const place = read('places.json').places.find((p) => p.quest === 4521 && p.objective === 1 && p.faction === 'Horde');
+	const loop = place.path.points;
+	assert.equal(place.path.map, 1452);
+	// Winterspring is 7100 by 4733 yd (TravelData.lua), so a map percent is 71 by 47.33 yd.
+	const yd = ([x, y]) => [x * 71, y * 47.33];
+	const toLeg = (p, a, b) => {
+		const [[px, py], [ax, ay], [bx, by]] = [p, a, b].map(yd);
+		const [dx, dy] = [bx - ax, by - ay];
+		const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy)));
+		return Math.hypot(px - ax - t * dx, py - ay - t * dy);
+	};
+	const away = (p) => Math.min(...loop.map((a, i) => toLeg(p, a, loop[(i + 1) % loop.length])));
+	const recorded = read('recorded/quests.json')['4521'] || read('recorded/quests.json').quests['4521'];
+	const spots = recorded.objectives.find((o) => o.line === 1).at.value.map((s) => [s.x, s.y]);
+	assert.ok(spots.length >= 5, 'the recordings place the kills');
+	const near = spots.filter((p) => away(p) <= 60);
+	assert.ok(near.length >= spots.length * 0.7, `${near.length} of ${spots.length} recorded places within 60 yd of the loop`);
+	assert.ok(away([60.92, 32.9]) >= 90, 'clear of Ursius (10806, elite)');
+});

@@ -42,7 +42,8 @@ test('Horde 50-60/02-felwood: pure Kalimdor, Emerald Sanctuary turn-ins + one-pa
 test('Horde 50-60/03-winterspring: safe loops on 4521.1/8461, Bloodvenom -> Ratchet -> Camp Mojache -> TB, optional Morrowgrain, defers 5082/87346 to 04', () => {
 	const g02 = readGuide('horde/50-60/02-felwood.guide');
 	const g03 = readGuide('horde/50-60/03-winterspring.guide');
-	assert.match(g03, /goto 51\.32,33\.83 map 1452 r 30/);
+	// The loop's own points are pinned with their record (#7234); this one is on it before and after the next build.
+	assert.match(g03, /goto 54\.89,31\.57 map 1452 /);
 	assert.match(g02, /goto 60\.9,8\.42 map 1448 r 30/);
 	assert.match(g03, /\bturnin 4521\b/);
 	assert.match(g02, /\bturnin 8461\b/);

@@ -6025,22 +6025,47 @@
 				"frame": "era",
 				"points": [
 					[
-						51.32,
-						33.83
+						58.34,
+						34.44
+					],
+					[
+						56.63,
+						32.11
 					],
 					[
 						54.89,
 						31.57
+					],
+					[
+						55.54,
+						28.59
+					],
+					[
+						58.73,
+						27.97
+					],
+					[
+						60.63,
+						29.94
 					]
 				]
 			},
-			"note": "Wild Guardians: western slope loop north of Lake Kel'Theril for Raging Owlbeasts, clear of dense packs.",
+			"note": "Wild Guardians: 15 Raging Owlbeasts. The loop had two points at the western edge, 51.32,33.83 and 54.89,31.57, with 3 of the 19 spawns within 60 yd of it, so the area on the map left out most of them. It now circles the hills north-west of Everlook, where players killed them: 14 of the 19 spawns are within 60 yd of it. Every point is a Raging Owlbeast spawn. It leaves out the lone spawn at 51.32,33.83 and stays about 100 yd from Ursius (10806) at 60.92,32.9.",
 			"source": [
 				{
+					"kind": "recording",
+					"ref": "data/recorded/quests.json, quest 4521 objective 1 (trusted, 6 players): 9 places on map 1452 from 55,32.71 to 60.46,29.81, none by 51.32,33.83; 7 of the 9 are within 60 yd of the loop"
+				},
+				{
 					"kind": "client",
-					"ref": "Raging Owlbeast (7451) loop points 51.32,33.83 and 54.89,31.57 pass pack checks cleanly in the game data."
+					"ref": "forever-db/data/spawn.jsonl: 19 spawns of Raging Owlbeast (7451), 16 of them east of 55 on map 1452"
+				},
+				{
+					"kind": "in-game-check",
+					"ref": "#7234 (bron, Orc Hunter 54): the area on the map does not cover all the spawn points"
 				}
-			]
+			],
+			"issue": 7234
 		},
 		{
 			"id": "horde-winterspring-frostfire-den-watchers",

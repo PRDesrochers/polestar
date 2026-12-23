@@ -2316,6 +2316,10 @@
 			{ "cargo": "forge-addontest", "target": "addontest", "file": "rust/crates/forge-addontest/tests/addontest/dungeons-pickup.rs", "test": "a_follow_up_is_handed_in_only_with_items_beyond_those_the_trip_s_turn_ins_take_6631_blackmaw_pouches" },
 			{ "cargo": "forge-addontest", "target": "addontest", "file": "rust/crates/forge-addontest/tests/addontest/dungeons-pickup.rs", "test": "a_follow_up_that_hands_over_its_own_item_leaves_the_bags_one_for_the_next_6631" }
 		] },
+		"7234": { "tests": [
+			{ "cargo": "forge-writer", "target": "guide_fixes", "file": "rust/crates/forge-writer/tests/guide_fixes.rs", "test": "raging_owlbeasts_loop_circles_the_hills_north_west_of_everlook_7234" },
+			{ "node": "tests/guides-reported-horde-30-60.test.js", "test": "Winterspring (#7234): the Raging Owlbeast loop in data/places.json passes the places where players killed them" }
+		] },
 		"6706": { "tests": [
 			{ "cargo": "forge-addontest", "target": "addontest", "file": "rust/crates/forge-addontest/tests/addontest/class-skip.rs", "test": "skipping_a_way_choice_offers_undo_instead_of_guide_complete_and_names_the_way_6706" },
 			{ "node": "tests/engine-way.test.js", "test": "skipping the way choice and finishing the last shared step keeps the guide open as SkippedOut (#6706)" }

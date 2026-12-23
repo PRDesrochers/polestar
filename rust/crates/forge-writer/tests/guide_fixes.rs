@@ -447,6 +447,44 @@ step The tunnel
 	assert_eq!(tree[file], shipped);
 }
 
+// bron (#7234): the Raging Owlbeast step (4521.1) searched two points on the western slope, with 3 of the 19 spawns
+// near them. The record circles the hills north-west of Everlook, where players' recordings place the kills.
+#[test]
+fn raging_owlbeasts_loop_circles_the_hills_north_west_of_everlook_7234() {
+	let file = "forever/horde/50-60/03-winterspring.guide";
+	let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
+	let (places, fixes) = (document("data/places.json"), document("data/guide-fixes.json"));
+	let of = |all: &serde_json::Value, key: &str| all[key].as_array().unwrap().iter().filter(|r| r["issue"] == 7234).cloned().collect::<Vec<_>>();
+	let places = json!({ "places": of(&places, "places") });
+	let fixes = json!({ "fixes": of(&fixes, "fixes") });
+	let ours = |s: &&str| s.lines().any(|l| l.trim_start().starts_with("kill 7451 quest 4521.1"));
+	let step_of = |text: &str| text.split("\nstep ").find(ours).unwrap().to_string();
+	// The step as the route build wrote it, so the test still reads after the seed carries the record.
+	let seed = std::fs::read_to_string(root.join("forge/seed/guides").join(file)).unwrap().replace("\r\n", "\n");
+	let old =
+		"Raging Owlbeasts\n  zone Winterspring\n  tip Ride west along the road from Everlook.\n  loop\n  goto 51.32,33.83 map 1452 r 30\n  goto 54.89,31.57 map 1452 r 30\n  kill 7451 quest 4521.1\n";
+	let before = seed.replacen(&step_of(&seed), old, 1);
+	let mut tree = BTreeMap::from([(file.to_string(), before.clone())]);
+	let write = |tree: &mut BTreeMap<String, String>, side: &str| apply(tree, &[file.into()], &HashSet::from([4521]), Some(side), Records { places: Some(&places), guide_fixes: Some(&fixes) }, None);
+	let rows = write(&mut tree, "Horde");
+	assert!(rows.len() == 2 && rows.iter().all(|r| r.state == "applied"), "{rows:?}");
+	let after = tree[file].clone();
+	let step = step_of(&after);
+	let gotos: Vec<&str> = step.lines().map(str::trim).filter(|l| l.starts_with("goto ")).collect();
+	let want = ["58.34,34.44", "56.63,32.11", "54.89,31.57", "55.54,28.59", "58.73,27.97", "60.63,29.94"].map(|p| format!("goto {p} map 1452 era"));
+	assert_eq!(gotos, want, "{step}");
+	assert!(step.contains("  loop\n  goto 58.34,34.44"), "{step}");
+	assert!(step.contains("north-west of Everlook") && !step.contains("Ride west"), "{step}");
+	// Nothing outside the step moves, a second write changes nothing, and the Alliance does not take the records.
+	let rest = |text: &str| text.split("\nstep ").filter(|s| !ours(s)).map(str::to_string).collect::<Vec<_>>();
+	assert_eq!(rest(&before), rest(&after));
+	write(&mut tree, "Horde");
+	assert_eq!(tree[file], after);
+	let mut alliance = BTreeMap::from([(file.to_string(), before.clone())]);
+	write(&mut alliance, "Alliance");
+	assert_eq!(alliance[file], before);
+}
+
 // jvlar (#6748): The Black Shield's venom-sac step (1322.1) looped over one spot, the Darkfang Spider (4413) by
 // Brackenwall (twice: 42.72,13.85 and 42.9,14.2), which has two spawns in Dustwallow Marsh, and the player found nothing there. Every Darkfang kind drops
 // the sacs; the place record adds the two nearest Darkfang Lurker camps in the same woods to the loop, where players
