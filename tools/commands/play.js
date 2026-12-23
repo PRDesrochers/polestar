@@ -13,6 +13,7 @@ const { writePackDir } = require('../lib/dsl/project');
 const { PACK_OPTIONS, PACK_USAGE, otherPack, buildPack, folderIn } = require('../lib/pack/build');
 const { packImporter } = require('../lib/pack/importstring');
 
+const { checkLocale } = require('../lib/i18n/locales');
 const { ROOT } = require('../lib/paths');
 const DEFAULT_ART = '/tmp/polestar-art';
 
@@ -28,10 +29,11 @@ function playDataDir() {
 }
 
 function parse(argv) {
-	const { opts: o, positional, error } = parseArgs(argv, { flags: ['--fresh', '--no-art'], options: ['--port', '--art', ...PACK_OPTIONS] });
+	const { opts: o, positional, error } = parseArgs(argv, { flags: ['--fresh', '--no-art'], options: ['--port', '--art', '--locale', ...PACK_OPTIONS] });
 	if (error) throw new Error(error);
 	const opts = { ...o, positional, port: o.port === undefined ? 8077 : Number(o.port), art: o.noArt ? '' : o.art === undefined ? null : o.art, fresh: !!o.fresh, host: '127.0.0.1' };
 	if (!Number.isInteger(opts.port) || opts.port < 0 || opts.port > 65535) throw new Error('--port needs a port number');
+	if (opts.locale !== undefined && opts.locale !== 'enUS') checkLocale(opts.locale);
 	if (opts.art === null) opts.art = defaultArt();
 	return opts;
 }
@@ -92,7 +94,7 @@ async function run(argv) {
 	const t0 = Date.now();
 	const dataDir = playDataDir();
 	const play = await startServer({
-		port: opts.port, host: opts.host, artDir: opts.art || null, fresh: opts.fresh, packs, importString,
+		port: opts.port, host: opts.host, artDir: opts.art || null, fresh: opts.fresh, packs, importString, locale: opts.locale || null,
 		dataDir,
 		log: (m) => console.log(`[play] ${m}`),
 	});
@@ -121,7 +123,7 @@ function untilStopped(stop) {
 }
 
 const usage = [
-	'usage: node tools/polestar.js play [<dir>] [--port 8077] [--art <dir>] [--fresh]',
+	'usage: node tools/polestar.js play [<dir>] [--port 8077] [--art <dir>] [--locale <code>] [--fresh]',
 	'',
 	'Starts a local server running the real Polestar, Polestar_Guides and the',
 	'built data packs against the simulated world, and prints its URL. Click,',
@@ -134,6 +136,8 @@ const usage = [
 	'  --art <dir>  local client art (default $POLESTAR_CLIENT_ART, else',
 	'               /tmp/polestar-art when present); served locally only',
 	'  --no-art     draw without client art',
+	'  --locale <code>  play as a client in that language (deDE, ptBR, ruRU...),',
+	'               its Polestar_<code> folder loaded as the game loads it',
 	'  --fresh      forget the character and SavedVariables (data/play/, or',
 	'               $POLESTAR_PLAY_DATA)',
 	PACK_USAGE,

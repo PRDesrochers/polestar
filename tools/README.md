@@ -29,7 +29,7 @@ is installed. The contract the tools write to is in
 |---|---|
 | `doctor` | Checks Node, Lua, the reference data, the AddOns folder and a pack's `pack.json` |
 | `install` | Copies (or with `--link`, symlinks) the addons into the game's AddOns folder; given a pack, builds and installs its community addon |
-| `play` | The playground: the real addon in the browser against a simulated world |
+| `play` | The playground: the real addon in the browser against a simulated world; `--locale <code>` plays it as a client in that language |
 | `planner` | The route planner: a guide played on the real map with its clock, XP and quest log, its walks routed on the navigation grid when `nav build` has built it (`--nav <dir>`), edited in place; it fetches the game icons its page shows from wago.tools as they are first asked for (cached in `data/local/planner/icons/`); `planner art` builds its map art, `planner mcp` serves its commands to AI agents |
 | `preview` | Renders the guide window, the hub and the options to `docs/preview/*.svg` |
 | `studio` | The Feature Studio: renders scripted scenarios (`tools/studio/scenarios`) with the real addon to PNG, live on a local page; below |

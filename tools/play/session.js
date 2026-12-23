@@ -11,7 +11,9 @@
 // `packs`: other guide packs' built folders (absolute), loaded by their TOC
 // after Polestar_Guides, as the client loads them.
 //
-//   const s = new Session({ dataDir, artDir, config, packs });
+// `locale`: the client's language (tools/play/locale.js), English without it.
+//
+//   const s = new Session({ dataDir, artDir, config, packs, locale });
 //   await s.start();
 //   const frame = await s.act({ type: 'click', id, x, y });   // { svg, glyphs, hits, state, errors, timing }
 //   await s.stop({ save: true });
@@ -30,6 +32,7 @@ const path = require('node:path');
 const { findLua } = require('../lib/lua');
 const { tocFiles, dirFiles, ADDONS } = require('../../tests/helpers/lua');
 const { localPacks } = require('../../tests/helpers/profile');
+const { localeLua, wideFonts, localeCodepoints } = require('./locale');
 const { SIMULATE, HOME, luaValue } = require('../lib/playtest');
 const { Font } = require('../preview/font');
 const { svg, TextureCache, readTGA, png } = require('../preview/render');
@@ -63,22 +66,28 @@ function luaString(s) {
 // ---------------------------------------------------------------------------
 // Shared, built once per process: fonts and their metrics, reference data.
 
-let shared = null;
-function sharedData() {
-	if (shared) return shared;
-	const fonts = {};
-	for (const f of FONT_FILES) fonts[f] = new Font(path.join(MEDIA, 'Fonts', f));
-	const proxy = new Proxy(fonts, { get: (t, k) => t[k] || t[FALLBACK] });
+// The faces' advances as the preview stub reads them. `more`: characters past
+// the ones every session measures (a language's), where the face has them.
+function metricsLua(fonts, more = []) {
 	const cps = [];
 	for (let c = 32; c < 127; c++) cps.push(c);
 	for (let c = 0xa0; c < 0x180; c++) cps.push(c);
 	cps.push(0x2013, 0x2014, 0x2018, 0x2019, 0x201c, 0x201d, 0x2026, 0x2022, 0x00b7, 0x00d7, 0x2192);
 	const parts = FONT_FILES.map((file) => {
 		const f = fonts[file];
-		const adv = cps.map((c) => `[${c}]=${f.advanceEm(c).toFixed(5)}`).join(',');
+		const adv = [...cps, ...more.filter((c) => f.glyphId(c))].map((c) => `[${c}]=${f.advanceEm(c).toFixed(5)}`).join(',');
 		return `[${JSON.stringify(file)}]={upm=${f.upm},fallback=${f.advanceEm(0x6e).toFixed(5)},adv={${adv}}}`;
 	});
-	const metrics = `preview = { metrics = { ${parts.join(',')} }, fallbackFont = ${JSON.stringify(FALLBACK)} }`;
+	return `preview = { metrics = { ${parts.join(',')} }, fallbackFont = ${JSON.stringify(FALLBACK)} }`;
+}
+
+let shared = null;
+function sharedData() {
+	if (shared) return shared;
+	const fonts = {};
+	for (const f of FONT_FILES) fonts[f] = new Font(path.join(MEDIA, 'Fonts', f));
+	const proxy = new Proxy(fonts, { get: (t, k) => t[k] || t[FALLBACK] });
+	const metrics = metricsLua(fonts);
 	const races = JSON.parse(fs.readFileSync(path.join(FOREVER, 'races.json'), 'utf8'));
 	const frameTables = JSON.parse(fs.readFileSync(path.join(FOREVER, 'map-frames.json'), 'utf8'));
 	const frames = { ...(frameTables.forever || {}), ...frameTables.era };
@@ -215,15 +224,17 @@ class Session {
 	// stubs: more client stubs (file names in tests/lua, or absolute paths),
 	// loaded after the world's, before the addons (tools/studio: the party,
 	// Quick Keybind Mode).
-	constructor({ dataDir, artDir = null, config = {}, packs = [], stubs = [], timeoutMs = 60000, log = () => {} }) {
+	constructor({ dataDir, artDir = null, config = {}, packs = [], stubs = [], locale = null, timeoutMs = 60000, log = () => {} }) {
 		this.dataDir = dataDir;
 		this.packs = packs;
 		this.stubs = stubs;
+		this.locale = locale && locale !== 'enUS' ? locale : null;
 		this.artDir = artDir && fs.existsSync(path.join(artDir, 'maps.json')) ? artDir : null;
 		this.config = config;
 		this.timeoutMs = timeoutMs;
 		this.log = log;
 		this.data = sharedData();
+		if (this.locale) this.data = { ...this.data, metrics: metricsLua(this.data.fonts, localeCodepoints(this.locale)), fonts: wideFonts(this.data.fonts) };
 		this.textures = new UrlTextures(path.join(MEDIA, 'UI'), this.artDir);
 		this.glyphs = { glyphs: new Set(), defs: [] };
 		this.art = artMaps(this.artDir);
@@ -262,6 +273,7 @@ class Session {
 		// stub_encoding.lua: C_EncodingUtil, which Polestar_Nav's packed walking maps are decoded with.
 		for (const s of ['wow_stub.lua', 'stub_world.lua', 'stub_encoding.lua', ...packs.stubs]) dof(path.join(STUBS, s));
 		for (const s of this.stubs) dof(path.isAbsolute(s) ? s : path.join(STUBS, s));
+		if (this.locale) lines.push(localeLua(this.locale));
 		lines.push('local w = stub.world', d.mapsLua);
 		if (this.artDir) {
 			const entries = Object.entries(this.art).map(([id, m]) => `[${id}] = ${luaValue(m)}`);
@@ -580,7 +592,7 @@ return snap`, timeout);
 		for (const e of errors) this.errorSeq = Math.max(this.errorSeq, e.n);
 		const pic = svg(snap.dump, {
 			fonts: this.data.fonts, textures: this.textures, roots: (o) => o.name === 'UIParent',
-			prefix: 's', shared: this.glyphs, viewport: SCREEN,
+			prefix: 's', shared: this.glyphs, viewport: SCREEN, systemGlyphs: !!this.locale,
 		});
 		const body = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${SCREEN.w} ${SCREEN.h}" preserveAspectRatio="xMidYMid meet"><defs>${pic.defs}</defs>${pic.body}</svg>`;
 		return {

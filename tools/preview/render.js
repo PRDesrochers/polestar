@@ -407,7 +407,10 @@ function colouredLines(src, lines, base) {
 // roots: frame names to draw (with their descendants), or a predicate on a
 // dumped object. viewport: { x, y, w, h } in screen pixels to draw instead of
 // the roots' bounding box (tools/play draws the whole screen).
-function svg(dump, { fonts, textures, roots, margin = 28, prefix = 'p', shared, viewport = null }) {
+// systemGlyphs: a character past Latin the face lacks (CJK, Hangul) as text in
+// the viewer's own font, where the default draws a gap (tools/play in another
+// language).
+function svg(dump, { fonts, textures, roots, margin = 28, prefix = 'p', shared, viewport = null, systemGlyphs = false }) {
 	const objects = dump.objects;
 	const { byId, rects, scaleOf } = resolve(objects, fonts);
 
@@ -775,6 +778,11 @@ function svg(dump, { fonts, textures, roots, margin = 28, prefix = 'p', shared, 
 						let gx = 0;
 						for (const ch of run.text) {
 							const gid = font.glyphId(ch.codePointAt(0));
+							if (!gid && systemGlyphs && ch.codePointAt(0) >= 0x180) {
+								uses.push(`<text x="${f2(gx / scale)}" y="0" font-family="sans-serif" font-size="${font.upm}">${ch}</text>`);
+								gx += font.advanceEm(ch.codePointAt(0)) * size;
+								continue;
+							}
 							const key = `${t.font[0]}-${gid}`;
 							if (!shared.glyphs.has(key)) {
 								shared.glyphs.add(key);

@@ -81,7 +81,8 @@ function staticFile(res, dir, rel) {
 	return true;
 }
 
-// opts: { port, host, dataDir, artDir, fresh, packs, log }; packs: other guide
+// opts: { port, host, dataDir, artDir, fresh, packs, locale, log }; locale: the
+// client's language, English without it (see Session); packs: other guide
 // packs' built folders, loaded after ours (see Session); importString: (guide
 // id) -> { text } or { error }, the community pack's guide as an import
 // string (play and dev pass it; without it the page's Copy import string says
@@ -90,11 +91,11 @@ function staticFile(res, dir, rel) {
 // saves, restarts the Lua session (with the new pack folders when given) and
 // tells the page on its next frame; `polestar dev` calls it after a rebuild.
 async function startServer(opts = {}) {
-	const { port = 8077, host = '127.0.0.1', dataDir = path.join(ROOT, 'data', 'play'), artDir = null, fresh = false, packs = [], importString = null, log = () => {} } = opts;
+	const { port = 8077, host = '127.0.0.1', dataDir = path.join(ROOT, 'data', 'play'), artDir = null, fresh = false, packs = [], locale = null, importString = null, log = () => {} } = opts;
 	if (fresh) fs.rmSync(dataDir, { recursive: true, force: true });
 	fs.mkdirSync(dataDir, { recursive: true });
 	let config = readConfig(dataDir);
-	const session = new Session({ dataDir, artDir, config, packs, log });
+	const session = new Session({ dataDir, artDir, config, packs, locale, log });
 	await session.start();
 	let notice = null; // what the next frame tells the page (a restart, its reason)
 	let busy = Promise.resolve();

@@ -476,6 +476,12 @@ status is `ai`), then run `forge i18n sync <locale>`.
 
 ## Reviewing an AI-made language
 
+`node tools/polestar.js play --locale <locale>` shows it in the browser without
+a game client: the interface strings, the guide texts and the game's names of
+that language, loaded as the game loads them (it needs `data/forever`, as the
+playground does). Names only the client itself knows (zones, races and classes,
+the factions) stay English there.
+
 Play with it, correct what reads wrong, and open a pull request that also
 sets its `status` to `"reviewed"` with your name in `translators`
 (`rust/crates/forge-guide/src/locales.rs` and `tools/lib/i18n/locales.js`) and removes it from `ns.AI_LOCALES`

@@ -42,6 +42,7 @@ const RACE_BITS = { Human: 1, Orc: 2, Dwarf: 4, NightElf: 8, Scourge: 16, Tauren
 // (the command sets it for --checkout before anything here runs).
 const late = () => ({
 	...require('../play/session'),
+	...require('../play/locale'),
 	...require('../preview/render'),
 	Font: require('../preview/font').Font,
 	ADDONS: require('../../tests/helpers/lua').ADDONS,
@@ -255,60 +256,11 @@ function hasRsvg() {
 	}
 }
 
-// A client language (--locale): GetLocale answers it and its language folder
-// (addon/Polestar_<locale>: the interface strings, the game's names and the
-// guide texts) loads when Polestar asks for it, as the client loads it;
-// string.format takes positional arguments (%1$s) as the client's does. The
-// preview's faces have no CJK or Hangul: those measure 1em (tools/preview/fit.js),
-// in the Lua (what the addon sizes by) from the moment the preview stub loads.
-const WIDE_LUA = `local function wide(cp)
-	return (cp >= 0x1100 and cp <= 0x11ff) or (cp >= 0x2e80 and cp <= 0xa4cf) or (cp >= 0xa960 and cp <= 0xa97f) or (cp >= 0xac00 and cp <= 0xd7ff)
-		or (cp >= 0xf900 and cp <= 0xfaff) or (cp >= 0xfe30 and cp <= 0xfe4f) or (cp >= 0xff00 and cp <= 0xff60) or (cp >= 0xffe0 and cp <= 0xffe6)
-end`;
+// A client language (--locale), as a stub file the session loads (tools/play/locale.js).
 function localeStub(locale, dir) {
-	const L = late();
-	const folder = `Polestar_${locale}`;
-	const lua = `${require('../preview/fit').clientLocaleLua(locale)}
-stub.packs[${q(folder)}] = { ${L.tocFiles(folder).map(q).join(', ')} }
-${WIDE_LUA}
-local load = dofile
-function dofile(file, ...)
-	local out = { load(file, ...) }
-	if type(file) == "string" and file:match("tools[/\\\\]preview[/\\\\]stub%.lua$") then
-		local base = preview.width
-		function preview.width(font, size, s)
-			local w, m = base(font, size, s), preview.metrics[font]
-			for ch in tostring(s):gmatch("[\\224-\\239][\\128-\\191][\\128-\\191]") do
-				local a, b, c = ch:byte(1, 3)
-				local cp = (a % 16) * 4096 + (b % 64) * 64 + (c % 64)
-				if wide(cp) and not m.adv[cp] then w = w + (1 - m.fallback) * size end
-			end
-			return w
-		end
-	end
-	return unpack(out)
-end
-`;
 	const file = path.join(dir, `studio-locale-${locale}.lua`);
-	fs.writeFileSync(file, lua);
+	fs.writeFileSync(file, late().localeLua(locale));
 	return file;
-}
-
-// The studio's faces as the client sets a language's text: CJK and Hangul
-// 1em where a face lacks them (tools/preview/fit.js fontsFor).
-function wideFonts(fonts) {
-	const wide = (cp) => (cp >= 0x1100 && cp <= 0x11ff) || (cp >= 0x2e80 && cp <= 0xa4cf) || (cp >= 0xa960 && cp <= 0xa97f) || (cp >= 0xac00 && cp <= 0xd7ff) || (cp >= 0xf900 && cp <= 0xfaff) || (cp >= 0xfe30 && cp <= 0xfe4f) || (cp >= 0xff00 && cp <= 0xff60) || (cp >= 0xffe0 && cp <= 0xffe6);
-	const cache = new Map();
-	return new Proxy({}, {
-		get(_, k) {
-			if (!cache.has(k)) {
-				const f = fonts[k];
-				cache.set(k, Object.create(f, { advanceEm: { value: (c) => (wide(c) && !f.glyphId(c) ? 1 : f.advanceEm(c)) } }));
-			}
-			return cache.get(k);
-		},
-		has(_, k) { return k in fonts; },
-	});
 }
 
 // Renders shot `shotName` of scenario `sc` into outDir/<scenario>-<shot>.{svg,png}
@@ -364,7 +316,7 @@ async function runShot(sc, shotName, { outDir, world = null, offline = false, st
 		const capture = shot.capture || sc.capture || ['PolestarGuideFrame'];
 		if (fit) {
 			const F = require('../preview/fit');
-			out.fit = F.audit(snap.dump, capture, wideFonts(d.fonts)).map(F.describe);
+			out.fit = F.audit(snap.dump, capture, L.wideFonts(d.fonts)).map(F.describe);
 		}
 		fs.writeFileSync(out.svg, body);
 		if (hasRsvg()) {

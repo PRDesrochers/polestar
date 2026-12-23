@@ -1659,6 +1659,7 @@ guide.
 ```sh
 node tools/polestar.js play              # prints http://127.0.0.1:8077/
 node tools/polestar.js play --fresh      # a new level 1 character, default settings
+node tools/polestar.js play --locale ptBR  # as a client in Brazilian Portuguese
 ```
 
 One long-lived Lua 5.1 process runs Polestar, its guides and the built data
