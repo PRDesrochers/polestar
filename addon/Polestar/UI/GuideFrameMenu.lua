@@ -129,6 +129,19 @@ ns.UI.GuideFrame.Part(function(GF)
 				end
 			end
 		end
+		-- Compact omits the switch under the gathering areas. Offer it here on the same steps.
+		local nodes = ns.Nodes
+		if kind == "profession" and hasGuide and GF.Compact() and nodes and nodes.StepLine then
+			local line = nodes.StepLine(E.GetStepIndex())
+			if line then
+				local id = hasGuide.id
+				lead[#lead + 1] = { text = L["Show this guide's node spawns"], icon = PIN_ICON, checked = line.on,
+					disabled = not line.master, tip = not line.master and L["Off in Settings"] or nil,
+					onClick = function()
+						if ns.Get("nav.gatherNodes") ~= false then nodes.GuideSet(id, not nodes.GuideOn(id)) end
+					end }
+			end
+		end
 		if #lead > 0 then
 			-- After the window's toggles and their separator.
 			for i, it in ipairs(lead) do table.insert(items, 2 + i, it) end
@@ -162,6 +175,9 @@ ns.UI.GuideFrame.Part(function(GF)
 			for _, it in ipairs(ns.Free and ns.Free.MenuItems() or {}) do add(it) end
 		end
 		group()
+		if E and E.CanContinueRoute and E.CanContinueRoute() then
+			add({ text = L["Continue route"], icon = "skip", onClick = function() E.ContinueRoute() end })
+		end
 		-- No step on screen (a finished guide): nothing to skip, as with the navigator's Skip.
 		if not inHeader("Skip") then
 			add({ text = L["Skip this step"], icon = "skip", disabled = not (hasGuide and E.GetStepIndex and E.GetStepIndex()), onClick = function() GF.SkipStep() end })
@@ -223,7 +239,7 @@ ns.UI.GuideFrame.Part(function(GF)
 		if type(PolestarRecorder_Command) == "function" then
 			add({ text = L["Recorder window"], icon = "record", onClick = function() PolestarRecorder_Command("ui") end })
 		end
-		-- Each group's rows A to Z; the resets after them keep their order (the milder first).
+		-- Sort each group A to Z before adding the resets, milder first.
 		sortGroups(items, 1, #items)
 		group()
 		-- Two resets (#4111): from the last quest progress on (Reset guide

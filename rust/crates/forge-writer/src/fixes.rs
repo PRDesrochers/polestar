@@ -2136,8 +2136,8 @@ mod tests {
 		let alliance = "guide forever/alliance/50-60/04-western-plaguelands\n\nstep Argent Officer Pureheart\n  when !turnedin 5503\n  tip No Argent Dawn Commission yet? Pureheart gives you one here: the scourgestone quests need it.\n  turnin 5401 direct\n\nstep Sorrow Hill: kill these as you meet them\n  zone Western Plaguelands\n  collect 12840 x20 -- Minion's Scourgestone\n\nstep The Writhing Haunt: kill these as you meet them\n  zone Western Plaguelands\n  collect 12841 x10 -- Invader's Scourgestone\n  kill 1817 quest 4984.1\n\nstep Argent Officer Pureheart\n  when has 12840 x20\n  turnin 5402 direct\n\nstep Argent Officer Pureheart\n  when has 12841 x10\n  turnin 5403 direct\n";
 		let (out, rows) = run_as(alliance, "Alliance");
 		assert!(out.contains("  tip No Argent Dawn Commission yet? Pureheart gives you one here. Wear it in a trinket slot: the Scourge drop Scourgestones only while it is worn.\n  turnin 5401 direct\n  equip 12846\n"), "{out}");
-		assert!(out.contains("  zone Western Plaguelands\n  equip 12846 -- Scourgestones drop only while you wear it\n  collect 12840 x20 -- Minion's Scourgestone\n"), "{out}");
-		assert!(out.contains("  equip 12846 -- Scourgestones drop only while you wear it\n  collect 12841 x10 -- Invader's Scourgestone\n  kill 1817"), "{out}");
+		assert!(out.contains("  zone Western Plaguelands\n  equip 12846 optional -- Scourgestones drop only while you wear it\n  collect 12840 x20 -- Minion's Scourgestone\n"), "{out}");
+		assert!(out.contains("  equip 12846 optional -- Scourgestones drop only while you wear it\n  collect 12841 x10 -- Invader's Scourgestone\n  kill 1817"), "{out}");
 		assert_eq!(rows.len(), 4, "{rows:?}");
 		assert!(rows.iter().all(|r| r.state == "applied"), "{rows:?}");
 		let (again, rows) = run_as(&out, "Alliance");

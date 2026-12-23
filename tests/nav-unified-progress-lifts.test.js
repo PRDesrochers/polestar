@@ -70,6 +70,10 @@ N.Sample()
 moveWorld(20, 1.35, 0)
 stub.advance(0.1)
 local state, _, _, dn, dw = N.Sample()
+Polestar.Set("nav.arrowEndGoal", true)
+local _, _, _, directX = N.Sample()
+assert(directX > 0, "end goal must still take the ramp to the upper floor")
+Polestar.Set("nav.arrowEndGoal", false)
 local p1 = W.LiveProgress()
 local p2 = W.LiveProgress()
 local _, allocKB = A.measure(function()
@@ -245,7 +249,10 @@ Polestar.Set("nav.travel", true)
 local mockFloor = nil
 W.Floor = function() return mockFloor end
 W.TrackedFloor = function() return mockFloor end
-W.Track = function() end
+local observed = {}
+W.Track = function(_,_,_,inside,fresh,z)
+	observed[#observed+1] = {tostring(inside), fresh == true, z == false}
+end
 IsFalling = function() return false end
 
 local origUnitPos = UnitPosition
@@ -332,6 +339,16 @@ mockFloor = 55.2
 local stateOut = T.Aim(0, 1580, 1240)
 local legAfterOut = T.CurrentLeg() and T.CurrentLeg().kind
 
+-- Repeat both exits with a tick-local reading. The lift leg bypasses Walk.Aim.
+observed = {}
+assert(setUpvalue(T.CurrentLabel, "ci", 2))
+moveWorld(1510, 1240, 0)
+mockFloor = -41.4
+assert(T.Aim(0, 1510, 1240, false, true) == stateBack and T.CurrentLeg().kind == legAfterBack)
+moveWorld(1580, 1240, 0)
+mockFloor = 55.2
+assert(T.Aim(0, 1580, 1240, nil, true) == stateOut and T.CurrentLeg().kind == legAfterOut)
+
 emit({
 	wrongDeckNoZ = wrongDeckNoZ,
 	sameDeckNoZ = sameDeckNoZ,
@@ -341,9 +358,11 @@ emit({
 	legAfterBack = legAfterBack,
 	stateOut = stateOut,
 	legAfterOut = legAfterOut,
+	observed = observed,
 })`,
 	}).emitted;
 
+	assert.deepEqual(out.observed, [['false', true, true], ['nil', true, true]]);
 	assert.equal(out.wrongDeckNoZ, 'Walk to the lift', 'wrong-deck Walk.Floor blocks premature lift caption when client Z is nil');
 	assert.equal(out.sameDeckNoZ, 'Ride the elevator up', 'same-deck unknown-Z approach preserves standing 2D approach caption');
 	assert.equal(out.hallwayWithZ, 'Walk to the lift', 'observed client Z keeps hallway walking copy 25 yd away');
@@ -351,4 +370,21 @@ emit({
 	assert.equal(out.stateBack, 'instruction', 'wrong-way departure-floor backtrack does not advance past lift');
 	assert.equal(out.legAfterBack, 'lift', 'stays on lift leg until replan when backtracking on departure floor');
 	assert.equal(out.legAfterOut, 'walk', 'walking away on the destination floor completes the lift leg');
+});
+
+test('GroundTrail and the arrow agree on restricted indoor state and recover on the next reading', () => {
+	const [out] = runAddon({
+		stubs: ['stub_world.lua'], addons: ['Polestar', 'Polestar_GroundTrail'], login: true,
+		script: `
+local C, R = Polestar.Compat, Polestar.WorldTrail.Render
+local secret, results = {}, {}
+issecretvalue = function(v) return v == secret end
+for _, read in ipairs({function() return secret end, function() error("restricted") end,
+	function() return true end, function() return false end}) do
+	IsIndoors = read
+	results[#results+1] = {tostring(C.IsIndoors()), tostring(R.Probe().indoors)}
+end
+emit(results)`,
+	}).emitted;
+	assert.deepEqual(out, [['nil', 'nil'], ['nil', 'nil'], ['true', 'true'], ['false', 'false']]);
 });

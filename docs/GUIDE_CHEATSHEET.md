@@ -135,6 +135,8 @@ loops): `loop Loch Modan lvl 10 lap 198 gain 6.0 only Alliance r 15 at
 | `buy <item> ["Name"]` | Buy an item; `nearest` picks the closest vendor selling it | `buy 159 x5 nearest` |
 | `auction <item> ["Name"]` | Buy `xN` at the Auction House: the arrow leads to the nearest auctioneer of the player's faction. In a profession guide it applies while the player buys that material (needs Polestar 0.4.0) | `auction 4306 x10` |
 | `money <amount>` | Hold that much money (`1g50s`, `7s`, `25c` or copper); stays done for the rest of the step (needs Polestar 0.3.0) | `money 1s` |
+| `currency <id> <amount> "<Name>" [for item <id>]` | Hold a live spendable-currency balance; `for item` keeps the goal complete after acquiring that item. If the balance cannot be read, the player ticks it (needs pack format 14) | `currency 1792 7000 "Honor Points"` |
+| `for item <id>` | After `currency`: the goal stays complete once that item is in the bags, bank or equipped, even after the currency is spent (needs pack format 14) | `currency 1792 7000 "Honor Points" for item 2488` |
 | `destroy <item> ["Name"]` | Delete an item from the bags; done once the bags hold none (needs Polestar 0.3.0) | `destroy 6948 "Hearthstone"` |
 | `deposit <item> ["Name"]` | Put the item in the bank: done once the bags hold none, or with `x<N>` once the bank holds N (needs Polestar 0.4.1) | `deposit 750 x8` |
 | `wait <seconds> ["text"]` | A countdown that starts once the goals before it in the step are done: a boat, an event or a speech to sit through (needs Polestar 0.3.0) | `wait 30 "the boat docks"` |
@@ -169,6 +171,7 @@ the next rank. GUIDE_FORMAT's Cookbook has a whole one, and a dungeon guide
 |---|---|---|
 | `rep <Faction> <Standing>` | Reach a standing (`Hated` to `Exalted`) with a faction, by name or id | `rep Stormwind Friendly` |
 | `rep <Faction> <Standing>+<points>` | Reach that many points into the standing, as the reputation bar counts them (needs Polestar 0.4.1) | `rep Stormwind Revered+12000` |
+| `pvprank <rank>` | Reach rank 1-14; the bar shows current rank and RP toward the next rank, while the tooltip shows available total RP and weekly cap data. RP never gates completion; if rank cannot be read, the player ticks it (needs pack format 14) | `pvprank 4` |
 | `achieve <id> "Name"` | Complete an achievement or Legacy Challenge | `achieve 9001 "Kobold Catcher"` |
 | `criteria <n>` | On `achieve`: one criterion of it | `achieve 9001 "Kobold Catcher" criteria 2` |
 
@@ -189,13 +192,16 @@ is a Dwarf who is a Warrior or a Paladin.
 ## Conditions checked during play
 
 One predicate per `when` line; a step with several needs all of them. `!`
-turns any of them around but `level`. Once the route has passed the step,
-the outcome stays.
+turns supported predicates around; `level`, `money`, `currency` and
+`pvprank` do not take `!`. Once the route has passed the step, the outcome
+stays.
 
 | Line | The step applies while | Example |
 |---|---|---|
 | `when level<N` (`<=`, `>`, `>=`) | the character's level compares so; N may be a point inside a level (`12.5`, `12+2500`) | `when level>=10` |
 | `when money<A` (`<=`, `>`, `>=`) | the character's money compares so (`1g50s`, `7s`, `25c` or copper); no `!` (needs Polestar 0.3.0) | `when money>=1s` |
+| `when currency <id> <op> <amount>` | the readable currency balance compares so (`<`, `<=`, `>` or `>=`); an unreadable value does not hold (needs pack format 14) | `when currency 1792 >= 7000` |
+| `when pvprank<rank>` (`<=`, `>`, `>=`) | the readable current PvP rank compares so (0-14); an unreadable value does not hold (needs pack format 14) | `when pvprank>=4` |
 | `when onquest <quest>, ...` | any of the quests is in the log | `when onquest 783` |
 | `when complete <quest>` | the quest is ready to turn in | `when complete 7` |
 | `when turnedin <quest>` | the quest is handed in | `when !turnedin 9201` |
@@ -217,6 +223,7 @@ the outcome stays.
 | `when equipped <item>` | the character wears the item (needs Polestar 0.4.1) | `when !equipped 750` |
 | `when indoors` | the character is in a cave, a mine or a building (needs Polestar 0.4.1) | `when !indoors` |
 | `when group <quest>` | the player chose to do that group quest; unanswered, the route waits and asks "Skip it" or "Do it with a group"; `!group` is the solo way; not on `next` or `skipto` (needs Polestar 0.3.0) | `when group 7` |
+| `when party [N]` | at least N players in a party, counting yourself (2 to 5, default 2). `!party` holds alone or in a raid (needs Polestar 0.5.2) | `when party 3` |
 
 ## Route choices and optional steps
 

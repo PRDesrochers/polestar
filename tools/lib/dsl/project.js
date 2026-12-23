@@ -550,8 +550,8 @@ function textsDirRefusal(dir, packId) {
 }
 
 // Addon folders of the release: always these (Polestar_Nav is committed:
-// Polestar's walking router and maps, `nav pack`; Polestar_Options is the
-// settings window and Polestar_FreeMode Free mode and the finished-quest planner, both loaded
+// Polestar's walking router and maps, `nav pack`; Polestar_Options and Polestar_Lookup are the
+// settings and Lookup windows and Polestar_FreeMode Free mode and the finished-quest planner, all loaded
 // on demand; the game looks, the Skin API's checks
 // and the tab styles are inside Polestar since 0.4.3), Polestar_Skins (our
 // skins and layouts, loaded on demand) and Polestar_GroundTrail (the
@@ -563,12 +563,13 @@ function textsDirRefusal(dir, packId) {
 // compile` and `forge data names`, committed; the client loads only its own).
 // Polestar_Arcade lives in its own repository and releases separately; never in
 // the main release.
-const RELEASE_ADDONS = ['Polestar', 'Polestar_Guides', 'Polestar_Nav', 'Polestar_FreeMode', 'Polestar_Options'];
+const RELEASE_ADDONS = ['Polestar', 'Polestar_Guides', 'Polestar_Nav', 'Polestar_FreeMode', 'Polestar_Options', 'Polestar_Lookup'];
 // forge-release addons.rs LANGUAGE (the Language setting's early copy, loaded
-// before Polestar), SKINS and GROUND_TRAIL.
+// before Polestar), SKINS, GROUND_TRAIL and MOVERS.
 const LANGUAGE = 'Polestar_Language';
 const SKINS = 'Polestar_Skins';
 const GROUND_TRAIL = 'Polestar_GroundTrail';
+const MOVERS = 'Polestar_Movers';
 // The folders folded into others (#3507 in 0.4.3 and Polestar_GroupFinder; forge-release addons.rs FOLDED_ADDONS, Core/Data.lua's FOLDED):
 // never shipped, removed by install where it finds them.
 const FOLDED_ADDONS = [
@@ -590,7 +591,7 @@ function releaseAddons(addonsDir) {
 	// release_addons).
 	const walking = navParts(path.join(addonsDir, 'Polestar_Nav'));
 	const guides = ['Alliance', 'Horde'].map((r) => partAddon(OWN_FOLDER, r));
-	const parts = [LANGUAGE, SKINS, GROUND_TRAIL, ...walking, ...guides].filter((n) => fs.existsSync(path.join(addonsDir, n, `${n}.toc`)));
+	const parts = [LANGUAGE, SKINS, GROUND_TRAIL, MOVERS, ...walking, ...guides].filter((n) => fs.existsSync(path.join(addonsDir, n, `${n}.toc`)));
 	return { names: [...RELEASE_ADDONS, ...parts, ...RELEASE_DATA_ADDONS.filter((n) => !skipped.includes(n))], skipped };
 }
 

@@ -487,3 +487,14 @@ fn r3_quests_handed_in_on_the_spot_need_no_quest_in_the_log() {
 	assert!(r3("step Foxes\n  collect 100 x5 @30,30\n", false).iter().any(|f| f.reason.contains("drops only while")));
 	assert!(r3("step Elder Testa\n  collect 102 @50,50\n", false).iter().any(|f| f.reason.contains("no mob, object or vendor")));
 }
+
+#[test]
+fn solo_chains_skip_party_options_and_steps() {
+	let start = forge_guide::js::parse_json(r#"{"nextChoices":["party","solo"],"nextWhen":{"party":[{"k":"party"}],"solo":[{"k":"party","neg":true}]}}"#).unwrap();
+	assert_eq!(next_of(&start).as_deref(), Some("solo"));
+	let who = [persona("Tauren", "WARRIOR")];
+	for condition in ["party", "party 3", "!party"] {
+		let body = format!("step Early hand-in\n  when {condition}\n  accept 501\n  turnin 501\n");
+		assert_eq!(!rules_of(&play(&body, &who, false), "R5").is_empty(), condition == "!party");
+	}
+}

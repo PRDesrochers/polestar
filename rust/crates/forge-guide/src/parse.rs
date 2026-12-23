@@ -72,7 +72,7 @@ pub const KEEP_KINDS: [&str; 5] = ["door", "instance", "boarding", "phasing", "s
 
 // COMMON = text optional only group either (`either`: one of a set in its step); COORDS = at map r frame (`frame` = the `era` / `live` modifiers).
 /// The modifiers each verb takes, in the JS object's order (VERBS is the verbs in this order).
-pub const MODS: [(&str, &[&str]); 38] = [
+pub const MODS: [(&str, &[&str]); 40] = [
 	("accept", &["text", "optional", "only", "group", "either", "at", "map", "r", "frame", "npc", "object", "item", "lvl"]),
 	// `reward`/`choose`/`xp`/`money`: what the turn-in pays, shown on the goal.
 	// `direct`: handed in straight from the NPC's window, with no accept.
@@ -115,6 +115,8 @@ pub const MODS: [(&str, &[&str]); 38] = [
 	("level", &["text", "optional", "only", "group", "either", "grind"]),
 	// `money <amount>`: hold that much; `task "<text>"`: done when the player ticks it.
 	("money", &["text", "optional", "only", "either"]),
+	("currency", &["text", "optional", "only", "either", "for"]),
+	("pvprank", &["text", "optional", "only", "either"]),
 	("task", &["optional", "only", "either", "at", "map", "r", "frame"]),
 	("note", &["optional", "only", "at", "map", "r", "frame"]),
 	// `skill <Profession> <N> nearest`: the step's `goto` points are its places; the arrow takes the nearest (#2529).
@@ -137,9 +139,9 @@ pub const MODS: [(&str, &[&str]); 38] = [
 	("wait", &["text", "optional", "only"]),
 ];
 /// Object.keys(MODS).
-pub const VERBS: [&str; 38] = [
+pub const VERBS: [&str; 40] = [
 	"accept", "turnin", "complete", "abandon", "destroy", "deposit", "equip", "kill", "collect", "goto", "talk", "interact", "use", "sethome", "hearth", "die", "getfp", "fly", "enter", "train",
-	"buy", "auction", "vendor", "level", "money", "task", "note", "skill", "learn", "spec", "way", "cast", "craft", "buff", "rep", "explore", "achieve", "wait",
+	"buy", "auction", "vendor", "level", "money", "currency", "pvprank", "task", "note", "skill", "learn", "spec", "way", "cast", "craft", "buff", "rep", "explore", "achieve", "wait",
 ];
 
 /// `MODS[verb]` (own properties only).
@@ -158,14 +160,16 @@ fn mod_label(m: &str) -> &str {
 		"frame" => "era`/`live",
 		"xp" => "xp <N>",
 		"money" => "money <amount>",
+		"currency" => "currency <id> <amount> \"<Name>\" [for item <id>]",
+		"pvprank" => "pvprank <rank>",
 		"group" => "group [N]",
 		"grind" => "grind <npcId>",
 		_ => m,
 	}
 }
-pub const MOD_WORDS: [&str; 28] = [
+pub const MOD_WORDS: [&str; 29] = [
 	"map", "npc", "object", "item", "quest", "r", "lvl", "optional", "only", "until", "criteria", "era", "live", "nearest", "anywhere", "gather", "reward", "choose", "xp", "money", "group", "direct",
-	"gossip", "grind", "either", "off", "upto", "lure",
+	"gossip", "grind", "either", "off", "upto", "lure", "for",
 ];
 // A party or raid: 2 to 40 players.
 const GROUP_MIN: f64 = 2.0;
@@ -666,7 +670,15 @@ pub fn parse_guide(text: &str, file: &str, diag: &mut Diagnostics) -> V {
 				"image" => parse_image(&step, toks, ln, &mut cx),
 				"loop" => {
 					// Farming loops (`loop <zone> …`) gave way to gathering areas and fishing waters in 0.4.4.
-					if toks.len() > 1 {
+					if toks.len() == 3 && !toks[1].quoted && !toks[2].quoted && is_label(&toks[1].text) {
+						if step.get("routeLoop").truthy() {
+							cx.err(ln, "duplicate labeled `loop` in step", None);
+						} else if matches!(toks[2].text.as_str(), "reset" | "keep") {
+							step.set("routeLoop", obj! { "to" => toks[1].text.as_str(), "mode" => toks[2].text.as_str(), "line" => ln });
+						} else {
+							cx.err(ln, "`loop` needs an earlier label and reset or keep: loop <label> reset|keep", None);
+						}
+					} else if toks.len() > 1 {
 						cx.err(
 							ln,
 							"`loop <zone> …` farming loops are gone: write the places as gathering areas (`area <zone> \"<name>\" …`)",
@@ -1418,6 +1430,32 @@ fn parse_positional(verb: &str, goal: &V, toks: &[Tok], line: &[u16], lex: &Lex,
 				}
 			}
 		}
+		"currency" => {
+			let id = t.filter(|t| !t.quoted && is_int(&t.text)).map(|t| str_to_num(&t.text));
+			let amount = toks.get(i + 1).filter(|t| !t.quoted && is_int(&t.text)).map(|t| str_to_num(&t.text));
+			let name = toks.get(i + 2).filter(|t| t.quoted && !t.text.trim().is_empty());
+			let Some(id) = id.filter(|id| *id >= 1.0 && *id <= f64::from(u32::MAX)) else {
+				fail!(format!("malformed currency id \"{}\" (expected 1-4294967295)", tok_text(t)));
+			};
+			let Some(amount) = amount.filter(|amount| *amount >= 1.0 && *amount <= 9_007_199_254_740_991.0) else {
+				fail!(format!("malformed currency amount \"{}\" (expected a positive whole number)", tok_text(toks.get(i + 1))));
+			};
+			let Some(name) = name else {
+				fail!(format!("malformed currency name \"{}\" (expected a quoted name)", tok_text(toks.get(i + 2))));
+			};
+			goal.set("currency", id);
+			goal.set("amount", amount);
+			goal.set("currencyName", name.text.as_str());
+			Some(i + 3)
+		}
+		"pvprank" => {
+			let rank = t.filter(|t| !t.quoted && is_int(&t.text)).map(|t| str_to_num(&t.text));
+			let Some(rank) = rank.filter(|rank| *rank >= 1.0 && *rank <= 14.0) else {
+				fail!(format!("malformed PvP rank \"{}\" (expected 1-14)", tok_text(t)));
+			};
+			goal.set("pvpRank", rank);
+			Some(i + 1)
+		}
 		"task" | "note" => {
 			let Some(tt) = t else { fail!(if verb == "task" { "`task` needs text: task \"<what to do>\"" } else { "`note` needs text" }) };
 			if tt.quoted {
@@ -1761,6 +1799,19 @@ fn parse_goal(verb: &str, line: &[u16], lex: &Lex, ln: f64, cx: &mut Cx) -> Opti
 					_ => fail!(format!("malformed money \"{}\" (copper, or e.g. 1g50s, 7s)", tok_text(tk))),
 				}
 				i += 2;
+				continue;
+			}
+			"for" => {
+				use_!("for");
+				if !toks.get(i + 1).is_some_and(|t| !t.quoted && t.text.eq_ignore_ascii_case("item")) {
+					fail!("`for` needs an item id: for item <id>");
+				}
+				let v = int_arg(i + 2, "item id", cx)?;
+				if v > f64::from(u32::MAX) {
+					fail!("item id out of range (1-4294967295)");
+				}
+				goal.set("forItem", v);
+				i += 3;
 				continue;
 			}
 			"until" | "criteria" => {

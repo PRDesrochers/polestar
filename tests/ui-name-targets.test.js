@@ -189,6 +189,23 @@ test('the NPC header follows the focused giver and ordinary guide frames stay un
 	assert.equal(out.ordinary, true);
 });
 
+test('right-clicking the NPC name opens the header map action once without aiming', () => {
+	const [out] = run(`
+		uistub.setGuide(uistub.elwynn, 4)
+		settle()
+		local calls, point = 0
+		Polestar.Maps = { GuidePointMenuItem = function(place, label)
+			calls = calls + 1
+			return { text = "Show on map", onClick = function() point = { label, place.x, place.y } end }
+		end }
+		local header = assert(targetFor(GF.parts.person))
+		postClick(header, "RightButton", true)
+		postClick(header, "RightButton", false)
+		pickMenu("Show on map")
+		emit({ calls = calls, point = point, aimed = callCount("AimGoal") + callCount("SetTarget") })`);
+	assert.deepEqual(out, { calls: 1, point: ['Marshal McBride', 48.9, 41.6], aimed: 0 });
+});
+
 test('shared mob and NPC mark settings update overlays and their hovered tooltip', () => {
 	const [out] = run(`
 		-- Starts unmarked: Mark target is on by default.

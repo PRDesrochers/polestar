@@ -886,6 +886,12 @@ L["%s or %s"] = "%s 或 %s"
 L["Kill %s for %s"] = "击杀 %1$s，收集 %2$s"
 L["Collect %s from %s"] = "从 %2$s 收集 %1$s"
 L["Riding"] = "骑术"
+L["Kept: on the way, %d XP"] = "保留：顺路，可获得%d点经验"
+L["Kept: a later guide hands it in"] = "保留：在后续指南中交任务"
+L["Kept for a later guide: opens %s"] = "为后续指南保留：解锁%s"
+L["No later guide needs it (Prerequisites)"] = "后续指南不需要此任务（前置任务）"
+L["Pays %d XP, under half a quest at your level (Prerequisites)"] = "奖励%d点经验，不到当前等级普通任务的一半（前置任务）"
+L["Off the way: %d s there and back (Prerequisites)"] = "绕路：往返%d秒（前置任务）"
 L["Grey, kept: opens %s"] = "灰色，保留：开启%s"
 L["level and share of it: %d (%d%%)"] = "等级及当前进度：%d（%d%%）"
 L["Have at least"] = "至少拥有"
@@ -1046,6 +1052,14 @@ L["Your %s guide asks for it: what you loot counts there."] = "你的%s指南需
 L["Back into"] = "返回"
 L["%s, %s or %d more"] = "%s、%s或另外%d个"
 -- L["Handed in at one talk, never in your quest log: you carry what it asks for."] = ""
+L["Reach PvP rank"] = "达到PvP军衔"
+L["Optional, not handed in"] = "可选，尚未交还任务"
+L["Optional, still open: %s"] = "可选，尚未完成：%s"
+L["Optional, still open"] = "可选，尚未完成"
+-- L["Only in a party of fewer than %d players, or none"] = ""
+-- L["Only while you are not in a party"] = ""
+-- L["Only in a party of %d or more players"] = ""
+-- L["Only in a party"] = ""
 
 -- Core/Automation.lua
 L["Choose a reward to finish the turn-in."] = "选择一个奖励以完成交还。"
@@ -1142,6 +1156,11 @@ L["Switched to Lite Mode: routes, the guide window, pathing, Dungeons and Attune
 L["Switch to Lite Mode (routes, guide window, pathing, Dungeons and Attunements)"] = "切换到精简模式（路线、指南窗口、寻路、地下城和开门任务）"
 L["Mode: Lite Mode (routes, guide window, pathing, Dungeons and Attunements). Use /polestar full to switch."] = "当前为精简模式（路线、指南窗口、寻路、地下城和开门任务）。输入 /polestar full 切换模式。"
 L["Free mode: Your quests"] = "自由模式：你的任务"
+L["Usage: /polestar toggle <setting> or /polestar set <setting> [on/off]. Use a switch key from /polestar report. Change switches out of combat."] = "用法：/polestar toggle <设置> 或 /polestar set <设置> [on/off]。请使用 /polestar report 中列出的开关设置键名。只能在非战斗状态下更改。"
+L["No setting '%s'."] = "找不到设置“%s”。"
+L["%s is not a switch: set it in the settings window."] = "“%s”不是开关，请在设置窗口中更改。"
+L["<setting> Switch a setting on or off by key outside combat."] = "<设置> 在非战斗状态下通过键名开启或关闭设置。"
+L["<setting> [on/off] Show a switch or change it outside combat."] = "<设置> [on/off] 查看开关状态，或在非战斗状态下更改。"
 
 -- Theme/Theme.lua
 L["Dusk"] = "黄昏"
@@ -1492,6 +1511,8 @@ L["Stays on roads even when they're longer; the safest way, not the quickest."] 
 L["Locks the arrow and action buttons in place. Shift-drag still moves them."] = "锁定箭头和动作按钮的位置。按住 Shift 拖动仍可移动。"
 L["Turn it back on from the minimap button or /polestar arrow."] = "可通过小地图按钮或 /polestar arrow 重新显示。"
 L["Arrow settings"] = "箭头设置"
+L["Point arrow at end goal"] = "箭头直指目标"
+L["On open ground, point straight at the goal or the next travel stop. Keep the route on the map and the ground."] = "在开阔地带，箭头会直接指向目标或下一站。地图和地面上仍会显示路线。"
 
 -- Nav/Alerts.lua
 L["Boat to %s"] = "前往%s的船"
@@ -1744,6 +1765,8 @@ L["With ForeverLevelingBiS installed, show a green arrow on each item in your ba
 L["Under a turn-in step, name the reward to take: an upgrade from ForeverLevelingBiS when installed, else the one that sells for the most. The marks on the game's reward panel are under Quest rewards."] = "在交还任务的步骤下方推荐奖励。已安装 ForeverLevelingBiS 时优先推荐比当前装备更好的奖励，否则推荐卖价最高的奖励。游戏奖励面板上的标记可在“任务奖励”中设置。"
 L["With ForeverLevelingBiS installed, say on a quest reward's tooltip whether it is the upgrade to take."] = "安装 ForeverLevelingBiS 后，在任务奖励的物品提示中标明是否推荐换上这件装备。"
 -- L["ForeverLevelingBiS is detected. Full gear comparisons are unavailable. Quest rewards can still be ranked by sell price."] = ""
+L["Wish list quests in Free mode"] = "自由模式下的心愿单任务"
+L["Free mode leads you to quests for items on your Forever Leveling BiS wish lists, starting with any prerequisites. Requires version 1.16.1 or later. Reward choices stay the same."] = "自由模式会引导你完成奖励物品在 Forever Leveling BiS 心愿单上的任务，从前置任务开始。需要 1.16.1 或更高版本。不会改变奖励选择。"
 
 -- Maps/Maps.lua
 L["Dungeons and travel"] = "地下城与旅行"
@@ -1943,6 +1966,8 @@ L["%s (your corpse is inside)"] = "%s（你的尸体在里面）"
 L["the dungeon"] = "地下城"
 L["Your corpse is inside %s: run back in through its entrance."] = "你的尸体在%s里面：从入口跑回去。"
 L["%s is seen only by the dead: the arrow leads there first. Your corpse is marked on the map."] = "只有在灵魂状态下才能看到%s，箭头会先指向那里。你的尸体已在地图上标出。"
+L["You can resurrect here"] = "你可以在这里复活"
+L["You can resurrect here."] = "你可以在这里复活。"
 
 -- QoL/Social.lua
 L["Accepted a summon from %s to %s."] = "已接受%s的召唤，前往%s。"
@@ -2120,6 +2145,8 @@ L["Name the one that's close"] = "显示附近目标的名称"
 L["With portraits, the name of the one close enough to target shows beside its face in a column, under it in a row (above it when the list goes up over the buttons)."] = "头像样式下，进入可选中范围的目标会显示名称。竖排时名称在头像旁边。横排时在头像下方，若列表向按钮上方展开，则在头像上方。"
 L["Equip a spare bag first"] = "先装备备用背包"
 L["When your bags are nearly full and a bag sits in them while a bag slot is empty, the bag button and the guide window offer to put it on before any junk. Nothing happens until you press."] = "背包快满时，如果还有空的背包栏位，且背包里有备用背包，背包按钮和指南窗口会优先提示装备备用背包。按下按钮才会装备。"
+L["Alert in the guide window"] = "在指南窗口显示提示"
+L["Show a warning in the guide window when your bags are nearly full and the current step asks you to collect items. Turning this off leaves the bag button enabled."] = "当背包快满且当前步骤需要收集物品时，在指南窗口中显示提示。关闭提示后仍可使用背包按钮。"
 L["Step errands"] = "步骤杂务"
 L["Level pace"] = "升级节奏"
 L["Your Hearthstone in the action button set, beside the quest item and target buttons, while the guide says to hearth; and while the route's next leg is a class teleport or the Hearthstone, that cast (the travel button under the arrow casts it too). Bindable. The travel button is a switch of its own: turning this one off leaves that one on."] = "当指南让你使用炉石时，行动按钮组中位于任务物品和目标按钮旁的炉石；当路线的下一段是职业传送或炉石时，则为该法术（箭头下方的旅行按钮也可施放）。可绑定按键。旅行按钮有自己的开关：关闭此项不会关闭那一项。"
@@ -2141,6 +2168,10 @@ L["For characters with Enchanting, shows on uncommon and rare gear tooltips what
 L["Puts on what a turn-in gives when ForeverLevelingBiS calls it an upgrade (with Gear advice on), once it reaches your bags and you are out of combat. Hold Shift at the turn-in to skip."] = "开启“装备推荐”后，若 ForeverLevelingBiS 判断任务奖励比当前装备更好，奖励放入背包且你脱离战斗后会自动穿上。交还任务时按住 Shift 可跳过。"
 L["On the reward choices, a green arrow marks each ForeverLevelingBiS upgrade (with Gear advice on), a thin frame in your accent colour the one to take, and a coin the one that sells for most."] = "开启“装备推荐”后，绿色箭头标出 ForeverLevelingBiS 判定有提升的奖励，强调色细框标出推荐选择的奖励，硬币标出卖价最高的奖励。"
 L["When gear from a kill, a chest or a merchant is a ForeverLevelingBiS upgrade (with Gear advice on), the guide window offers to put it on. Nothing goes on until you press Wear it; Not this one stops it asking about that item."] = "开启“装备推荐”后，若 ForeverLevelingBiS 判断打怪、开箱或从商人处获得的装备更好，指南窗口会提示你穿上。点击“装备它”才会穿上，点击“忽略这件”后不再提示该物品。"
+L["Keep in dungeons"] = "在地下城中显示"
+L["When the guide hides automatically in a dungeon, the bag button still shows if your bags are nearly full."] = "在地下城中，即使指南自动隐藏，背包快满时仍会显示背包按钮。"
+L["Warn when supplies run low"] = "补给不足时提醒"
+L["Away from merchants, warns once in chat when a supply falls to 25% of its target or less. Refill above 25% to get another warning."] = "远离商人时，如果某种补给降至目标数量的25%或更少，聊天栏会提醒一次。补充到25%以上后才会再次提醒。"
 
 -- Lookup/Sources.lua
 L["Alliance only"] = "仅限联盟"
@@ -2310,6 +2341,7 @@ L["Feed the Rog'mar Trainees at the training grounds with Gorg's Hearty Stew: us
 -- L["Open the Smokywood Satchel from your bags to get the Pouch of Reindeer Dust. Keep the pouch in your bags and talk to Metzen to free him."] = ""
 -- L["Capture a level 1 critter with the cage before heading to Gharrik in the Badlands; the Badlands has no suitable level 1 critters nearby."] = ""
 -- L["Board each of the three Eastsea ships and plant a Remote Explosive Charge at its marked spot."] = ""
+-- L["Click the Corrupted Tree to summon Sunderbark. Kill him and plant the seed in his remains."] = ""
 
 -- Lookup/Spotter.lua
 L["From"] = "来源"
@@ -2428,6 +2460,7 @@ L["The Black Tome lies on a table up the stairs behind Archmage Arugal."] = "黑
 L["Opens the gate of the Horde's way into the City of Dalaran; one key opens it for the group. The Image of Archmage Modera gives it with Heart of Disruption: keep that quest in your log until you are inside. Alliance characters can enter through the sewer pipe in Cantrips & Crows without a key, or use the sewer grate while holding their Heart of Disruption key."] = "这把钥匙能打开部落通往达拉然城的大门，每个小队只需一把。向大法师茉德拉的影像接取“动乱之源”时即可获得，进本前请保留该任务。联盟玩家可从“咒语和乌鸦”的下水道管道直接进本，无需钥匙。也可以用“动乱之源”提供的钥匙打开下水道格栅。"
 L["Grants access to the Vord'anaar Prison within Barrow Deeps."] = "允许进入深穴内的沃达纳尔牢狱。"
 -- L["Drops from creatures inside %s."] = ""
+-- L["Lower %s"] = ""
 
 -- UI/UI.lua
 L["Map %d"] = "地图 %d"
@@ -2533,6 +2566,8 @@ L["Paired guides"] = "配对指南"
 -- L["Community"] = ""
 -- L["Community pack: %s"] = ""
 -- L["Community guide pack — not an official Polestar route. Report guide issues to its author."] = ""
+L["%d/%d RP"] = "%d/%d 军衔点数"
+-- L["Go to %s with a group."] = ""
 
 -- UI/GuideFrame.lua
 L["You skipped %s, and the steps after it wait on that choice. Undo the skip to pick a way."] = "你跳过了“%s”这一步。请撤销跳过并选择一种方式，才能继续后面的步骤。"
@@ -2663,6 +2698,7 @@ L["You have %s."] = "你有 %s。"
 L["Take me there"] = "带我去那里"
 L["Riding trainer"] = "骑术训练师"
 L["Right-click to bring this quest back"] = "右键点击以恢复该任务"
+L["Right-click to show on map"] = "右键点击以在地图上显示"
 L["Right-click to tick it done or skip this quest"] = "右键点击以标记为已完成或跳过该任务"
 L["Skip this quest"] = "跳过该任务"
 L["This quest and the ones that follow from it are skipped, in every guide. Right-click it again to bring it back."] = "该任务及其后续任务在所有指南中都已跳过。再次右键点击即可恢复。"
@@ -2782,18 +2818,26 @@ L["No guide of your route takes, works or hands these in. Click to see them and 
 L["Click to see its quests in Dungeons"] = "点击在地下城中查看其任务"
 L["Click to open it in Dungeons"] = "点击在地下城中打开"
 L["Click for a guide to it, through what it needs first"] = "点击获取前往它的指南，包括需要先完成的任务"
+L["You were further on in this guide when you started, so the route passed it."] = "开始本指南时，你的进度已超过此任务，因此路线跳过了它。"
+L["Click to take it back into the route, × to dismiss it"] = "点击将任务重新加入路线，点击 × 将其从列表中移除"
 L["Brings back the quests it leaves out. Settings, Automation turns it on again."] = "恢复被略过的任务。可在设置的自动化中重新开启。"
 L["Click to see them, each with an Abandon button"] = "点击查看，每个任务都有放弃按钮"
 L["Too far below the next quests: the guide has you grind to the level they need. Or do what's around you first."] = "离下一批任务的等级太远：指南让你打怪升到它们需要的等级。或者先做附近的任务。"
 L["Click to see its step"] = "点击查看它的步骤"
 L["You're %d: the quests after this are level %s"] = "你是 %d 级：之后的任务是 %s 级"
 L["Worth doing near here: %s"] = "附近值得做的：%s"
+L["1 quest you skipped earlier"] = "先前跳过了 1 个任务"
+L["%d quests you skipped earlier"] = "先前跳过了 %d 个任务"
+L["Skipped earlier"] = "先前跳过的任务"
 L["%d left out here"] = "此处略过 %d 个"
 L["Left out here"] = "此处略过"
+L["Prerequisites"] = "前置任务"
+L["Turn off Prerequisites"] = "关闭前置任务筛选"
 L["Turn off Skip grey quests"] = "关闭跳过灰色任务"
 L["This guide stays open in its tab and picks up by itself at that level."] = "本指南的标签页会保持打开，达到所需等级后会自动继续。"
 L["Click to switch to its tab"] = "点击切换到练级指南的标签页"
 L["Click to open it in a new tab"] = "点击在新标签页打开练级指南"
+L["Leaves it out of the route and off this list."] = "将此任务从列表中移除，路线仍会跳过它。"
 L["Hides this line until more quests are off your route."] = "隐藏本提示，路线外任务增多时会再次显示。"
 L["Level with %s meanwhile: this guide picks up at level %d"] = "先跟随 %s 练级，达到 %d 级后继续本指南"
 L["%s is done."] = "%s 已完成。"
@@ -2801,6 +2845,13 @@ L["All steps"] = "所有步骤"
 L["Every step of the guide in one list. Click one to look at it."] = "指南的所有步骤列在一个列表里。点击其中一个查看。"
 L["Or follow your own quests: Free mode"] = "或者跟随你自己的任务：自由模式"
 L["No quests to lead to"] = "没有可前往的任务"
+L["All zones"] = "所有地区"
+L["Current zone"] = "当前地区"
+L["Current zone (%s)"] = "当前地区（%s）"
+L["Zone: %s"] = "地区：%s"
+L["Click to show all zones again."] = "点击可重新显示所有地区。"
+L["No quests match the zone filter (%s). Try another zone or show all zones."] = "没有符合地区筛选条件（%s）的任务。请选择其他地区或显示所有地区。"
+L["Enter a unique zone name from your quest log."] = "请输入任务日志中能唯一匹配一个地区的名称。"
 L["Pick up quests and Free mode leads you to them."] = "接取任务，自由模式会带你前往。"
 L["Quests picked up"] = "任务已接取"
 L["After the run: hand them in and take the follow-ups."] = "副本结束后：交还任务并接取后续任务。"
@@ -2822,6 +2873,14 @@ L["Every step you skipped in this guide comes back, where it still applies."] = 
 L["Hides this line until another finished quest is off your route."] = "隐藏此行，直到又有已完成的任务不在当前路线中。"
 -- L["Find a group for %s"] = ""
 -- L["Find a group in WoW"] = ""
+L["%d RP"] = "%d 军衔点数"
+L["%d/%d RP (%d remaining)"] = "%d/%d 军衔点数 (还差%d)"
+L["Rank Points"] = "军衔点数"
+L["Total Rank Points"] = "军衔总点数"
+L["Weekly rank ceiling"] = "本周军衔上限"
+L["Weekly cap"] = "每周上限"
+L["Reached"] = "已达到"
+L["Not reached"] = "未达到"
 
 -- UI/JourneyPanel.lua
 L["Lift to %s"] = "乘升降梯前往%s"
@@ -3464,6 +3523,8 @@ L["Read more: docs/GUIDE_PACKS.md in Polestar's source"] = "了解更多：Poles
 L["Turn on and reload"] = "开启并重载"
 L["Polestar Guides is turned off in the AddOns list, so Polestar has no guides to show. Turn it on for all your characters and reload?"] = "Polestar 指南在插件列表中已关闭，因此 Polestar 没有可显示的指南。要为你的所有角色开启它并重载吗？"
 L["Part of Polestar is turned off in the AddOns list (%s), so its settings cannot open. Turn it on for all your characters and reload?"] = "插件列表中停用了部分 Polestar 组件（%s），无法打开对应设置。要为所有角色启用这些组件并重载界面吗？"
+L["Part of Polestar is turned off in the AddOns list (%s), so its settings and Lookup cannot open. Turn it on for all your characters and reload?"] = "插件列表中停用了部分 Polestar 组件（%s），无法打开设置和查询。要为所有角色启用这些组件并重载界面吗？"
+L["Part of Polestar is turned off in the AddOns list (%s), so Lookup cannot open. Turn it on for all your characters and reload?"] = "插件列表中停用了部分 Polestar 组件（%s），无法打开查询。要为所有角色启用这些组件并重载界面吗？"
 
 -- UI/Options.lua
 L["Auto-resume when leaving a dungeon"] = "离开地下城后自动恢复"
@@ -3531,6 +3592,7 @@ L["Only quests in the next steps of your open guides. Hold Shift to skip."] = "�
 L["Never picks between rewards. Hold Shift to skip."] = "从不替你选择奖励。按住 Shift 跳过。"
 L["Warn about missable quests"] = "警告可错过的任务"
 L["Before you take a quest that closes another for good, says which in chat and leaves the accept to you."] = "当你要接受的任务会永久关闭另一个任务时，在聊天中提示是哪个，并由你决定是否接受。"
+L["With a later guide open in another tab, the earlier guide keeps the quests later guides need. With the Codex, it also keeps nearby quests worth at least half the usual XP for your level."] = "如果其他标签页已打开后续指南，之前的指南会保留后续指南所需的任务。启用 Codex 后，还会保留顺路且经验奖励至少为当前等级普通任务一半的任务。"
 L["Skip grey quests"] = "跳过灰色任务"
 L["Pick a guide for me"] = "为我选择指南"
 L["Where to level next"] = "下一个练级地点"
@@ -3589,7 +3651,6 @@ L["The arrow on its way; the target's pin on the maps and the route's stops wear
 L["Jade"] = "翡翠色"
 L["What Polestar draws on the world map and the minimap. Quest, rare and travel icons start off."] = "Polestar 在地图和微缩地图上绘制的内容。任务、稀有和旅行图标默认关闭。"
 L["Guide pins on the world map"] = "地图上的指南标记"
-L["The arrow's target, the stops of its travel route, the step's other goals, the areas their mobs and objects spawn in, and the route lines."] = "箭头的目标、旅行路线的站点、步骤的其他目标、相关怪物和物体的刷新区域，以及路线线条。"
 L["Guide pin on the minimap"] = "微缩地图上的指南标记"
 L["The arrow's target, the areas it spawns in, and the route line."] = "箭头的目标、其刷新区域及路线线条。"
 L["Trail dots along the travel route"] = "沿旅行路线的轨迹点"
@@ -3878,6 +3939,12 @@ L["Small conveniences: vendors, travel, leveling, tooltips, social and game opti
 L["Switch between Full Mode (all features and quality-of-life helpers) and Lite Mode (routes, guide window, pathing, Dungeons and Attunements). Switching back keeps your previous settings intact."] = "在完整模式（全部功能及便利功能）和精简模式（路线、指南窗口、寻路、地下城和开门任务）之间切换。切回时会保留原有设置。"
 L["Lite Mode is active: routes, the guide window, pathing, Dungeons and Attunements are on. Switch back to Full Mode anytime; your previous settings are kept intact."] = "当前为精简模式，保留路线、指南窗口、寻路、地下城和开门任务。可随时切回完整模式，原有设置都会保留。"
 L["Lite Mode is active: routes, the guide window, pathing, Dungeons and Attunements are on."] = "当前为精简模式，已启用路线、指南窗口、寻路、地下城和开门任务。"
+L["The arrow's target, the stops of its travel route, the step's other goals, and the areas their mobs and objects spawn in."] = "箭头的目标、旅行路线的站点、步骤的其他目标，以及相关怪物和物体的刷新区域。"
+L["Route line on the world map"] = "世界地图上的路线"
+L["World map pin layer"] = "世界地图标记层级"
+L["When pins overlap, put Polestar pins below quest markers to hover over and click the quest markers first."] = "将 Polestar 标记放在任务标记下方，标记重叠时即可优先悬停查看和点击任务标记。"
+L["Above quest markers"] = "任务标记上方"
+L["Below quest markers"] = "任务标记下方"
 
 -- Rares/Rares.lua
 L["Raid warning"] = "团队通知"
@@ -4390,7 +4457,6 @@ L["Death Wish is a big cooldown for elites and a fear breaker. It also opens Blo
 
 -- Nav/Handoff.lua
 L["Hand guiding to Shortest Path Forever"] = "交由 Shortest Path Forever 导航"
-L["Shortest Path Forever's arrow, route and journey take you to each goal. Polestar's arrow, route lines, journey steps, travel button, transport alerts, map clicks and /way step aside; the guide window and map pins stay. Off: Polestar guides, and steps aside only while a journey you started in Shortest Path Forever runs."] = "由 Shortest Path Forever 的箭头、路线和行程带你前往每个目标。Polestar 的箭头、路线线条、行程步骤、旅行按钮、交通提醒、地图点击和 /way 将让位；指南窗口和地图标记保留。关闭：由 Polestar 导航，仅在你于 Shortest Path Forever 中开始的行程进行时让位。"
 
 -- Core/Import.lua
 L["Imported"] = "已导入"
@@ -4423,6 +4489,7 @@ L["Removed imported guide %s."] = "已移除导入指南 %s。"
 L["No imported guide with id %s."] = "没有 ID 为 %s 的导入指南。"
 L["Its guide has %d entries in %s; an import string holds %d there at most."] = "其指南中有 %d 个条目位于 %s；导入字符串在此处最多容纳 %d 个。"
 L["Open Settings, Community guides, Import a guide; import clear / import delete <id>: remove imports"] = "打开 设置、社区指南、导入指南；import clear / import delete <id>：移除导入"
+L["A looping import needs at least two plain waypoint steps, with one fixed waypoint per step and no onward guide."] = "导入的循环路线至少需要两个简单步骤，每步只能有一个固定的路径点，且不能衔接其他指南。"
 
 -- UI/Import.lua
 L["by %s"] = "作者 %s"
@@ -4665,6 +4732,7 @@ L["gold on the account"] = "账号总金币"
 L["Sort: %s"] = "排序：%s"
 
 -- QoL/Keep.lua
+L["Searching all guides..."] = "正在搜索所有指南..."
 L["Used in guides:"] = "用于指南："
 L["Don't sell, used in guides:"] = "不要出售，用于指南："
 L["%s: step %d (%s)"] = "%s：步骤 %d（%s）"
@@ -4708,6 +4776,7 @@ L["Nothing to restock. Set amounts on the settings page, or: /polestar restock <
 L["Usage: /polestar restock [drink|food|ammo|<item>] <amount>"] = "用法：/polestar restock [drink|food|ammo|<物品>] <数量>"
 L["Restock: %s forgotten"] = "补货：已移除 %s 的补货设置"
 L["Amounts to restock at merchants: drink, food, ammo or an item"] = "在商人处补货的数量：饮料、食物、弹药或某个物品"
+L["%s low: %d of %d. Restock at a merchant."] = "%s不足：剩余%d，目标%d。请找商人补充。"
 
 -- UI/QuestRoom.lua
 L["Click to open its dungeon page."] = "点击打开该地下城页面。"
@@ -4989,7 +5058,7 @@ L["18 new looks and matching 3D arrows. Click any card to wear it now, or browse
 L["Existing Polestar, Halo, and Hearth setups upgrade smoothly to Celestial, Halo, and Folio."] = "原有 Polestar、Halo 和 Hearth 配置会自动平滑升级为 Celestial、Halo 和 Folio。"
 -- L["3D walking routes"] = ""
 -- L["The arrow follows caves under hills, leads you through doors and finds a way back up after a drop."] = ""
--- L["Each zone has its own channel. If one is blocked, Group Finder tries another."] = ""
+L["Each zone has its own channel. If one is blocked, Group Finder tries another."] = "每个地区都有自己的频道。如果某个频道被屏蔽，队伍查找器会尝试其他频道。"
 -- L["Tabs stay visible with one guide open. Drag anywhere on the window to move it."] = ""
 -- L["Turn on All objectives to see every goal you can work on now in one bar."] = ""
 -- L["Polestar does less work when you loot items, gain skill points or zoom the map."] = ""
@@ -5065,6 +5134,9 @@ L["Empty the cursor first, then press Upgrade again."] = "请先清空鼠标指�
 L["Upgraded %d action button to the highest rank."] = "已将 %d 个动作条按钮升级为最高等级。"
 L["Upgraded %d action buttons to the highest rank."] = "已将 %d 个动作条按钮升级为最高等级。"
 L["Upgrading your action buttons after combat."] = "战斗结束后升级你的动作条按钮。"
+L["Try /polestar ranks again after combat."] = "战斗结束后请重试 /polestar ranks。"
+L["No action-bar spells eligible for a rank upgrade."] = "动作条上没有可提升等级的法术。"
+L["Check action bars for older spell ranks"] = "检查动作条上的低等级法术"
 
 -- UI/SpellCards.lua
 L["1 new spell to train"] = "有 1 个新法术可学"
@@ -5264,6 +5336,8 @@ L["Quest colours"] = "任务颜色"
 L["The colours quests are given, in quest-log order: the skull's colour. The first quest keeps the skull's own colours."] = "按任务日志顺序分配给任务的颜色：即骷髅的颜色。第一个任务保留骷髅本身的颜色。"
 L["Mob colours"] = "怪物颜色"
 L["The colours of the rings that tell a quest's mobs apart. A quest with one mob has no ring."] = "用于区分同一任务中不同怪物的圆环颜色。只有一种怪物的任务没有圆环。"
+L["Hide number near the target"] = "隐藏目标附近的编号"
+L["Hide a step pin's number when the pin is close to the arrow's target on the same map and floor. The pin and its tooltip remain."] = "当步骤图钉与箭头目标位于同一张地图的同一层且相距较近时，隐藏步骤编号。图钉和提示信息仍会保留。"
 
 -- Maps/RouteOptions.lua
 L["Theme"] = "主题"
@@ -5904,6 +5978,7 @@ L["Level text"] = "等级文字"
 L["The size of the guide's level beside the mark; its outline: the cog."] = "标记旁指南等级的大小；其描边：见齿轮。"
 L["Every tracker smaller, the flight timer without its bar."] = "所有追踪器更小，飞行计时器不显示进度条。"
 L["Every tracker bigger, its text with it."] = "所有追踪器更大，文字也随之变大。"
+L["Hide all trackers and the XP level mark whenever the guide window hides, including in combat, in instances and on flights."] = "指南窗口隐藏时，同时隐藏所有追踪器和经验条上的等级标记。战斗中、在副本内和飞行时也会生效。"
 L["The time left (with %s while it is an estimate), how far along the flight is, or both."] = "剩余时间（为估算值时带 %s）、飞行进度，或两者兼有。"
 L["Inside a dungeon or raid where you hold its quests: what is left for them and what to loot. It docks into the guide window when that is shown."] = "进入有已接任务的地下城或团队副本时，显示剩余目标和可拾取的物品。打开指南窗口后，追踪器会附在窗口上。"
 L["Only the objectives still open."] = "只显示未完成的目标。"
@@ -5924,6 +5999,7 @@ L["Grid"] = "网格"
 L["Lines to line frames up on; a dragged frame lands on them."] = "用于对齐框体的线条；拖动的框体会吸附到线上。"
 L["Snap"] = "吸附"
 L["Frames line up with the screen's centre and with each other's edges as you drag."] = "拖动时框体会与屏幕中心以及彼此的边缘对齐。"
+L["Move frames could not load. Check that Polestar_Movers is installed and enabled."] = "无法加载框体移动功能。请检查 Polestar_Movers 是否已安装并启用。"
 L["You can't move frames in combat."] = "战斗中无法移动框体。"
 L["Move Polestar's frames (again to lock them)"] = "移动 Polestar 的框体（再次点击锁定）"
 L["Lock Polestar's frames in place"] = "将 Polestar 的框体锁定在当前位置"
@@ -5976,6 +6052,7 @@ L["Reset everything"] = "全部重置"
 L["Clears every check-off, skipped step and saved step in this guide, also those before your last quest progress. The guide starts at the first quest you can take."] = "清除此指南中所有勾选、跳过的步骤和保存的步骤，包括你最近任务进度之前的部分。指南将从你可接的第一个任务开始。"
 L["Super compact"] = "超紧凑"
 L["Both modes"] = "两种模式"
+L["Continue route"] = "继续路线"
 
 -- UI/QuickSettings.lua
 L["Accepts the guide's quests when you talk to their givers."] = "与任务给予者对话时自动接受指南中的任务。"
@@ -5995,12 +6072,17 @@ L["In compact and super compact the party line stays under the step. Off, it sho
 -- UI/OptionsLoader.lua
 L["Polestar's settings open when combat ends."] = "Polestar 的设置将在战斗结束后打开。"
 L["Polestar's settings could not be loaded (%s): is the Polestar_Options folder installed and enabled?"] = "无法加载 Polestar 的设置（%s）：Polestar_Options 文件夹是否已安装并启用？"
+L["Polestar's Lookup opens when combat ends."] = "Polestar 的查询将在战斗结束后打开。"
+L["Polestar's Lookup could not be loaded (%s): is the Polestar_Lookup folder installed and enabled?"] = "无法加载 Polestar 的查询（%s）：Polestar_Lookup 文件夹是否已安装并启用？"
 
 -- Nav/Options.lua
 L["Getting around"] = "出行"
 L["Hearth and travel"] = "炉石与旅行"
 L["Follow the game's waypoint"] = "跟随游戏路径点"
 L["Follow the game's waypoint, whether you set it with Ctrl-click on the world map or another addon sets it. Clear it to return to the guide. With map clicks enabled, Ctrl-click the minimap for a temporary destination."] = "跟随游戏路径点，无论是你按住 Ctrl 点击世界地图设置的，还是其他插件设置的。清除路径点后返回指南路线。启用地图点击后，按住 Ctrl 点击小地图可设置临时目的地。"
+L["Shortest Path Forever's arrow, route and journey take you to each goal. Polestar's arrow, route lines, journey steps, travel button, transport alerts, map clicks and /way step aside; the guide window and map pins stay."] = "由 Shortest Path Forever 的箭头、路线和行程带你前往每个目标。Polestar 的箭头、路线线条、行程步骤、旅行按钮、交通提醒、地图点击和 /way 将让位；指南窗口和地图标记保留。"
+L["Step aside for Shortest Path Forever journeys"] = "为 Shortest Path Forever 的行程让路"
+L["Hide Polestar's arrow, route lines and travel guidance during Shortest Path Forever journeys. Turn this off to see both arrows. Polestar still steps aside during corpse runs guided by Shortest Path Forever."] = "在 Shortest Path Forever 的行程中隐藏 Polestar 的箭头、路线和出行指引。关闭此选项可同时显示两个箭头。由 Shortest Path Forever 引导跑尸时，Polestar 仍会隐藏指引。"
 
 -- Maps/Options.lua
 L["Shows profession trainers only for professions this character has learned."] = "只显示当前角色已学专业的训练师。"
@@ -6472,6 +6554,9 @@ L["best rewards for the trip"] = "本趟行程奖励最佳"
 L["Order: best rewards first"] = "顺序：奖励优先"
 L["in your party too"] = "小队成员也有"
 L["waits for a group"] = "等待组队"
+L["For your wish list: %s, from %s"] = "心愿单物品：%s，来自任务“%s”"
+L["Pick up"] = "接受"
+L["Pick up: %s"] = "接受：%s"
 
 -- Page.lua
 L["Hand in finished quests"] = "交还已完成的任务"
@@ -6525,6 +6610,8 @@ L["Tip padding"] = "提示内边距"
 L["Out of compact mode: the room round the tip's text."] = "非紧凑模式：提示文字周围的间距。"
 L["XP row height"] = "经验条高度"
 L["Out of compact mode: the XP row's height."] = "非紧凑模式下：经验条的高度。"
+L["Current step"] = "当前步骤"
+L["In %d steps"] = "%d 个步骤后"
 
 -- Hero.lua
 L["Activate Free mode"] = "启用自由模式"
@@ -6928,10 +7015,12 @@ L["Say"] = "说"
 L["Yell"] = "大喊"
 L["The group finder: players on your quests who run Polestar, found and grouped with by a click.\n\nOn: you can search, and the finder joins its channel. The channel is hidden from your chat but public: anyone can join it, and your searches (name, level, class, zone and quests) can be read there.\nOff: it sends nothing and answers no one.\n\nDefault: on.\n\nCommands: /polestar finder (the panel), search, stop, announce, test (checks the channel), debug."] = "队伍查找器：一键查找使用 Polestar 且拥有相同任务的玩家并组队。\n\n开启：可以进行搜索，查找器会加入其频道。该频道在聊天框中隐藏但属于公开频道：任何人都可以加入并查看你的搜索信息（角色名、等级、职业、区域和任务）。\n关闭：不发送任何消息，也不回复任何人。\n\n默认：开启。\n\n命令：/polestar finder（面板）、search、stop、announce、test（检查频道）、debug。"
 L["Same zone only"] = "仅限同一区域"
--- L["After your search, with a player in your zone within 350 yards who shares a quest with you. Both players need it on.\n\nWith Group automatically on, your position is whispered to a player it matches, to check you are within 350 yards.\n\nOn: the finder invites them, or accepts their invitation, without a click.\nOff: you choose in the list (Whisper, Invite).\n\nDefault: off."] = ""
--- L["Only list players in your current zone (auto-group always requires your zone and within 350 yards).\n\nOn: players in other zones are hidden from the list.\nOff: players in other zones still appear in the list for a manual invite.\n\nDefault: on."] = ""
--- L["When another player searches for a quest on your current step.\n\nOn: the finder answers them with a hidden whisper (name, level, class, language, group size and shared quests with progress counts, never your position), without a click, so you appear on their list.\nOff: you only meet the players who search at the same time as you.\n\nDefault: on."] = ""
--- L["Starts the search for the quest on your current step."] = ""
+L["After your search, with a player in your zone within 350 yards who shares a quest with you. Both players need it on.\n\nWith Group automatically on, your position is whispered to a player it matches, to check you are within 350 yards.\n\nOn: the finder invites them, or accepts their invitation, without a click.\nOff: you choose in the list (Whisper, Invite).\n\nDefault: off."] = "在你搜索之后，与你同一地区 350 码内拥有共同任务的玩家配合使用。双方均需开启。\n\n开启自动组队时，会向匹配的玩家密语发送你的位置，以确认在 350 码内。\n\n开启：无需点击即可自动邀请对方或接受对方邀请。\n关闭：由你在列表中自行选择（密语、邀请）。\n\n默认：关闭。"
+L["Only list players in your current zone (auto-group always requires your zone and within 350 yards).\n\nOn: players in other zones are hidden from the list.\nOff: players in other zones still appear in the list for a manual invite.\n\nDefault: on."] = "仅列出当前地区的玩家（自动组队始终要求同一地区且在 350 码内）。\n\n开启：列表会隐藏其他地区的玩家。\n关闭：其他地区的玩家仍会显示在列表中以便手动邀请。\n\n默认：开启。"
+L["When another player searches for a quest on your current step.\n\nOn: the finder answers them with a hidden whisper (name, level, class, language, group size and shared quests with progress counts, never your position), without a click, so you appear on their list.\nOff: you only meet the players who search at the same time as you.\n\nDefault: on."] = "当其他玩家搜索你当前步骤的任务时。\n\n开启：无需点击即可通过隐藏密语回复（角色名、等级、职业、语言、队伍人数以及带进度计数的共同任务，绝不发送你的位置），使你出现在对方的列表中。\n关闭：你只会遇到与你同时搜索的玩家。\n\n默认：开启。"
+L["Starts the search for the quest on your current step."] = "开始搜索当前步骤的任务。"
+L["Include group suggestions I click"] = "包含我点击的组队任务建议"
+L["When the arrow points to a group quest you picked under While you're here, the finder opens nearby and Find a group includes that quest. Opening the panel sends nothing.\n\nThe group button on the suggestion always searches for that quest alone.\n\nDefault: on."] = "当箭头指向你在“附近事项”中选择的组队任务时，靠近目标就会打开查找器，“寻找小队”也会包含该任务。打开面板不会发送任何消息。\n\n建议旁的组队按钮始终只为该任务寻找小队。\n\n默认：开启。"
 
 -- UI/GoTo.lua
 L["Polestar_Codex is not installed: showing towns and travel hubs only."] = "未安装 Polestar_Codex：仅显示城镇和交通枢纽。"
@@ -6952,7 +7041,6 @@ L["Every objective is done: search stopped."] = "所有目标均已完成：搜�
 L["Objective done: %s. Still searching for %d quest(s)."] = "目标已完成：%s。仍在为%d个任务搜索。"
 
 -- Channels.lua
-L["The group finder could not join its channel %s. If a line above says why (a password, a ban), the finder can't search until that is lifted."] = "组队查找器无法加入其频道%s。如果上方有消息说明原因（密码、封禁），在解除之前查找器无法搜索。"
 L["it has a password: the finder can't join it"] = "该频道设有密码：查找器无法加入"
 L["a password was set on it"] = "该频道被设置了密码"
 L["you are banned from it: the finder can't search there"] = "你已被该频道封禁：查找器无法在此搜索"
@@ -6970,7 +7058,7 @@ L["%s: refused (%s)."] = "%s：被拒绝（%s）。"
 L["%s: not available (%s)."] = "%s：不可用（%s）。"
 L["Search channel in use: %s."] = "正在使用的搜索频道：%s。"
 L["No channel answered. Only whisper replies will work."] = "没有频道响应。只有密语回复可用。"
--- L["all %d chat channels are full"] = ""
+L["all %d chat channels are full"] = "全部 %d 个聊天频道已满"
 
 -- Comm.lua
 L["Searching is off inside an instance."] = "在副本中无法搜索。"
@@ -7091,6 +7179,11 @@ L["Within reach (%d)"] = "近期提升（%d）"
 L["Show full route (%d)"] = "查看整条路线（%d）"
 L["Upgrades within reach (%d)"] = "近期装备提升（%d）"
 L["Upgrades on your route (%d)"] = "路线上的装备提升（%d）"
+L["No upgrades you can wear now in this part of your route."] = "这段路线上没有你现在能穿戴的更好装备。"
+L["Show all required levels"] = "显示所有等级"
+L["Only upgrades I can wear now"] = "只看当前可穿戴的装备"
+L["Within reach"] = "近期提升"
+L["Show full route"] = "查看整条路线"
 
 -- UI/Mode.lua
 L["Full Mode"] = "完整模式"
@@ -7111,7 +7204,7 @@ L["Routes, pathing, Dungeons and Attunements."] = "路线、寻路、地下城�
 L["Dynamic Questing, Dungeons and Attunements"] = "动态任务、地下城和开门任务"
 
 -- GroupFinder/Door.lua
--- L["Group Finder is off in Lite Mode. Use /polestar full to switch back to Full Mode."] = ""
+L["Group Finder is off in Lite Mode. Use /polestar full to switch back to Full Mode."] = "精简模式下队伍查找器已关闭。使用 /polestar full 切回完整模式。"
 
 -- Alts/Leveling.lua
 L["Time"] = "用时"
@@ -7132,27 +7225,36 @@ L["Total time counts each character's saved levels from its first."] = "总用�
 L["%d kills · %d quests"] = "击杀 %d 个 · 完成 %d 个任务"
 
 -- GroupFinder/Comm.lua
--- L["Searching is paused while on a flight path."] = ""
--- L["That quest is not open in your quest log."] = ""
--- L["No quest to group for on your current step."] = ""
+L["Searching is paused while on a flight path."] = "飞行途中搜索已暂停。"
+L["That quest is not open in your quest log."] = "你的任务日志中没有该任务。"
+L["No quest to group for on your current step."] = "当前步骤没有需要组队的任务。"
 
 -- GroupFinder/UI/Panel.lua
--- L["After your search, with a player in your zone within 350 yards who shares a quest with you; both need it on. With Group automatically on, your position is whispered to a player it matches, to check you are within 350 yards."] = ""
--- L["Only list players in your current zone (auto-group always requires your zone and within 350 yards)."] = ""
--- L["Answers other players' searches for the quest on your current step with a hidden whisper (name, level, class, language, group size and shared quests, never your position)."] = ""
--- L["Current step: %s"] = ""
--- L["No one found yet. Players who search for your current quest later show up here."] = ""
+L["After your search, with a player in your zone within 350 yards who shares a quest with you; both need it on. With Group automatically on, your position is whispered to a player it matches, to check you are within 350 yards."] = "在你搜索之后，与你同一地区 350 码内且拥有共同任务的玩家自动组队；双方均需开启。开启自动组队后，系统会向匹配到的玩家密语发送你的位置，以确认在 350 码范围内。"
+L["Only list players in your current zone (auto-group always requires your zone and within 350 yards)."] = "仅列出当前地区的玩家（自动组队始终要求同一地区且在 350 码内）。"
+L["Answers other players' searches for the quest on your current step with a hidden whisper (name, level, class, language, group size and shared quests, never your position)."] = "当其他玩家搜索你当前步骤的任务时，以隐藏密语回复（仅包含角色名、等级、职业、语言、队伍人数与共同任务，绝不发送你的位置）。"
+L["Current step: %s"] = "当前步骤：%s"
+L["No one found yet. Players who search for your current quest later show up here."] = "暂未找到队友。之后搜索你当前任务的玩家会显示在这里。"
 
 -- UI/GuideOptions.lua
 L["Keybinds & Gamepad"] = "快捷键与手柄"
 L["Keyboard shortcuts, action keybindings and gamepad controls for Polestar."] = "Polestar 的键盘快捷键、动作按键绑定和手柄控制。"
+L["Questie tracker click"] = "点击 Questie 追踪栏"
+L["Click a quest or objective in Questie's tracker to jump to its next step in your guide. If there is none, Free mode pins the quest first. Questie's own click still works."] = "点击 Questie 追踪栏中的任务或目标，跳到指南中该任务的下一个步骤。如果没有下一步，自由模式会将该任务置顶。Questie 原有的点击功能仍然有效。"
+L["Left-click"] = "左键点击"
+L["Ctrl+Left-click"] = "Ctrl+左键点击"
+L["Alt+Left-click"] = "Alt+左键点击"
 
 -- GroupFinder/UI/PartyBox.lua
--- L["not accepted"] = ""
+L["not accepted"] = "未接受"
 
 -- GroupFinder/Channels.lua
--- L["The game does not allow the group finder's channel %s for this character, so searches can't go out. Polestar can't lift this; whisper replies still work."] = ""
--- L["the game does not allow it"] = ""
+L["The game does not allow the group finder's channel %s for this character, so searches can't go out. Polestar can't lift this; whisper replies still work."] = "游戏不允许此角色使用队伍查找器的频道 %s，因此无法发送搜索请求。Polestar 无法解除此限制。仍可通过密语回复。"
+L["the game does not allow it"] = "游戏不允许"
+
+-- Wish.lua
+L["For your wish list: %s"] = "心愿单物品：%s"
+L["Wish list"] = "心愿单"
 
 -- No longer in the code (its English changed or it went away): reuse or delete.
 -- L["Back to %s"] = "返回%s"
@@ -7173,7 +7275,6 @@ L["Keyboard shortcuts, action keybindings and gamepad controls for Polestar."] =
 -- L["Shortest Path Forever is guiding. Turn off \"Guide with Shortest Path Forever when it's installed\" (Options, Arrow & routes) to use Polestar's arrow."] = "Shortest Path Forever 正在导航。要使用 Polestar 的箭头，请关闭“安装 Shortest Path Forever 时由其导航”（选项 > 箭头与路线）。"
 -- L["Shortest Path Forever is guiding. Turn off \"Guide with Shortest Path Forever when it's installed\" (Options, Integrations) to use Polestar's arrow."] = "Shortest Path Forever 正在导航。要使用 Polestar 的箭头，请关闭\"安装 Shortest Path Forever 时由其导航\"（选项，整合）。"
 -- L["Guide with Shortest Path Forever when it's installed"] = "安装 Shortest Path Forever 时由其导航"
--- L["Shortest Path Forever's arrow, route and journey take you to each goal. Polestar's arrow, route lines, journey steps, travel button, transport alerts, map clicks and /way step aside; the guide window and map pins stay."] = "由 Shortest Path Forever 的箭头、路线和行程带你前往每个目标。Polestar 的箭头、路线线条、行程步骤、旅行按钮、交通提醒、地图点击和 /way 将让位；指南窗口和地图标记保留。"
 -- L["Browsing the guide needs a gamepad: turn it on in the game's options and plug one in."] = "浏览指南需要手柄：请在游戏选项中启用手柄并连接一个手柄。"
 -- L["Follow a talent plan for your class and spec (/pole talents). Paladin only for now."] = "按你的职业和专精的天赋方案加点（/pole talents）。目前仅支持圣骑士。"
 -- L["Talent plans cover the Paladin for now. More classes will follow."] = "天赋方案目前仅支持圣骑士。更多职业即将推出。"
@@ -7975,6 +8076,9 @@ L["Keyboard shortcuts, action keybindings and gamepad controls for Polestar."] =
 -- L["Riding at %d (%s): covered (%s to spare)."] = "%d 级骑术（%s）：费用已够，还能剩 %s。"
 -- L["Riding at %d (%s): %s left after visit, %s to go."] = "%d 级骑术（%s）：本次训练后剩 %s，还差 %s。"
 -- L["Show the class trainer plan"] = "显示职业训练师的学习计划"
+-- L["The arrow's target, the stops of its travel route, the step's other goals, the areas their mobs and objects spawn in, and the route lines."] = "箭头的目标、旅行路线的站点、步骤的其他目标、相关怪物和物体的刷新区域，以及路线线条。"
 -- L["Talk to Myranda the Hag and choose the gossip option to apply the Scarlet Illusion."] = "和巫女麦兰达交谈，选择相应的对话选项，获得“血色幻象”效果。"
 -- L["Events"] = "活动"
 -- L["Also in 0.5.0"] = "0.5.0 其他更新"
+-- L["Shortest Path Forever's arrow, route and journey take you to each goal. Polestar's arrow, route lines, journey steps, travel button, transport alerts, map clicks and /way step aside; the guide window and map pins stay. Off: Polestar guides, and steps aside only while a journey you started in Shortest Path Forever runs."] = "由 Shortest Path Forever 的箭头、路线和行程带你前往每个目标。Polestar 的箭头、路线线条、行程步骤、旅行按钮、交通提醒、地图点击和 /way 将让位；指南窗口和地图标记保留。关闭：由 Polestar 导航，仅在你于 Shortest Path Forever 中开始的行程进行时让位。"
+-- L["The group finder could not join its channel %s. If a line above says why (a password, a ban), the finder can't search until that is lifted."] = "组队查找器无法加入其频道%s。如果上方有消息说明原因（密码、封禁），在解除之前查找器无法搜索。"

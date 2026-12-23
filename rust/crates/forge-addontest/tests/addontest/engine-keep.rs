@@ -93,6 +93,11 @@ end
 steps[21] = { title = "Water", goals = {
 	{ t = "buy", item = 159, itemName = "Refreshing Spring Water", count = 5, npc = 1, map = 1429, x = 43, y = 65 },
 } }
+-- Give every goal a matching restriction so even a needless check on a road
+-- goal is counted. Unrestricted goals skip Guides.Matches entirely.
+for _, step in ipairs(steps) do
+	for _, goal in ipairs(step.goals) do goal.only = { classes = { "WARRIOR" } } end
+end
 Polestar.RegisterGuide({ id = "test/keep", pack = "test", title = "Keep", minLevel = 1, maxLevel = 10, steps = steps })
 "#;
 

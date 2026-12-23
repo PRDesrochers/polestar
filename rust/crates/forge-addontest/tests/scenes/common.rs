@@ -7,7 +7,7 @@
 //!   test run has no release zip); the script refuses to call a run that skipped a pass.
 //! - [`play`]: one run on the client stub. The addons that load at login (no `## LoadOnDemand: 1`) load at
 //!   login from the release folder; every load-on-demand folder of it (the Codex, QuestDB, ItemDB, the walking
-//!   maps' parts, the options, the looks, the Arcade, the race and faction guide parts, the language folders)
+//!   maps' parts, the settings and Lookup windows, the frame editor, the looks, the faction guide parts, the language folders)
 //!   loads from the release folder when the addon asks for it (tests/lua/stub_packs.lua), never from addon/.
 //! - [`COUNTERS`] (installed by [`play`] before any addon file runs, so an addon's `local X = X` captures the
 //!   counting version): `Scene.snap()` and `Scene.since(snap)` count what reached the player: chat lines,
@@ -73,7 +73,7 @@ pub struct Install {
 pub fn install(dir: &Path) -> Install {
 	let mut all = forge_release::addons::release_addons(dir).unwrap_or_else(|e| panic!("{}: {e}", dir.display())).names;
 	// The previous release (the update scene's "before") has only the folders it shipped: a folder this release
-	// added (Polestar_FreeMode after 0.4.3) is not there. The release under test must have every one.
+	// added (such as Polestar_Lookup or Polestar_Movers) is not there. The release under test must have every one.
 	if previous().as_deref() == Some(dir) {
 		all.retain(|n| dir.join(n).join(format!("{n}.toc")).exists());
 	}

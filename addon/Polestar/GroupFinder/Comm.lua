@@ -70,7 +70,7 @@ function Comm.Search(only, afterJoin)
 		local now = ns.Now()
 		if now - lastFailSaid >= SEARCH_GAP then
 			lastFailSaid = now
-			if Channels.Locked() then Channels.SayLocked() else ns.Print(L["The finder's channel cannot send right now. Try /polestar finder test."]) end
+			Channels.SaySearchFailure()
 		end
 		return false
 	end

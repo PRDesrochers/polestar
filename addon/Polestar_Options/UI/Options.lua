@@ -282,7 +282,7 @@ local WHILE_YOU_PLAY = L["While you play"]
 -- (UI/Movers.lua), and the guide window, party panel and arrow whether or
 -- not their modules registered a mover; these windows centred.
 local function resetPositions()
-	if ns.Movers and ns.Movers.ResetAll then ns.Movers.ResetAll() end
+	if ns.Movers and ns.Movers.ResetAll and ns.Movers.ResetAll() == false then return end
 	ns.Set("ui.pos", nil)
 	-- The party panel re-places itself on the change (UI/PartyPanel.lua).
 	ns.Set("party.panelPos", nil)
@@ -496,6 +496,8 @@ local BUILTIN = {
 			search = "missable, exclusive quests, breadcrumb, warning" },
 		{ kind = "toggle", key = "behavior.skipGrey", label = L["Skip grey quests"], help = L["Leaves out grey quests, and quests behind you that pay less than full XP when going back for them costs more time than they give. A quest still paying full XP stays, and so does one a later quest needs. The guide window says what it left out."],
 			search = "gray quests, low level quests, trivial, skip easy quests, green quests, reduced xp, left out" },
+		{ kind = "toggle", key = "behavior.chainOnly", label = L["Prerequisites"], help = L["With a later guide open in another tab, the earlier guide keeps the quests later guides need. With the Codex, it also keeps nearby quests worth at least half the usual XP for your level."],
+			search = "chain quests, prerequisites, go back, earlier guide, missing quests, outlevelled, dungeons, breadcrumbs, required quests" },
 		-- A quest the route had passed that leaves the log (Engine Own.holdLost,
 		-- #1365): the guide window asks, or the answer is always the same.
 		{ kind = "dropdown", key = "behavior.lostQuests", label = L["When you abandon a guide quest"],
@@ -601,12 +603,21 @@ local BUILTIN = {
 	{ page = MAP, key = "map", icon = "icon-explore", order = 40, tab = L["Guide & quests"], section = L["Guide"],
 		subtitle = L["What Polestar draws on the world map and the minimap. Quest, rare and travel icons start off."], controls = {
 		{ kind = "toggle", key = "nav.worldPins", label = L["Guide pins on the world map"], search = "map pins, icons, markers, waypoint, world map, guide pins, target, on the world map",
-			help = L["The arrow's target, the stops of its travel route, the step's other goals, the areas their mobs and objects spawn in, and the route lines."] },
+			help = L["The arrow's target, the stops of its travel route, the step's other goals, and the areas their mobs and objects spawn in."] },
+		W.Ref("toggle", "nav.worldRoute", { label = L["Route line on the world map"],
+			disabled = function() return not ns.Get("nav.routeLines") end }),
+		{ kind = "dropdown", key = "nav.worldPinLayer", label = L["World map pin layer"],
+			help = L["When pins overlap, put Polestar pins below quest markers to hover over and click the quest markers first."],
+			search = "pin layer, frame level, above, below, questie, overlap, tooltip, hover, priority, order, world map pins",
+			choices = {
+				{ value = "above", label = L["Above quest markers"] },
+				{ value = "below", label = L["Below quest markers"] },
+			} },
 		{ kind = "toggle", key = "nav.minimapPins", label = L["Guide pin on the minimap"], help = L["The arrow's target, the areas it spawns in, and the route line."], search = "map pins, icons, markers, waypoint, minimap, guide pins, target, on the minimap" },
 		{ kind = "toggle", key = "nav.hidePinsWithGuide", label = L["Hide the pins with the guide"],
 			help = L["When the guide window is hidden, hide the guide's pins and route lines on the world map and the minimap too."],
 			search = "hide with guide, guide hidden, window closed, map pins, route lines, minimap, world map, clutter",
-			disabled = function() return not ns.Get("nav.worldPins") and not ns.Get("nav.minimapPins") end },
+			disabled = function() return not ns.Get("nav.worldPins") and not ns.Get("nav.minimapPins") and not (ns.Get("nav.routeLines") and ns.Get("nav.worldRoute") ~= false) end },
 		H({ kind = "toggle", key = "nav.minimapRoute", label = L["Route line on the minimap"],
 			help = L["The way to the goal on the minimap. Off keeps the guide pin there and the line on the world map. Its colour, opacity and size: the gear beside Guide > Arrow & routes > Route lines."],
 			search = "route line, path, dots, minimap, herbs, gathering, mining, clutter, route on the minimap, radar",

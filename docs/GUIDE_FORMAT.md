@@ -132,10 +132,11 @@ Step directives:
 | `when <predicate>` | The step applies only while the predicate holds when the route reaches it; several `when` lines must all hold. See "Conditions checked during play". |
 | `along [until <label>]` | The route never stops at the step: its goals are done along the way, listed under the steps after it. See "Along the way". |
 | `background` | On an `along until` step: its goals are zone-wide, slow collections worked over the whole stay, each with a finish step before its hand-in. See "Background goals". |
-| `label <name>` | Names the step, for an `along until` or `skipto` before it, or a `when done` anywhere in the guide. |
+| `label <name>` | Names the step, for an `along until` or `skipto` before it, a `loop` after it, or a `when done` anywhere in the guide. |
 | `skipto <label> when <predicate>` | When the route reaches the step and the predicate holds, it skips this step and the ones after it up to the labelled step; several lines may follow one another, and the first that holds decides. See "Jumps". |
 | `tip <text>` | Player-facing step note (compiled to `step.note`): the why, never the only place an action lives. Every action (use or right-click an item, click or open an object, wear something, talk to someone, an emote) is a goal row of the step (`use`, `interact`, `equip`, `talk`, `task`); in Polestar's own guides `forge guide lint` errs on a tip that orders one no goal row of the step does. A real false positive (a potion between waves, the spellbook to open) takes `# tip-ok: <why>` on the line right above the tip. |
 | `image <path> [<w>x<h>]` | A picture shown in the guide window under the step's tip, while the tip is open, scaled to the window's width (at most 160 high): a screenshot of a spot that is hard to find, such as a cave mouth. `<path>` is the file's place in the pack folder, `/` between folders (`media/fargodeep-mine.tga`), a `.tga` or `.blp` file; without the extension the `.tga`, else the `.blp`. The file ships in the pack's addon folder at that path. `<w>x<h>` is the size it is drawn at (only the ratio counts: `512x256` is twice as wide as high); without it the compiler reads the file's own. One per step; a step with no `tip` reads "Picture of this spot" above it. See "Pictures" in the Cookbook. |
+| `loop <earlier-label> reset\|keep` | Repeats the range from the labeled step through this step. See "Repeating a section". |
 | `loop` | The step's `goto` points, in order, are the places to search for its kill, collect, interact, skill and `use … quest Q.O` goals (or, with none of those, for the NPC of its accept, turnin and talk goals) instead of a path to walk: see "Spawn areas", Loop. |
 | `keep <kind> <reason>` | A leveling guide's step of places only stays a step of its own instead of a hidden via, for the reason given: `door`, `instance`, `boarding`, `phasing` or `safety`. See "Steps of places only". |
 | `area <zone> "<name>" [near] lvl <n> count <n> lap <s> gain\|yield <n> [levels <a>-<b>] [items <id,…>] [only <conditions>] [live] [starter] [respawn <s>] [skill <rank>] [nodes "<kind>,…"] [beasts <npc>:<n>,…] [stands <x,y> …] at <x,y> <x,y> <x,y> …` | One of several gathering areas (Mining, Herbalism, Skinning, Fishing) the step's `skill` or `collect` goal picks from: see "Spawn areas", Gathering areas. |
@@ -175,6 +176,8 @@ A step must contain at least one goal.
 | `vendor` | `[npcId]` or `nearest` | Sell junk / repair; `nearest` picks the closest own-faction vendor. Done when that merchant's window opens during the step; for `nearest`, also any merchant who repairs within 250 yards of one of its vendors (the same town: Polestar 0.3.6). A `vendor <npcId>` (a mount vendor, say) counts only at that NPC. Beside other goals of the step it is a stop on the way, not work: the step is done once those are, sold or not (Polestar 0.3.5). A step of only `vendor` goals waits for the window. |
 | `level` | `<N>`, `<N>.<fraction>` or `<N>+<XP>` | Reach level N (grind if needed). `level 12.5` reaches halfway through level 12 and `level 12+2500` 2500 XP into it (converted to a share of the level with the 1.12 XP table): done at level 12 with that share of the level's XP, or at any later level, and the guide window reads "Reach level 12 (50%)" with the XP still to earn under it ("1,240 XP to go"; any `level` goal shows this). The XP bar's guide mark puts its tick at that share of the bar while the character is in that level. The share is kept to whole percent; one that rounds to 0% or 100% is an error (write `level 12` or `level 13`), as is XP past the level's total; `level 12.0` is plain level 12. A guide that uses either form is written in pack format 4 (see "Conditions checked during play"). `level 35 grind 686` names the mob the level is reached on (an npc id): the compiler places the goal at that mob's spawn areas (as a `kill`'s, without the alternatives), and the arrow leads to the nearest of them, not to a `goto` before it in the step, which only leads where the mob has no known spawns (the compiler warns). The step's text stays the author's (`-- grind on Lashtail Raptor`). |
 | `money` | `<amount>` | Hold that much money: copper (`money 350`) or `1g50s` / `7s` / `25c`. Done once the bags hold it, and it stays done for the rest of its step if the money is spent before the step's other goals are done; the guide window reads "Have at least 1s 50c". For "loot until you can afford it"; pack format 5. |
+| `currency` | `<currencyId> <amount> "<Name>" [for item <itemId>]` | Hold at least this positive whole amount. For Honor use `currency 1792 7000 "Honor Points"`. The client supplies the name when available. Spending can reopen the goal until the route passes this step or Polestar sees the linked item in bags, in the bank or equipped. If the balance is unavailable, tick the goal manually. Pack format 14 (Polestar 0.5.2). |
+| `pvprank` | `<rank>` | Reach rank 1 to 14. An unranked player starts at 0. Only current rank counts towards completion. The bar shows Rank Points (RP) towards the next rank when available and uncapped. The tooltip adds total RP and weekly limits. Once the route passes the step, the goal stays done. If rank is unavailable, tick the goal manually. Pack format 14 (Polestar 0.5.2). |
 | `wait` | `<seconds>` | A countdown in the step: `wait 30 "the boat docks"`. It starts once every goal before it in the step is done and is done when the time is up (1 to 3600 seconds); the guide window shows the time left as a draining line. For a boat, an event or a speech to sit through. |
 | `task` | `"<text>"` | Something to do that Polestar cannot see (a logout skip, a tame, an emote): it holds the step until the player ticks it in the guide window; with `optional` it never holds it. Quotes optional when nothing follows the text. A task has a place with `@x,y` for the arrow. In an `along` step it never checks off (see "Along the way"). Pack format 5. |
 | `note` | `<text...>` | Informational line; never blocks. Quotes optional. |
@@ -289,6 +292,8 @@ step Back to Gornek
 |---|---|
 | `level<N`, `level<=N`, `level>N`, `level>=N` | the character's level compares so with N (1-60); `level` takes no `!`. N may be a point inside a level as for the `level` goal: `when level<12.5` holds below level 12 and in its first half |
 | `money<A`, `money<=A`, `money>A`, `money>=A` | the character's money compares so with A, written as for the `money` goal (`when money>=1s`: "only if you can afford it"); `money` takes no `!` |
+| `currency <id> <op> <amount>` | compare the current balance with a whole amount of 0 or more using `<`, `<=`, `>` or `>=` (pack format 14) |
+| `pvprank<rank>`, `pvprank<=rank`, `pvprank>rank`, `pvprank>=rank` | the readable current PvP rank compares with the rank (0-14; pack format 14) |
 | `onquest <quest>[,<quest>...]` | any of the quests is in the log |
 | `complete <quest>` | the quest is in the log, ready to turn in |
 | `turnedin <quest>` | the quest is handed in |
@@ -310,11 +315,20 @@ step Back to Gornek
 | `buff <spell>` | the character has the aura of that spell id, a buff or a debuff (`when !buff 1126` while the blessing is not on) |
 | `equipped <item>` | the character wears the item (`when !equipped 6256` for the step that says to take the Fishing Pole in hand). While the client cannot say, neither `equipped` nor `!equipped` holds |
 | `indoors` | the character is indoors, as the game says it: in a cave, a mine or a building (`when indoors` for the step that leads back out). While the client cannot say, neither holds |
+| `party [N]` | the character is in a party of at least N players, including the character. N is a whole number from 2 to 5 and defaults to 2. `when !party` holds alone or in a raid. `when !party 3` also holds in a party of two. If the game hides the roster, neither form holds |
 | `group <quest>` | the player chose to do that group quest; `!group` holds when they chose to skip it. Until they answer, the route waits at the step and asks (see "Group quests" below); not on a `next` line or a `skipto` |
 
-`!` in front of any predicate but `level` turns it around: `!onquest 788`
-holds while the quest is not in the log, `!has 159 x5` while the bags hold
-fewer than five. Names can be quoted or bare.
+Where a predicate supports negation, `!` in front of it turns it around:
+`!onquest 788` holds while the quest is not in the log, `!has 159 x5` while
+the bags hold fewer than five. `level`, `money`, `currency` and `pvprank` do
+not take `!`. A currency or PvP-rank predicate does not hold when the client
+cannot provide a readable value; it does not treat an unknown value as zero.
+Names can be quoted or bare.
+
+`when party` works on a step, a `skipto` jump or a `next` option. Polestar
+checks again when the roster changes. Joining a party later does not reopen a
+step passed while alone. Use `when group <quest>` to ask the player whether
+to take a group quest. A pack that uses `party` needs Polestar 0.5.2.
 
 **Once the route moves past a step, its outcome stays.** Polestar stores
 whether the step's `when` held at that moment (once the quest log can be
@@ -324,8 +338,8 @@ the water runs out, and a step that applied stays done. The player can
 unskip such a step like any other; it then applies whatever its `when`,
 except a `complete <quest>`: a hand-in can't be done before its quest is, so
 an unskipped step whose `when` fails only on `complete` comes back once the
-quest is ready. One failure is never stored: a `complete <quest>` that fails while the
-player carries the quest (a Wanted hand-in passed before the elite is dead)
+quest is ready. Polestar saves no party decision while the game hides the
+roster. A `complete <quest>` that fails while the player carries the quest (a Wanted hand-in passed before the elite is dead)
 is checked again, and the step comes back once the quest is done. Nor, while
 the guide lasts, is a failure that can still turn as the player plays it: a
 `level>=N` or `level>N` not reached yet, a `skill <Profession> N` not
@@ -987,6 +1001,48 @@ for it and the Shopping list never lists it), and an `auction` with no
 binds when picked up is an error. A pack with `auction` or `gather` is written
 in pack format 10 (Polestar 0.4.0).
 
+## Repeating a section
+
+Put `label <name>` on the opening step and `loop <name> reset` or
+`loop <name> keep` on a later step. The loop includes both steps.
+A guide can have several disjoint loops. Named loops require pack format 14
+(Polestar 0.5.2 or later).
+
+```
+step Upper ridge
+  label ridge
+  goto 33.6,28.0 "Tin Ore"
+
+step Lower ridge
+  goto 30.4,29.7 "Tin Ore"
+  loop ridge reset
+```
+
+- `reset` clears Polestar's checkmarks and skips in the range before each
+  new pass. A `wait` starts its full countdown when its preceding goals
+  are done again.
+- `keep` preserves those marks and still leads the player through the range
+  again. A skipped stop can be revisited while its saved skip stays visible.
+  Completed waits stay complete.
+
+In either mode, Skip saves the mark and advances the current lap. The first
+skip's banner offers Undo for 20 seconds, even after starting another lap or
+choosing Continue route. Undo returns to the skipped stop and rolls the
+guide's marks back to before the skip. Unskipping from the step list reopens
+that stop and keeps unrelated progress.
+
+A lap ends once the applicable work in its range is settled, including
+player check-offs and skips. Each replay can revisit a completed objective
+at its destination. The game still owns quest, skill, and other character
+progress. A step with no destination or open work advances, and an empty
+lap resumes the guide. A forward `skipto` that passes the loop endpoint
+resumes the guide at its target.
+
+Choose **Continue route** from the guide window's menu to immediately leave a
+loop and resume at the next applicable step. Exits and replay position
+persist per character. **Reset Progress** makes exited loops available
+again. The instruction is available in compiled packs and exported imports.
+
 ## Jumps
 
 `skipto <label> when <predicate>` lets a guide skip a block of steps that
@@ -1522,7 +1578,13 @@ lie 19 to 26 yards from their nearest spawn, #4352; a spot no spawn gives a
 height, a record of `data/goal-heights.json` within 5 yards of it) and to every candidate of a
 smart target (`nearest`, class and profession trainers, by the candidate's
 own NPC), so the walk to the place or NPC the arrow picks ends on its floor
-too. Any other `goto`, `explore` (places), `collect … nearest`'s farm spots
+too. For a `collect` camp with at least five spawns and a matching count of
+nearby source spawns, the nearest can be alone on another floor (#5717).
+If the others span at most 8 yards vertically and the nearest is more than
+16 yards above or below them, their 8-yard arrival ranges do not overlap.
+The camp then uses the closest of those others.
+
+Any other `goto`, `explore` (places), `collect … nearest`'s farm spots
 (a cluster of several droppers) and any other `use` never get one. `compile` prints how many got one ("heights: N of M NPC or object goals,
 N of M smart-target candidates and N of M spawn spots got z"). In the game the
 walk is searched with the height and asked again without it when that finds
@@ -1542,7 +1604,9 @@ Polestar compares IDs, or names the game gives in the same language:
   none. In the game a `hearth` or `fly` is done when the zone or subzone text
   is that area's name in the client's language (`C_Map.GetAreaInfo`), a
   `goto` also when the player goes indoors in that subzone (a cave or mine,
-  never a zone), and the guide window shows that name.
+  never a zone), and the guide window shows that name. A point `goto` with
+  a height uses its point arrival on the correct floor, with map distance
+  as the fallback when the client gives no usable height.
 - `node`: on `getfp`, the taxi node of its flight master (`npc`), else of the
   one flight point (`travel.json`) of that name or town serving every faction
   the goal applies to (Booty Bay has one per faction, so a goal for both gets

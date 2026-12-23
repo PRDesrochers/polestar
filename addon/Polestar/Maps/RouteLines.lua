@@ -36,11 +36,9 @@
 -- the kept layout (Strokes.Flow) and projects nothing. A still line on a
 -- still minimap costs no per-frame work. No draw allocates.
 --
--- nav.routeLines turns the lines on; nav.worldPins and nav.minimapPins pick
--- the surfaces, as for Nav's pins, and nav.minimapRoute takes the line (not
--- the pin) off the minimap, nav.worldRoute off the world map (the trail
--- does not stand in there). Polestar.Pins' trail dots (Nav/Layers.lua)
--- stand in while the lines are off.
+-- nav.routeLines controls both maps. The world map's nav.worldRoute is
+-- independent of guide pins. The minimap still needs both nav.minimapPins
+-- and nav.minimapRoute. Trail dots stand in only with route lines off.
 --
 -- nav.dotColor tints the walks one colour (RouteLines.DOT_COLORS) in place of
 -- the route colour; the other legs keep theirs. Each way of travel can take a
@@ -141,6 +139,14 @@ RouteLines.LOOK_LIMITS = {
 RouteLines.COLOR_KEYS = { walk = "walkColor", flight = "flightColor", boat = "boatColor", zeppelin = "zeppelinColor", airship = "zeppelinColor",
 	tram = "tramColor", lift = "tramColor" }
 
+
+-- Previously worldPins hid the route even with worldRoute ticked. Preserve
+-- that result once for each old profile, including imported profiles.
+if ns.RegisterMigration then
+	ns.RegisterMigration("worldRouteIndependent", function(s)
+		if type(s.nav) == "table" and s.nav.worldPins == false then s.nav.worldRoute = false end
+	end)
+end
 
 -- The minimap size saved before the sizes were per style becomes each
 -- style's, where the style has none of its own; then it is gone.
@@ -250,7 +256,7 @@ end
 local function surfaces()
 	if not ns.Get("nav.routeLines") or ns.Hidden() then return false, false end
 	if Nav and Nav.PinsHiddenWithGuide and Nav.PinsHiddenWithGuide() then return false, false end
-	return (ns.Get("nav.worldPins") and ns.Get("nav.worldRoute") ~= false) and true or false,
+	return ns.Get("nav.worldRoute") ~= false,
 		(ns.Get("nav.minimapPins") and ns.Get("nav.minimapRoute") ~= false) and true or false
 end
 
@@ -1003,17 +1009,6 @@ local function advance(pc, px, py)
 	return false
 end
 
--- OpenMap (OpenMapAPI, its docs/api.md v2) stitches the world into one map
--- on the world map's canvas; while it does, a world point's place on the
--- canvas is its CanvasFromWorldPos (fractions of the canvas, and past them
--- where the view shows beyond it), and its art reaches ArtTopLevel. Only read.
-local function openMap()
-	local O = _G.OpenMapAPI
-	if type(O) ~= "table" or type(O.CanvasFromWorldPos) ~= "function" or type(O.IsStitched) ~= "function" then return nil end
-	local ok, stitched = pcall(O.IsStitched)
-	return ok and stitched and O or nil
-end
-
 -- A world point on OpenMap's stitched map (stitched: OpenMap's API, while it
 -- stitches) as fractions of the world map's canvas, or nil; drawn from LO to
 -- HI of them, past the map where the view shows beyond it.
@@ -1022,17 +1017,6 @@ local STITCHED_LO, STITCHED_HI = -1, 2
 local function stitchedPoint(c, x, y)
 	local ok, u, v = pcall(stitched.CanvasFromWorldPos, c, x, y)
 	if ok and type(u) == "number" and type(v) == "number" then return u, v end
-end
-
--- The level of a world map frame of the route's (view: its map's view; O:
--- OpenMap's API while it stitches): under every pin, above OpenMap's art.
-local function pinLevel(view, O)
-	local level = view:Level("PIN_FRAME_LEVEL_QUEST_BLOB")
-	if O and type(O.ArtTopLevel) == "function" then
-		local ok, top = pcall(O.ArtTopLevel)
-		if ok and type(top) == "number" and top + 1 > level then level = top + 1 end
-	end
-	return level
 end
 
 -- What the open map shows as a projector (O: OpenMap's API while it
@@ -1063,7 +1047,7 @@ end
 -- or OpenMap's stitching changes, so a 30 Hz draw only reads them (one per frame: pin.projection).
 local function worldProjection(pin, width, height)
 	local view = pin.view
-	local P, O = pin.projection, view.map == WorldMapFrame and openMap() or nil -- OpenMap stitches the world map only
+	local P, O = pin.projection, view:Stitched() -- OpenMap stitches the world map only
 	if P.project and P.revision == revision and P.O == O and P.mapID == view.mapID and P.width == width and P.height == height then
 		return P
 	end
@@ -1149,7 +1133,7 @@ local function drawWorldSparkles(pin)
 		return
 	end
 	pin:SetSize(width, height)
-	local level = pinLevel(view, P.O)
+	local level = view:OverlayLevel(P.O)
 	if pin:GetFrameLevel() ~= level then pin:SetFrameLevel(level) end
 	local zoom = view.scale and view.scale > 0 and view.scale or 1
 	local alpha = (view.alpha or 1) * worldAlpha
@@ -1181,7 +1165,7 @@ local function drawWorld(pin)
 	-- through OpenMap and drawn past that map, the whole of it in view (clipped
 	-- to that zone, the rest of a flight showed only once the map under the
 	-- view held it all).
-	local O = view.map == WorldMapFrame and openMap() or nil
+	local O = view:Stitched()
 	local b = not O and mapID and boundsOf(mapID)
 	if not (O or b) then
 		finishMarkers(pin, 0)
@@ -1192,7 +1176,7 @@ local function drawWorld(pin)
 	end
 	local width, height = view.width, view.height
 	pin:SetSize(width, height)
-	local level = pinLevel(view, O)
+	local level = view:OverlayLevel(O)
 	if pin:GetFrameLevel() ~= level then pin:SetFrameLevel(level) end
 	local zoom = view.scale
 	local v = mapView
@@ -1739,7 +1723,7 @@ end
 ns.On("GUIDE_SHOWN", guideShown)
 
 local WATCH = {
-	["nav.routeLines"] = true, ["nav.worldPins"] = true, ["nav.minimapPins"] = true, ["nav.minimapRoute"] = true, ["nav.worldRoute"] = true,
+	["nav.routeLines"] = true, ["nav.worldPinLayer"] = true, ["nav.minimapPins"] = true, ["nav.minimapRoute"] = true, ["nav.worldRoute"] = true,
 	["nav"] = true, [""] = true, ["nav.lineStyle"] = true, ["nav.sparkleLater"] = true, ["nav.dangerLine"] = true, ["nav.routeMarkers"] = true,
 	["nav.hidePinsWithGuide"] = true,
 	-- Reduce motion turns sparkles into dots.

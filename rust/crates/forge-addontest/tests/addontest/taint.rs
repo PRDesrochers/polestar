@@ -3,7 +3,7 @@
 //! action only available to the Blizzard UI"); a game setting or key binding an addon changes stays changed for the
 //! player. The probe loads Polestar's folders as the game does (everything snapshotted first), plays a login, 30 s
 //! in the world, a fight and the modules loading (Free mode, the ground trail, the group finder, the settings
-//! window and the skins), and then checks:
+//! window, the frame editor, Lookup and the skins), and then checks:
 //!
 //! - every new global is Polestar's own (named for it), so nothing of ours lands in a name the game or another
 //!   addon reads;
@@ -90,11 +90,14 @@ local P = TaintProbe
 stub.advance(30)
 stub.inCombat = true
 stub.fire("PLAYER_REGEN_DISABLED")
+Polestar.UI.ShowLookup()
+assert(not C_AddOns.IsAddOnLoaded("Polestar_Lookup"))
 stub.advance(5)
 stub.inCombat = false
 stub.fire("PLAYER_REGEN_ENABLED")
 stub.advance(1)
-for _, name in ipairs({ "Polestar_FreeMode", "Polestar_GroundTrail", "Polestar_Options", "Polestar_Skins" }) do
+assert(C_AddOns.IsAddOnLoaded("Polestar_Lookup") and Polestar.UI.Picker.Section() == "Lookup")
+for _, name in ipairs({ "Polestar_FreeMode", "Polestar_GroundTrail", "Polestar_Options", "Polestar_Movers", "Polestar_Skins" }) do
 	Polestar.Data.Pack(name)
 end
 Polestar.UI.ShowOptions()
@@ -115,7 +118,7 @@ end
 table.sort(new)
 table.sort(replaced)
 emit({ new = new, replaced = replaced, calls = P.calls, scripts = P.scripts, writes = P.writes, loaded = {
-	freeMode = C_AddOns.IsAddOnLoaded("Polestar_FreeMode"), options = C_AddOns.IsAddOnLoaded("Polestar_Options"),
+	freeMode = C_AddOns.IsAddOnLoaded("Polestar_FreeMode"), options = C_AddOns.IsAddOnLoaded("Polestar_Options"), movers = C_AddOns.IsAddOnLoaded("Polestar_Movers"),
 	groundTrail = C_AddOns.IsAddOnLoaded("Polestar_GroundTrail"), groupFinder = Polestar.GroupFinder and Polestar.GroupFinder.loaded == true } })
 "#;
 

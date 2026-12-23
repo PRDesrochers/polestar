@@ -235,8 +235,12 @@ fn guide_id(g: &V) -> String {
 
 /// The option a chain follows: the first offered without a `when`, else the first.
 fn next_of(g: &V) -> Option<String> {
-	let opts = next_options(g);
+	let mut opts = next_options(g);
 	let nw = g.get("nextWhen");
+	// The solo replay cannot take a party-only option, even as a fallback.
+	if nw.truthy() {
+		opts.retain(|id| !nw.get(&id.to_js_string()).items().iter().any(|p| p.get("k").as_str() == Some("party") && !p.get("neg").truthy()));
+	}
 	opts.iter().find(|id| !(nw.truthy() && nw.get(&id.to_js_string()).truthy())).or_else(|| opts.first()).filter(|v| v.truthy()).map(V::to_js_string)
 }
 

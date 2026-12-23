@@ -214,6 +214,14 @@ function ns.AITranslation()
 	return (ns.AI_LOCALES[ns.Names.Language()] == true and next(L) ~= nil) or false
 end
 
+-- Init can run before Compat.lua. Use its reader as soon as it is available.
+local function readable(value)
+	local read = ns.Compat and ns.Compat.Readable
+	if read then return read(value) end
+	if value ~= nil and issecretvalue and issecretvalue(value) then return nil end
+	return value
+end
+
 -- Game terms in the client's own words, so they read as the game writes them
 -- in every language (docs/ARCHITECTURE.md, "Localisation"); nil where the
 -- client has none. A reputation standing, 1 (Hated) to 8 (Exalted), in the
@@ -222,9 +230,7 @@ function ns.StandingName(n)
 	if type(n) ~= "number" then return nil end
 	local tag = "FACTION_STANDING_LABEL" .. n
 	if type(_G[tag]) ~= "string" then return nil end
-	local sex = UnitSex and UnitSex("player")
-	local R = ns.Compat and ns.Compat.Readable
-	if R then sex = R(sex) elseif issecretvalue and issecretvalue(sex) then sex = nil end
+	local sex = readable(UnitSex and UnitSex("player"))
 	return GetText and GetText(tag, sex) or _G[tag]
 end
 
@@ -856,6 +862,7 @@ function ns.Dispatching() return busDepth > 0 end
 
 local buses = {} -- unit or "" -> { frame, handlers = { event -> { { fn, live }, ... } } }
 local eventDepth, eventsDirty = 0, false
+function ns.EventDispatching() return eventDepth > 0 end
 
 local function settle(bus, event)
 	local list = bus.handlers[event]
@@ -1450,13 +1457,17 @@ function ns.GuideWindowOn()
 	return ns.Get("ui.shown") ~= false and not awayInside
 end
 
--- UI/GuideFrame.lua: whether the window is waiting out an instance. A change
--- fires GUIDE_SHOWN, for what goes and comes back with the guide.
-function ns.SetGuideAwayInside(away)
-	away = away and true or false
-	if away == awayInside then return end
-	awayInside = away
+-- The instance kind the guide is waiting out, or false. A direct move from
+-- a dungeon to another kind also refreshes the bag button (#4290).
+function ns.SetGuideAwayInside(kind)
+	kind = kind or false
+	if kind == awayInside then return end
+	awayInside = kind
 	ns.Fire("GUIDE_SHOWN", ns.GuideShown())
+end
+
+function ns.GuideAwayInDungeon()
+	return awayInside == "party"
 end
 
 ---------------------------------------------------------------------------
@@ -1558,6 +1569,8 @@ function ns.CharState()
 	if type(s.dungeons) ~= "table" then s.dungeons = {} end
 	-- Quest id -> "do" | "skip": the player's answer at a group quest in leveling guides (`when group`; Engine.AnswerGroup).
 	if type(s.groupQuests) ~= "table" then s.groupQuests = {} end
+	-- Guide id -> { [questID] = true | "dismissed" | "taken" }: the open accepts placement passed behind the player's progress (#86; Engine.lua, Own.mergeEarlier): listed as skipped earlier, put out of the route by the player, or taken back into it.
+	if type(s.earlier) ~= "table" then s.earlier = {} end
 	if type(s.flags) ~= "table" then s.flags = {} end
 	-- Quest id -> true: the quests the player pinned as along the way (#644; Engine.PinQuest).
 	if type(s.pinnedQuests) ~= "table" then s.pinnedQuests = {} end
@@ -1662,7 +1675,7 @@ end
 function ns.LoadNoted(load, name)
 	local t, kb = stamp and stamp(), collectgarbage("count")
 	local ok, loaded, reason = pcall(load, name)
-	if ok and loaded and t then ns.NoteLoad(name, stamp() - t, collectgarbage("count") - kb) end
+	if ok and t and readable(loaded) then ns.NoteLoad(name, stamp() - t, collectgarbage("count") - kb) end
 	return ok, loaded, reason
 end
 

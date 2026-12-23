@@ -1,6 +1,6 @@
 -- Polestar Group Finder: the guide's live step.
 --
--- Group Finder searches, matches and replies strictly for the open quests of
+-- Group Finder matches and replies for the open quests of
 -- the live step (Quests.Relevant, Quests.OnStep, Matcher), and opens the panel
 -- near their objective (Nearby.lua). Read from the Engine (Engine.GetGuide /
 -- GetLiveStep, the step's goals' `quest`) and the Compat layer, kept until the
@@ -10,6 +10,57 @@ local ns = select(2, ...).GroupFinder.Private
 local P = ns.P
 
 local stepCache, stepDirty = {}, true
+
+-- Free mode and guides describe a dropper differently. Only a hostile
+-- creature can supply a rank. Object and creature ids can overlap.
+local PARTY = { elite = true, group = true, dungeon = true, raid = true }
+local GROUP_RANK = { [1] = true, [2] = true, [3] = true }
+local CODEX_GROUP = { ["group-elite"] = true, dungeon = true, raid = true }
+
+-- Shared by the row button and the suggestion the arrow leads to. Free
+-- mode already has the Codex. Never load a pack just to paint a guide row.
+function ns.QuestWantsGroup(id, goal, view)
+	if ns.Quests.Kind(id) == "g" then return true end
+	local npc
+	if type(goal) == "table" then
+		local party, src = goal.group or goal.party, (view and view.source) or goal.source
+		if type(party) == "table" and PARTY[party.kind] and not (party.kind == "elite" and party.near) then return true end
+		if (goal.fromKind or "npc") == "npc" and (not src or src.enemy) then
+			if GROUP_RANK[goal.fromRank] or (src and GROUP_RANK[src.rank]) then return true end
+			npc = tonumber(goal.fromId) or (src and tonumber(src.id))
+		end
+		if goal.t == "kill" then npc = tonumber(goal.npc) or npc end
+	end
+	local C = P.Codex
+	if not (C and C.IsLoaded()) then return false end
+	local mob = npc and C.Npc(npc)
+	if mob and (mob.elite or mob.boss) then return true end
+	local quest = C.Quest(id)
+	return (quest and CODEX_GROUP[quest.kind]) or false, quest and quest.kind
+end
+
+-- Return the aimed row even when it does not qualify. Its distance is
+-- then unrelated to the live step. The explicit row button works either way.
+function ns.PickedSuggestionQuest()
+	if not (ns.Get("enabled") and ns.Get("openNear")) then return end
+	local E = P.Engine
+	if not (E and E.AimedWhileHere) then return end
+	local view, goal = E.AimedWhileHere()
+	if not view then return end
+	if not ns.Get("pickedSuggestion") then return nil, view, "setting off" end
+	local nav = P.Nav
+	if nav and ((nav.IsOverride and nav.IsOverride()) or (nav.IsHeld and nav.IsHeld())) then return nil, view, "manual target" end
+	local id = tonumber(view.quest)
+	if not id then return nil, view, "no quest" end
+	if not ns.Quests.Has(id) or not ns.Quests.Pending(id) then return nil, view, "quest not open" end
+	local wanted, kind = ns.QuestWantsGroup(id, goal, view)
+	if wanted then return id, view end
+	if ns.Get("debug") then
+		return nil, view, string.format("quest %d wants no group (codex kind %s)", id, kind or "solo")
+	end
+	return nil, view
+end
+
 local PRE_ACCEPT_VERBS = { accept = true, complete = true, kill = true, collect = true }
 
 local function isEscort(goal, id, E)

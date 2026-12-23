@@ -343,6 +343,35 @@ emit({{ before = before, after = E.GetStepCount(), first = E.GetStepView(1).titl
 	assert_eq!(out["skipped"], json!({ "5": true }));
 }
 
+#[test]
+fn follow_blizzard_keeps_the_restored_pin_when_the_first_quest_log_replans_saved_tabs() {
+	let out = emitted(&RunAddon {
+		stubs: vec!["stub_world.lua"],
+		before: WORLD.to_string(),
+		addons: vec![Addon::files("Polestar", &["Core/Core.xml", "Theme/Theme.xml", "Nav/Nav.xml"])],
+		saved: vec![("Polestar".to_string(), r#"PolestarCharDB = { schema = 1, tabs = { "test/07" }, activeTab = 1 }"#.to_string())],
+		script: format!(
+			r#"{TEST_PACK}
+{TEST_SOURCE}
+FUR = {{ {NEAR} }}
+{GUIDES}
+local E, N = Polestar.Engine, Polestar.Nav
+local pin = {{ uiMapID = 1440, position = CreateVector2D(0.71, 0.64) }}
+function C_Map.GetUserWaypoint() return pin end
+function C_Map.ClearUserWaypoint() pin = nil; stub.fire("USER_WAYPOINT_UPDATED") end
+Polestar.Set("nav.followBlizzard", true)
+stub.login(); stub.advance(0.25)
+local target = N.GetTarget()
+assert(target and N.journey.IsBlizzardTarget(target))
+local before = E.GetStepCount()
+stub.fire("QUEST_LOG_UPDATE"); stub.advance(0.25)
+emit({{ before, E.GetStepCount(), pin ~= nil, N.GetTarget() == target }})"#
+		),
+		..Default::default()
+	});
+	assert_eq!(out[0], json!([5, 9, true, true]));
+}
+
 const MALIFAX_DONE: &str = "264, 421, 425, 428, 429, 430, 435, 437, 438, 439, 440, 443, 449, 460, 461, 477, 478, 479, 481, 482, 516, 743,
 	744, 745, 746, 747, 748, 749, 750, 751, 752, 753, 754, 755, 756, 757, 758, 759, 760, 761, 763, 764, 765, 766,
 	767, 771, 772, 773, 775, 780, 781, 819, 833, 843, 844, 845, 846, 848, 849, 850, 851, 852, 855, 858, 860, 861,
@@ -1127,11 +1156,16 @@ fn a_left_out_accept_names_the_earlier_guide_s_quest_it_lacks_never_one_of_its_o
 // the two accepts are left out with their hand-ins. A player who holds one of them has the chain under way: it stays.
 #[test]
 fn an_optional_class_chain_brings_no_feeder_and_is_left_out_unless_under_way_3925() {
+	// The plan is made when a tab opens the guide, with the quest log in. A player carrying one of the chain's quests
+	// has the login suggest this guide (#86 ranks by progress), planned before the list below is set; open another
+	// first, so test/07 opens afresh here whoever the login chose.
+	const ELSEWHERE_FIRST: &str = r#"E.SetGuide("test/side"); flush()
+"#;
 	const OPTIONAL: &str = r#"
 Polestar.ClassQuestList = { OptionalGuide = function() return false end, OptionalQuest = function(q) return q == 23 or q == 24 end }
 Polestar.ClassRewards = { rewards = {}, quests = { [23] = { 1024, 23, 0 }, [24] = { 1024, 23, 0 } } }
 "#;
-	let fresh = run("", NEAR, &format!("{OPTIONAL}{OPEN}\nemit(r)"));
+	let fresh = run("", NEAR, &format!("{OPTIONAL}{ELSEWHERE_FIRST}{OPEN}\nemit(r)"));
 	assert_eq!(
 		fresh["shape"],
 		json!([
@@ -1146,7 +1180,7 @@ Polestar.ClassRewards = { rewards = {}, quests = { [23] = { 1024, 23, 0 }, [24] 
 		"{fresh}"
 	);
 	assert_eq!(fresh["hidden"], json!([23, 24]), "{fresh}");
-	let held = run("w.onQuest(23, {})", NEAR, &format!("{OPTIONAL}{OPEN}\nemit(r)"));
+	let held = run("w.onQuest(23, {})", NEAR, &format!("{OPTIONAL}{ELSEWHERE_FIRST}{OPEN}\nemit(r)"));
 	assert!(held["shape"].as_array().unwrap().iter().any(|s| s.as_str().unwrap().contains("turnin:23")), "the chain under way keeps its hand-in: {held}");
 	assert!(!held["hidden"].as_array().unwrap().iter().any(|q| q == 23), "{held}");
 }

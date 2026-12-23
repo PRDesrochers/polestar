@@ -173,3 +173,9 @@ What tests cannot prove, checked in the client before a release:
    walks elsewhere go round the other faction's towns. On a non-English
    client (German: "Süderstade") the warning names the town in that
    language, the client's own name for its area.
+7. **Follow the game's waypoint (#6685).** Ctrl-click a destination, take
+   a flight and move the pin in the air. Let the guide advance during the
+   flight. The arrow should resume at the new pin on landing. Removing the
+   pin should reveal the current guide goal. Repeat with a guide goal
+   selected during the flight and check that the old pin stays gone.
+   Try both the game's own waypoint and Waypoint UI.

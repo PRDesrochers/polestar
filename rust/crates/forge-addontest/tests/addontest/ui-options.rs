@@ -197,9 +197,11 @@ const SHOW: &str = r#"
 		UI.ShowOptions("integrations")
 		local headers = cardTitles()
 		local toggle = O.Controls("integrations")["routePlan.questie"]
+		local click = O.Controls("integrations")["routePlan.questieClick"]
 		emit({ title = PolestarOptions.Title:GetText(), headers = headers, empty = O.view.empty,
 			line = rawget(O.view, "Empty") and O.view.Empty:IsShown() and O.view.Empty:GetText() or nil,
 			toggle = toggle ~= nil and toggle:IsShown() or false, on = Polestar.Get("routePlan.questie"),
+			click = click ~= nil and click:IsShown() or false, binding = Polestar.Get("routePlan.questieClick"),
 			nav = navLabels() })"#;
 
 // #1345: with ErgoBars (EllesmereUI's skinning contract under its own name) the Integrations section and its two
@@ -272,12 +274,15 @@ fn integrations_lists_questie_only_when_it_is_installed_or_loaded_else_says_none
 	assert_eq!(none["empty"], true);
 	assert_eq!(none["line"], "None of the addons Polestar works with is installed.");
 	assert_eq!(none["toggle"], false);
+	assert_eq!(none["click"], false);
 
 	let loaded = run(&format!("stub.addonsLoaded.Questie = true\n{SHOW}"));
 	assert_eq!(loaded["headers"], json!(["Questie"]));
 	assert_eq!(loaded["empty"], false);
 	assert!(loaded["line"].is_null());
 	assert_eq!(loaded["toggle"], true);
+	assert_eq!(loaded["click"], true);
+	assert_eq!(loaded["binding"], "off");
 	assert_eq!(loaded["on"], false, "planned turn-ins stay off until the player turns them on");
 
 	// Installed and enabled but loading after Polestar counts too.
@@ -289,6 +294,7 @@ fn integrations_lists_questie_only_when_it_is_installed_or_loaded_else_says_none
 		+ SHOW));
 	assert_eq!(installed["headers"], json!(["Questie"]));
 	assert_eq!(installed["toggle"], true);
+	assert_eq!(installed["click"], true);
 
 	// Turned off in the AddOns list for this character: the client still reads it as loadable, its enable
 	// state is none, and the page has no Questie card.
@@ -300,6 +306,7 @@ fn integrations_lists_questie_only_when_it_is_installed_or_loaded_else_says_none
 		+ SHOW));
 	assert_eq!(off["empty"], true);
 	assert_eq!(off["toggle"], false);
+	assert_eq!(off["click"], false);
 }
 
 // Players and macros still type the old page names (/polestar options navigation); each lands on the page and

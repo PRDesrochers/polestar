@@ -1,6 +1,6 @@
 //! `forge release pack`: the release archives. In the checkout: dist/Polestar-<version>.zip (Polestar with
 //! Polestar's own experimental pack built from experimental/ inside it, Polestar_Guides, Polestar_Nav,
-//! Polestar_FreeMode, Polestar_Options, Polestar_Skins, Polestar_GroundTrail, Polestar_GroupFinder, the Codex and
+//! Polestar_FreeMode, Polestar_Options, Polestar_Lookup, Polestar_Skins, Polestar_GroundTrail, Polestar_Movers, Polestar_Language, the Codex and
 //! the built data addons) and dist/Polestar_Recorder-<version>.zip (with the GPL), plus dist/SHA256SUMS for
 //! every zip written. Given another pack (a folder argument, --pack, or the nearest pack.json):
 //! <pack>/dist/<folder>-<version>.zip holding its built addon folder.
@@ -23,8 +23,8 @@ pub const USAGE: &str = "usage: forge release pack [<dir>] [options]
 In the checkout: compiles our guides into addon/Polestar_Guides and Polestar's own experimental pack
 (experimental/, with our guides as context) into addon/Polestar/Experimental (inside Polestar), then writes
 dist/Polestar-<version>.zip (Polestar, Polestar_Guides with its faction parts (their races' guides and legs
-inside), Polestar_Nav, Polestar_FreeMode (Free mode and the finished-quest planner), Polestar_Options (the settings window),
-Polestar_Skins (our skins and layouts), Polestar_GroundTrail, Polestar_GroupFinder, the walking maps' continent parts,
+inside), Polestar_Nav, Polestar_FreeMode (Free mode and the finished-quest planner), Polestar_Options and Polestar_Lookup (the settings and Lookup windows),
+Polestar_Skins (our skins and layouts), Polestar_GroundTrail, Polestar_Movers, Polestar_Language, the walking maps' continent parts,
 Polestar_QuestDB and Polestar_ItemDB when built, Polestar_Codex, and the language folders Polestar_<locale>: our guides'
 texts and the game's names), dist/Polestar_Recorder-<version>.zip and dist/SHA256SUMS (the format `sha256sum -c`
 reads), the version taken from package.json. Polestar/ in the zip also carries LICENSE and README.txt (install

@@ -504,6 +504,7 @@ end
 ns.On("DUNGEON_RUN_CHANGED", soon)
 ns.On("GUIDE_VISIBILITY", soon)
 ns.On("GUIDE_SHOWN", soon)
+ns.On("TRACKER_VISIBILITY", function() if not frame then soon() end end)
 ns.On("POLESTAR_HIDDEN", soon)
 ns.RegisterEvent("PLAYER_REGEN_ENABLED", function()
 	if deferred then

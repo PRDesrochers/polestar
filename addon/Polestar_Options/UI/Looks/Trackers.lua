@@ -280,7 +280,7 @@ end
 local NAMES = { flight = L["Flight timer"], instances = L["Instance tracker"], party = L["Party panel"], dungeon = L["Dungeon tracker"] }
 local WATCH = { "trackers.", "maps.flightTimer", "maps.instances", "party.panel", "nav.journeySteps", "qol.xpTargetMark", "ui." }
 -- The choice a setting draws, where its key does not say (trackers.<kind>.*).
-local OWNER = { ["nav.journeySteps"] = "journey", ["qol.xpTargetMark"] = "xp", ["maps.flightTimer"] = "flight",
+local OWNER = { ["trackers.hideWithGuide"] = "flight", ["nav.journeySteps"] = "journey", ["qol.xpTargetMark"] = "xp", ["maps.flightTimer"] = "flight",
 	["maps.instances"] = "instances", ["maps.instanceDisplay"] = "instances", ["party.panel"] = "party" }
 
 local function trackerBand(view, kinds, opts)
@@ -330,6 +330,7 @@ local function trackerBand(view, kinds, opts)
 	if xp and several then xp.Label = s:Label(L["Level mark"]) end
 	s.XP, s.Journey = xp, j
 	for kind, p in pairs(panels) do lightTracker(s, kind, p, kind == first and rawget(s, "Play") or nil) end
+	if opts.pick and s.Tracker then s:Light("trackers.hideWithGuide", s.Tracker) end
 	if opts.pick then
 		function s:Focus(key)
 			local want = type(key) == "string" and (OWNER[key] or key:match("^trackers%.(%a+)%."))
@@ -658,5 +659,10 @@ if O and O.PresetCards and O.Ref then
 	}
 	local PRESETS_TAB = L["Presets"]
 	register({ tab = PRESETS_TAB, lead = true, section = L["Presets"], preview = function(view) return TR.Preview(view, "all") end,
-		controls = { O.PresetCards({ presets = PRESETS }) } })
+		controls = {
+			O.PresetCards({ presets = PRESETS }),
+			{ kind = "toggle", key = "trackers.hideWithGuide", label = L["Hide with guide"],
+				help = L["Hide all trackers and the XP level mark whenever the guide window hides, including in combat, in instances and on flights."],
+				search = "hide with guide, guide hidden, window closed, keybind, toggle, trackers, flight timer, instance tracker, dungeon tracker, party panel, xp mark" },
+		} })
 end

@@ -213,6 +213,12 @@ leaks.try("options", function()
 			end)
 		end
 	end
+end)
+leaks.try("move frames", function()
+	assert(Polestar.UI.Options.MoveFrame("guide"))
+	stub.advance(0.5)
+	leaks.hover()
+	Polestar.Movers.Lock()
 end)"#
 				.into(),
 			..base
@@ -679,10 +685,11 @@ fn packs_lua(root: &Path, locale: &str, scene: &Scene) -> Result<String, String>
 	if scene.recorder {
 		return Ok(String::new());
 	}
-	// The settings window (Polestar_Options) loads on its first opening, as in the client; the quest-log modes
-	// (Polestar_FreeMode: Free mode, the finished-quest planner) when one of their guides opens. Both are
+	// Settings, Lookup and the frame editor load separately on first use. The quest-log modes load
+	// (Polestar_FreeMode: Free mode, the finished-quest planner) when one of their guides opens. All are
 	// installed, so the login's install check passes.
-	let mut names: Vec<String> = ["Polestar_QuestDB", "Polestar_Codex", "Polestar_ItemDB", "Polestar_Options", "Polestar_FreeMode"].iter().map(|x| x.to_string()).collect();
+	let mut names: Vec<String> =
+		["Polestar_QuestDB", "Polestar_Codex", "Polestar_ItemDB", "Polestar_Options", "Polestar_Lookup", "Polestar_Movers", "Polestar_FreeMode"].iter().map(|x| x.to_string()).collect();
 	// The walking map (Polestar_Nav) plans paths in the background, seconds of Lua each step: only the
 	// scenes about travel load it.
 	if scene.nav {

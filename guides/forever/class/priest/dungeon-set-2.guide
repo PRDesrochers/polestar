@@ -39,24 +39,27 @@ why The level 60 upgrade of your Vestments of the Devout: a long chain, most of 
 # Dire Maul goals point at their wing's portal in the courtyard (data/codex/entrances.json, the doors' wings):
 # Falrin in the Athenaeum the West portal, the Gordok ogres the North portal; not the gate in the High
 # Wilderness (59.2,45.1), outside the courtyard (#6874).
+# Each missing piece has its own quest objective. Worn pieces skip the run but still need to go in the bags.
 
 step Deliana
   only Alliance
   zone Ironforge
-  tip What the chain asks, so you can plan: about 30 quests from Tanaris to Blackrock Mountain. The first part is solo (Gadgetzan, the Burning Steppes, Silithus, Winterspring, the Eastern Plaguelands). Then come runs of Stratholme, Dire Maul, Blackrock Depths, Lower and Upper Blackrock Spire and Scholomance, Executor Asharell in the Burning Steppes, two bosses your class's brazier calls, Lord Valthalak, and elites in the open world: that part needs a group, and the guide asks before each quest of it. Deliana stands in the High Seat, King Magni's throne room.
-  note Before you start, gather what can be bought or crafted, so you never ride back for it: a Delicate Arcanite Converter (engineers make it), 4 Greater Eternal Essence, 10 Stonescale Oil (alchemists make it), a stack of Goblin Rocket Fuel, 3 Dark Iron Bars, 20 Enchanted Leather, 3 Mooncloth, 4 Cured Rugged Hides, 4 Dark Runes, 8 Large Brilliant Shards and a Flask of Supreme Power. Gold: 20, then 40, then 40 for the Fel Elemental Rod, and about 120-133 for the Hallowed Brazier, which needs Honored with the Argent Dawn.
-  note Your eight Vestments of the Devout pieces are handed in along the way (bracers first, then belt and gloves, then boots, legs and shoulders, then helm and chest): bank spares, a hand-in takes the one in your bags. Where a hand-in offers a choice of pieces, each is cut for a different spec: take the one you play.
+  tip The opening quests are solo if you buy the tradeable pieces. From Stratholme onwards, plan for group runs and elite fights. Deliana stands in the High Seat, King Magni's throne room.
+  note Bring Devout Bracers and 20 gold. Check your bank first.
+  note For Mux, pack a Delicate Arcanite Converter, 4 Greater Eternal Essence, 10 Stonescale Oil and 40 gold. Allow 40 gold for the rod and up to 134 gold for the Hallowed Brazier.
   level 58
   accept 84151
+  auction 16697 x1 optional "Buy Devout Bracers if you want to skip the run"
 
 step Mokvar
   only Horde
   zone Orgrimmar
-  tip What the chain asks, so you can plan: about 30 quests from Tanaris to Blackrock Mountain. The first part is solo (Gadgetzan, the Burning Steppes, Silithus, Winterspring, the Eastern Plaguelands). Then come runs of Stratholme, Dire Maul, Blackrock Depths, Lower and Upper Blackrock Spire and Scholomance, Executor Asharell in the Burning Steppes, two bosses your class's brazier calls, Lord Valthalak, and elites in the open world: that part needs a group, and the guide asks before each quest of it. Mokvar stands in Grommash Hold, in the Valley of Wisdom.
-  note Before you start, gather what can be bought or crafted, so you never ride back for it: a Delicate Arcanite Converter (engineers make it), 4 Greater Eternal Essence, 10 Stonescale Oil (alchemists make it), a stack of Goblin Rocket Fuel, 3 Dark Iron Bars, 20 Enchanted Leather, 3 Mooncloth, 4 Cured Rugged Hides, 4 Dark Runes, 8 Large Brilliant Shards and a Flask of Supreme Power. Gold: 20, then 40, then 40 for the Fel Elemental Rod, and about 120-133 for the Hallowed Brazier, which needs Honored with the Argent Dawn.
-  note Your eight Vestments of the Devout pieces are handed in along the way (bracers first, then belt and gloves, then boots, legs and shoulders, then helm and chest): bank spares, a hand-in takes the one in your bags. Where a hand-in offers a choice of pieces, each is cut for a different spec: take the one you play.
+  tip The opening quests are solo if you buy the tradeable pieces. From Stratholme onwards, plan for group runs and elite fights. Mokvar stands in Grommash Hold, in the Valley of Wisdom.
+  note Bring Devout Bracers and 20 gold. Check your bank first.
+  note For Mux, pack a Delicate Arcanite Converter, 4 Greater Eternal Essence, 10 Stonescale Oil and 40 gold. Allow 40 gold for the rod and up to 134 gold for the Hallowed Brazier.
   level 58
   accept 84158
+  auction 16697 x1 optional "Buy Devout Bracers if you want to skip the run"
 
 step Winterspring Blood Samples
   only Alliance
@@ -72,23 +75,65 @@ step Silithus Venom Samples
   level 58
   collect 22381 quest 84158.1
 
+step Stratholme: Devout Bracers
+  only Alliance
+  when onquest 84151
+  when !has 16697
+  when !equipped 16697
+  zone Eastern Plaguelands
+  level 58
+  collect 16697 quest 84151.2 map 1423 @26.6,10.6 live group 5 "Stratholme (main gate): kill Crimson Priest for Devout Bracers, or buy it at auction"
+  note Check your bank first. Only fight in a group.
+
+step Back to Ironforge
+  only Alliance
+  when onquest 84151
+  when zone "Winterspring"
+  zone Winterspring
+  level 58
+  goto 62.27,36.56 live "Fly from Everlook to Auberdine. Take the boat to Menethil Harbor, then fly to Ironforge"
+
 step Deliana: A Supernatural Device
   only Alliance
   zone Ironforge
-  tip Bring the samples, 20 gold and your Devout Bracers: a rare drop from the mobs of Stratholme, or the auction house. She gives you a Sealed Blood Container for Mux in Gadgetzan.
   level 58
-  collect 16697 quest 84151.2 map 1423 @26.6,10.6 live  -- Devout Bracers
+  note Bring the samples and 20 gold. Put worn or banked pieces in your bags. Bank any spares you want to keep.
   turnin 84151 npc 230319 map 1455 @43.6,52.7
   accept 8922 npc 230319
+
+step Stratholme: Devout Bracers
+  only Horde
+  when onquest 84158
+  when !has 16697
+  when !equipped 16697
+  zone Eastern Plaguelands
+  level 58
+  collect 16697 quest 84158.2 map 1423 @26.6,10.6 live group 5 "Stratholme (main gate): kill Crimson Priest for Devout Bracers, or buy it at auction"
+  note Check your bank first. Only fight in a group.
+
+step Back to Orgrimmar
+  only Horde
+  when onquest 84158
+  when zone "Silithus"
+  zone Silithus
+  level 58
+  goto 48.72,36.73 live "Take the flight from Cenarion Hold to Orgrimmar"
 
 step Mokvar: A Supernatural Device
   only Horde
   zone Orgrimmar
-  tip Bring the samples, 20 gold and your Devout Bracers: a rare drop from the mobs of Stratholme, or the auction house. He gives you a Sealed Blood Container for Mux in Gadgetzan.
   level 58
-  collect 16697 quest 84158.2 map 1423 @26.6,10.6 live  -- Devout Bracers
+  note Bring the samples and 20 gold. Put worn or banked pieces in your bags. Bank any spares you want to keep.
   turnin 84158 npc 230317 map 1454 @34.7,38.1 live
   accept 8923 npc 230317
+
+step Parts for Mux
+  when !turnedin 8921
+  note Pack spare Goblin Rocket Fuel for the Distiller.
+  level 58
+  auction 16006 x1 "Get a Delicate Arcanite Converter from an engineer or at auction"
+  auction 16203 x4 "Get 4 Greater Eternal Essence from an enchanter or at auction"
+  auction 13423 x10 "Get 10 Stonescale Oil from an alchemist or at auction"
 
 step Mux Manascrambler
   zone Tanaris
@@ -108,9 +153,6 @@ step Mux Manascrambler: the Distiller
   zone Tanaris
   tip Hand in the parts and pay 40 gold: Mux pays you with Mux's Quality Goods, a bag holding 8 Goblin Rocket Fuel, and Hunting for Ectoplasm hands you the Ectoplasmic Distiller. Each placement of the distiller uses one fuel, so carry spares.
   level 58
-  collect 16006 quest 8921.1 @52.4,27.3 live  -- Delicate Arcanite Converter
-  collect 16203 quest 8921.2 @52.4,27.3 live  -- Greater Eternal Essence
-  collect 13423 quest 8921.3 @52.4,27.3 live  -- Stonescale Oil
   turnin 8921
   accept 8924
 
@@ -163,26 +205,80 @@ step Mux Manascrambler: the Ghost Revealer
 step Deliana: Just Compensation
   only Alliance
   zone Ironforge
-  tip Just Compensation takes your Devout Belt: a rare drop from the mobs of Blackrock Spire, or the auction house, and your Devout Gloves: Archivist Galford in Stratholme (about 18%), or the auction house.
-  tip Before you leave for Stratholme, bring 3 Dark Iron Bars, 20 Enchanted Leather, 3 Mooncloth and 4 Cured Rugged Hides for Anthion. Take any banked materials out now.
+  note Check your bank for Devout Belt and Devout Gloves. Bring them in your bags.
+  note For Anthion, bring 3 Dark Iron Bars, 20 Enchanted Leather, 3 Mooncloth and 4 Cured Rugged Hides.
   level 59
   turnin 8977 npc 230319
   accept 84167
-  collect 16696 quest 84167.1 map 1427 @34.8,85.3 live  -- Devout Belt
-  collect 16692 quest 84167.2 map 1423 @26.6,10.6 live  -- Devout Gloves
+  auction 16696 x1 optional "Buy Devout Belt if you want to skip the run"
+  auction 16692 x1 optional "Buy Devout Gloves if you want to skip the run"
+
+step Upper Blackrock Spire: Devout Belt
+  only Alliance
+  when onquest 84167
+  when !has 16696
+  when !equipped 16696
+  zone Burning Steppes
+  tip Inside Blackrock Mountain, take the high portal and go up.
+  level 59
+  collect 16696 quest 84167.1 map 1428 @32.9,25.3 live group 10 "Upper Blackrock Spire (high portal): kill Blackhand Summoner for Devout Belt, or buy it at auction"
+  note Check your bank first. Only fight in a group.
+
+step Stratholme: Devout Gloves
+  only Alliance
+  when onquest 84167
+  when !has 16692
+  when !equipped 16692
+  zone Eastern Plaguelands
+  level 59
+  collect 16692 quest 84167.2 map 1423 @26.6,10.6 live group 5 "Stratholme (main gate): kill Archivist Galford for Devout Gloves, or buy it at auction"
+  note Check your bank first. Only fight in a group.
+
+step Deliana: exchange belt and gloves
+  only Alliance
+  zone Ironforge
+  level 59
+  note Put worn or banked pieces in your bags. Bank any spares you want to keep.
   turnin 84167 npc 230319 map 1455 @43.6,52.7
   accept 8929 npc 230319
 
 step Mokvar: Just Compensation
   only Horde
   zone Orgrimmar
-  tip Just Compensation takes your Devout Belt: a rare drop from the mobs of Blackrock Spire, or the auction house, and your Devout Gloves: Archivist Galford in Stratholme (about 18%), or the auction house.
-  tip Before you leave for Stratholme, bring 3 Dark Iron Bars, 20 Enchanted Leather, 3 Mooncloth and 4 Cured Rugged Hides for Anthion. Take any banked materials out now.
+  note Check your bank for Devout Belt and Devout Gloves. Bring them in your bags.
+  note For Anthion, bring 3 Dark Iron Bars, 20 Enchanted Leather, 3 Mooncloth and 4 Cured Rugged Hides.
   level 59
   turnin 8978 npc 230317
   accept 84174
-  collect 16696 quest 84174.1 map 1427 @34.8,85.3 live  -- Devout Belt
-  collect 16692 quest 84174.2 map 1423 @26.6,10.6 live  -- Devout Gloves
+  auction 16696 x1 optional "Buy Devout Belt if you want to skip the run"
+  auction 16692 x1 optional "Buy Devout Gloves if you want to skip the run"
+
+step Upper Blackrock Spire: Devout Belt
+  only Horde
+  when onquest 84174
+  when !has 16696
+  when !equipped 16696
+  zone Burning Steppes
+  tip Inside Blackrock Mountain, take the high portal and go up.
+  level 59
+  collect 16696 quest 84174.1 map 1428 @32.9,25.3 live group 10 "Upper Blackrock Spire (high portal): kill Blackhand Summoner for Devout Belt, or buy it at auction"
+  note Check your bank first. Only fight in a group.
+
+step Stratholme: Devout Gloves
+  only Horde
+  when onquest 84174
+  when !has 16692
+  when !equipped 16692
+  zone Eastern Plaguelands
+  level 59
+  collect 16692 quest 84174.2 map 1423 @26.6,10.6 live group 5 "Stratholme (main gate): kill Archivist Galford for Devout Gloves, or buy it at auction"
+  note Check your bank first. Only fight in a group.
+
+step Mokvar: exchange belt and gloves
+  only Horde
+  zone Orgrimmar
+  level 59
+  note Put worn or banked pieces in your bags. Bank any spares you want to keep.
   turnin 84174 npc 230317 map 1454 @34.7,38.1 live
   accept 8930 npc 230317
 
@@ -203,11 +299,13 @@ step Dead Man's Plea
 step Stratholme: the Baron in 45 minutes
   when group 8945
   zone Eastern Plaguelands
-  tip Go in by the service entrance (the undead side). The gate behind it starts a 45-minute clock: kill the three ziggurat bosses, Ramstein and the waves after him, and start the fight with Baron Rivendare before the clock runs out (you only need to pull him in time). Then Ysida stands free in his room: talk to her there. The Baron also drops the Devout Skirt you need later.
+  tip The Key to the City opens Eastwall Gate. The gate inside starts the clock. The Baron also drops the Devout Skirt you need later.
   level 59
-  complete 8945 @26.5,10.4 live group 5  -- Ysida Freed
-  turnin 8945 @26.5,10.4 live  -- Ysida Harmon, in the Baron's room
-  accept 8946 @26.5,10.4 live  -- she gives you her locket
+  note Stratholme service gate: reach Baron Rivendare within 45 minutes. Pull him before time runs out.
+  note Clear the ziggurats, Ramstein and the waves. Defeat the Baron and talk to Ysida in his room.
+  complete 8945 @41.6,16.0 live group 5 "Stratholme service gate: pull Baron Rivendare within 45 minutes and rescue Ysida"
+  turnin 8945 @41.6,16.0 live "Talk to Ysida Harmon in the Baron's room"
+  accept 8946 @41.6,16.0 live  -- she gives you her locket
 
 step Enchanted Leather
   when group 8945
@@ -227,6 +325,14 @@ step Enchanted Leather
   auction 12810 x20 either
   buy 12810 x20 npc 14846 @37.4,44.9 map 1412 live either  -- Enchanted Leather (Lhara, Darkmoon Faire)
 
+step Supplies for Anthion's Strange Request
+  when group 8945
+  when !turnedin 8947
+  level 59
+  auction 11371 x3 "Bring 3 Dark Iron Bars from a miner or the auction house"
+  auction 14342 x3 "Bring 3 Mooncloth from a tailor or the auction house"
+  auction 15407 x4 "Bring 4 Cured Rugged Hides from a leatherworker or the auction house"
+
 step Anthion Harmon: Anthion's Strange Request
   when group 8945
   zone Eastern Plaguelands
@@ -245,45 +351,67 @@ step Anthion's Old Friend
   when group 8948
   zone Eastern Plaguelands
   tip Anthion sends his incomplete Banner of Provocation to Falrin Treeshaper in the Athenaeum of Dire Maul West, a dungeon for a group of five.
+  note Bring 4 Dark Runes and 8 Large Brilliant Shards to save a trip later.
   accept 8948
 
-step Falrin Treeshaper
+step Dire Maul West: Falrin Treeshaper
   when group 8948
   zone Feralas
-  tip Dire Maul is in the High Wilderness of central Feralas. Falrin waits in the Athenaeum, the library at the far end of Dire Maul West: the West door needs the Crescent Key (Pusillin in Dire Maul East drops it) or a rogue's lockpicking. Falrin's Vendetta: 25 Ogre Warbeads from the Gordok ogres of Dire Maul North (a full run, not a tribute run, pays best; the Spirestone ogres of Lower Blackrock Spire drop them too, less often). They only drop while you have the quest.
-  turnin 8948 @60.3,30.1 live group 5  -- Falrin Treeshaper, in the Athenaeum
+  level 59
+  note Bring the Crescent Key from Pusillin in Dire Maul East or a rogue who can pick the lock.
+  turnin 8948 @60.3,30.1 live group 5 "Dire Maul West: find Falrin Treeshaper in the Athenaeum"
 
-step Falrin's Vendetta
+step Dire Maul West: Falrin's Vendetta
   when group 8949
   zone Feralas
   level 59
-  accept 8949 @60.3,30.1 live
+  accept 8949 @60.3,30.1 live "Dire Maul West: accept Falrin's Vendetta in the Athenaeum"
 
-step Ogre Warbeads
+step Dire Maul North: Ogre Warbeads
   when group 8949
   zone Feralas
-  tip A Dire Maul North run with a group of five: kill every Gordok ogre on the way to King Gordok.
+  tip Spirestone ogres in Lower Blackrock Spire also drop the beads.
   level 59
-  collect 21982 quest 8949.1 @62.7,24.9 live group 5
-  turnin 8949 @60.3,30.1 live  -- Falrin Treeshaper: choose your reward
+  collect 21982 quest 8949.1 @62.7,24.9 live group 5 "Dire Maul North: kill Gordok ogres for 25 Ogre Warbeads"
 
-step The Instigator's Enchantment
+step Dire Maul West: return to Falrin
+  when group 8949
+  zone Feralas
+  level 59
+  turnin 8949 @60.3,30.1 live "Dire Maul West: give the beads to Falrin in the Athenaeum"
+
+step Dire Maul West: The Instigator's Enchantment
   when group 8950
   zone Feralas
-  tip Falrin wants a Jeering Spectre's Essence (the Eldreth ghosts of Dire Maul West, best the Eldreth Seethers, and the invisible spectres around Immol'thar's prison), 4 Dark Runes (the necromancers and summoners of Scholomance, whose gate opens to a Skeleton Key: one in the group is enough; or the auction house) and 8 Large Brilliant Shards (enchanters, or the auction house).
   level 59
-  accept 8950 @60.3,30.1 live
-  collect 22224 quest 8950.1 @60.3,30.1 live group 5  -- Jeering Spectre's Essence
-  collect 20520 quest 8950.2 @60.3,30.1 live  -- Dark Rune
-  collect 14344 quest 8950.3 @60.3,30.1 live  -- Large Brilliant Shard
-  turnin 8950 @60.3,30.1 live
+  accept 8950 @60.3,30.1 live "Dire Maul West: accept The Instigator's Enchantment from Falrin"
+  collect 22224 quest 8950.1 @60.3,30.1 live group 5 "Dire Maul West: kill Eldreth Seethers for a Jeering Spectre's Essence"
+
+step Scholomance: Dark Runes
+  when group 8950
+  zone Western Plaguelands
+  level 59
+  collect 20520 quest 8950.2 @69.7,73.2 live group 5 "Scholomance (Caer Darrow): kill necromancers and summoners for 4 Dark Runes or buy them at auction"
+
+step Large Brilliant Shards
+  when group 8950
+  when onquest 8950
+  level 59
+  auction 14344 x8 "Get 8 Large Brilliant Shards from an enchanter or at auction"
+
+step Dire Maul West: return to the Athenaeum
+  when group 8950
+  zone Feralas
+  level 59
+  collect 14344 quest 8950.3 @60.3,30.1 live "Bring 8 Large Brilliant Shards to Falrin"
+  turnin 8950 @60.3,30.1 live "Dire Maul West: take the essence, runes and shards to Falrin"
 
 step The Challenge
   when group 9015
   zone Feralas
   tip Falrin finishes the Banner of Provocation, for the Ring of Law in Blackrock Depths.
   level 59
-  accept 9015 @60.3,30.1 live
+  accept 9015 @60.3,30.1 live "Dire Maul West: accept The Challenge from Falrin"
 
 step Blackrock Depths: the Ring of Law
   when group 9015
@@ -291,38 +419,107 @@ step Blackrock Depths: the Ring of Law
   tip Blackrock Depths is the dungeon inside Blackrock Mountain, between the Searing Gorge and the Burning Steppes; a group of five. Walk into the Ring of Law so High Justice Grimstone sentences you, and while he reads the sentence plant the Banner of Provocation in the middle of the ring. After the first wave, Theldren and his gladiators come instead of the usual boss: five elites who fight like players (crowd control, dispels, no taunts). Kill them all; Theldren drops the Top Piece of Lord Valthalak's Amulet.
   level 59
   use 21986 optional @26.8,72.6 live group 5  -- Banner of Provocation, in the ring
-  kill 16059 quest 9015.1 @26.8,72.6 live group 5  -- Theldren
-  collect 22047 quest 9015.2 @26.8,72.6 live  -- Top Piece of Lord Valthalak's Amulet
+  kill 16059 quest 9015.1 @26.8,72.6 live group 5 "Blackrock Depths (lower portal): plant the banner during Grimstone's sentence in the Ring of Law and defeat Theldren's team"
+  collect 22047 quest 9015.2 @26.8,72.6 live "Loot the Top Piece of Lord Valthalak's Amulet from Theldren"
 
 step Anthion Harmon: Anthion's Parting Words
   when group 9015
   zone Eastern Plaguelands
-  tip Back to Anthion at Stratholme's gate (Ghost Revealer). Anthion's Parting Words takes your Devout Sandals: Maleki the Pallid in Stratholme (about 18%), your Devout Skirt: Baron Rivendare in Stratholme (about 10%), and your Devout Mantle: Solakar Flamewreath in Upper Blackrock Spire (about 18%).
+  tip The Ghost Revealer shows Anthion on the bridge outside Stratholme.
+  note Check your bank for boots, legs and shoulders. Bring them in your bags.
   level 59
   use 22115 optional @26.1,11.3 map 1423 live
   turnin 9015
   accept 84183 only Alliance
   accept 84190 only Horde
 
+step Stratholme: Devout Sandals
+  only Alliance
+  when group 9015
+  when onquest 84183
+  when !has 16691
+  when !equipped 16691
+  zone Eastern Plaguelands
+  tip The Key to the City opens Eastwall Gate.
+  level 60
+  collect 16691 quest 84183.1 map 1423 @41.6,16.0 live group 5 "Stratholme (service gate): kill Maleki the Pallid for Devout Sandals"
+  note Check your bank before you travel.
+
+step Stratholme: Devout Skirt
+  only Alliance
+  when group 9015
+  when onquest 84183
+  when !has 16694
+  when !equipped 16694
+  zone Eastern Plaguelands
+  tip The Key to the City opens Eastwall Gate.
+  level 60
+  collect 16694 quest 84183.2 map 1423 @41.6,16.0 live group 5 "Stratholme (service gate): kill Baron Rivendare for Devout Skirt"
+  note Check your bank before you travel.
+
+step Upper Blackrock Spire: Devout Mantle
+  only Alliance
+  when group 9015
+  when onquest 84183
+  when !has 16695
+  when !equipped 16695
+  zone Burning Steppes
+  tip Inside Blackrock Mountain, take the high portal and go up.
+  level 60
+  collect 16695 quest 84183.3 map 1428 @32.9,25.3 live group 10 "Upper Blackrock Spire (high portal): kill Solakar Flamewreath for Devout Mantle"
+  note Check your bank before you travel.
+
 step Deliana: Bodley's Unfortunate Fate
   when group 9015
   only Alliance
   zone Ironforge
   level 60
-  collect 16691 quest 84183.1 map 1423 @41.6,16 live  -- Devout Sandals
-  collect 16694 quest 84183.2 map 1423 @41.6,16 live  -- Devout Skirt
-  collect 16695 quest 84183.3 map 1427 @34.8,85.3 live  -- Devout Mantle
+  note Put worn or banked pieces in your bags. Bank any spares you want to keep.
   turnin 84183 npc 230319 map 1455 @43.6,52.7
   accept 8960 npc 230319
+
+step Stratholme: Devout Sandals
+  only Horde
+  when group 9015
+  when onquest 84190
+  when !has 16691
+  when !equipped 16691
+  zone Eastern Plaguelands
+  tip The Key to the City opens Eastwall Gate.
+  level 60
+  collect 16691 quest 84190.1 map 1423 @41.6,16.0 live group 5 "Stratholme (service gate): kill Maleki the Pallid for Devout Sandals"
+  note Check your bank before you travel.
+
+step Stratholme: Devout Skirt
+  only Horde
+  when group 9015
+  when onquest 84190
+  when !has 16694
+  when !equipped 16694
+  zone Eastern Plaguelands
+  tip The Key to the City opens Eastwall Gate.
+  level 60
+  collect 16694 quest 84190.2 map 1423 @41.6,16.0 live group 5 "Stratholme (service gate): kill Baron Rivendare for Devout Skirt"
+  note Check your bank before you travel.
+
+step Upper Blackrock Spire: Devout Mantle
+  only Horde
+  when group 9015
+  when onquest 84190
+  when !has 16695
+  when !equipped 16695
+  zone Burning Steppes
+  tip Inside Blackrock Mountain, take the high portal and go up.
+  level 60
+  collect 16695 quest 84190.3 map 1428 @32.9,25.3 live group 10 "Upper Blackrock Spire (high portal): kill Solakar Flamewreath for Devout Mantle"
+  note Check your bank before you travel.
 
 step Mokvar: Bodley's Unfortunate Fate
   when group 9015
   only Horde
   zone Orgrimmar
   level 60
-  collect 16691 quest 84190.1 map 1423 @41.6,16 live  -- Devout Sandals
-  collect 16694 quest 84190.2 map 1423 @41.6,16 live  -- Devout Skirt
-  collect 16695 quest 84190.3 map 1427 @34.8,85.3 live  -- Devout Mantle
+  note Put worn or banked pieces in your bags. Bank any spares you want to keep.
   turnin 84190 npc 230317 map 1454 @34.7,38.1 live
   accept 9032
 
@@ -342,42 +539,50 @@ step Three Kings of Flame
 
 step Honored with the Argent Dawn
   when onquest 8961
+  when !has 22014
   when !rep "Argent Dawn" Honored
   zone Eastern Plaguelands
+  level 60
   tip The Hallowed Brazier is sold only at Honored. The Scourge drop Scourgestones for the Argent officers only while the Argent Dawn Commission is worn. Every Scourge kill in the Plaguelands counts, Stratholme and Scholomance undead give 5 each up to Honored, and Light's Hope Chapel's dungeon quests give 100-200 each.
   equip 12846 optional            -- Argent Dawn Commission, while you fight the Scourge
   rep 529 Honored
 
 step Hallowed Brazier
   when onquest 8961
+  when !has 22014
   zone Eastern Plaguelands
+  level 60
   tip The Argent Dawn quartermasters (Light's Hope Chapel, Chillwind Camp, the Bulwark) sell it: 133 gold 33 silver, less with your reputation discount.
   buy 22014 nearest
 
-step Blackrock Depths and Upper Blackrock Spire
+step Blackrock Depths: Lord Incendius
   when group 8961
   zone Searing Gorge
-  tip Lord Incendius guards the Black Anvil in Blackrock Depths (a group of five). Pyroguard Emberseer is the first boss of Upper Blackrock Spire, a group of up to ten. Each player with the quest loots their own.
   level 60
-  kill 9017 @26.8,72.6 live group 5  -- Lord Incendius, Blackrock Depths
-  collect 21987 quest 8961.1 @26.8,72.6 live
-  kill 9816 @34.8,85.3 live group 10  -- Pyroguard Emberseer, Upper Blackrock Spire
-  collect 21988 quest 8961.2 @34.8,85.3 live
+  kill 9017 @26.8,72.6 live group 5 "Blackrock Depths (lower portal): kill Lord Incendius at the Black Anvil"
+  collect 21987 quest 8961.1 @26.8,72.6 live "Loot the Incendicite of Incendius"
+
+step Upper Blackrock Spire: Pyroguard Emberseer
+  when group 8961
+  zone Burning Steppes
+  level 60
+  kill 9816 @32.9,25.3 live group 10 "Upper Blackrock Spire (high portal): kill Pyroguard Emberseer"
+  collect 21988 quest 8961.2 @32.9,25.3 live "Loot the Ember of Emberseer"
 
 step Executor Asharell
   when group 8961
   zone Burning Steppes
   tip Executor Asharell (level 62 elite) stands in the south-east of the Burning Steppes: bring a group of five. He drops the Ash of Asharell, the quest's third piece.
   level 60
-  kill 270451 @72.6,68.8 live group 5  -- Executor Asharell
-  collect 279415 quest 8961.3 @72.6,68.8 live
+  kill 270451 @72.6,68.8 live group 5 "Burning Steppes: kill Executor Asharell"
+  collect 279415 quest 8961.3 @72.6,68.8 live "Loot the Ash of Asharell"
 
 step Bodley: Components of Importance
   when group 8961
   zone Burning Steppes
   tip Bodley's next task depends on your class: the piece the summoning brazier needs.
   level 60
-  collect 22014 quest 8961.4 @32.2,25.8  -- Hallowed Brazier
+  collect 22014 quest 8961.4 @32.2,25.8 "Bring the Hallowed Brazier to Bodley"
   use 22115 optional @32.2,25.8 map 1428
   turnin 8961
 
@@ -392,7 +597,7 @@ step Components of Importance: Soul Ashes of the Banished
   zone Hillsbrad Foothills
   tip At Purgation Isle, the island off the south coast of the Hillsbrad Foothills, the Condemned and Cursed undead (level 57-60 elites), thickest by the tower on the hill drop the Soul Ashes of the Banished (usually 5 to 15 kills; they stun, so a healer or dispeller helps). They are elites: bring a friend or two unless your gear is good. It drops only while you have the quest; everyone in the group with it can loot one.
   level 60
-  collect 22229 quest 8965.1 group 3  -- Soul Ashes of the Banished
+  collect 22229 quest 8965.1 group 3 "Purgation Isle: kill Condemned and Cursed undead for Soul Ashes of the Banished"
 
 step Bodley: The Left Piece of Lord Valthalak's Amulet
   when group 8965
@@ -403,18 +608,18 @@ step Bodley: The Left Piece of Lord Valthalak's Amulet
 step The Left Piece of Lord Valthalak's Amulet
   when group 8969
   zone Burning Steppes
-  tip Bodley gives you a Brazier of Beckoning.
+  note Bodley gives you a Brazier of Beckoning. Bring it back with the amulet piece.
   level 60
   accept 8969
 
-step The Left Piece of Lord Valthalak's Amulet: Kormok
+step Scholomance: Kormok
   when group 8969
   zone Western Plaguelands
-  tip A dungeon run for a group of five. Bodley's Brazier of Beckoning calls Kormok to Ras Frostwhisper's room in Scholomance: clear the room first. Use the brazier there, kill Kormok and loot the piece. He is an elite ogre spirit who keeps raising skeletons: dispel or purge his Bone Shield and burn him down. After a wipe he stays up: come back without summoning again. Keep the brazier: Bodley wants it back with the piece.
+  tip A dungeon run for a group of five. Bodley's Brazier of Beckoning calls Kormok to Ras Frostwhisper's room in Scholomance: clear the room first. He is an elite ogre spirit who keeps raising skeletons: dispel or purge his Bone Shield and burn him down. After a wipe he stays up: come back without summoning again. Keep the brazier: Bodley wants it back with the piece.
   level 60
   use 22052 optional @69.7,73.2 live group 5  -- Brazier of Beckoning: summons Kormok
-  kill 16118 quest 8969.1 @69.7,73.2 live group 5  -- Kormok
-  collect 21984 quest 8969.2 @69.7,73.2 live  -- Left Piece of Lord Valthalak's Amulet
+  kill 16118 quest 8969.1 @69.7,73.2 live group 5 "Scholomance (Caer Darrow), Ras Frostwhisper's room: use the brazier and kill Kormok"
+  collect 21984 quest 8969.2 @69.7,73.2 live "Loot the Left Piece of Lord Valthalak's Amulet"
 
 step Bodley: I See Alcaz Island In Your Future...
   when group 8969
@@ -426,6 +631,7 @@ step I See Alcaz Island In Your Future...
   when group 8970
   zone Burning Steppes
   level 60
+  note Bodley gives back the Left Piece of Lord Valthalak's Amulet when you accept this quest. Keep it for the right piece.
   accept 8970
 
 step Bloodkelp
@@ -433,7 +639,7 @@ step Bloodkelp
   zone Dustwallow Marsh
   tip The Strashaz naga of Alcaz Island, off the north-east coast of Dustwallow Marsh, carry it (level 59-61 elites, and Tidelord Rrurgaz at 62): bring a friend or two. The Baskets of Bloodkelp on the island give 1 to 3 each without a fight. Swim over from the coast north of Theramore; elite hydras roam the water.
   level 60
-  collect 22094 quest 8970.1 group 3
+  collect 22094 quest 8970.1 group 3 "Alcaz Island: gather 20 Bloodkelp from baskets or Strashaz naga"
 
 step Bodley: More Components of Importance
   when group 8970
@@ -452,7 +658,7 @@ step More Components of Importance: Brilliant Sword of Zealotry
   zone Eastern Plaguelands
   tip At Tyr's Hand, the Scarlet town in the south-east of the Eastern Plaguelands, the Scarlet Praetorians (level 56-57 elites) of its upper courtyard drop the Brilliant Sword of Zealotry (a rare drop: up to about 50 kills). They are elites: bring a friend or two unless your gear is good. It drops only while you have the quest; everyone in the group with it can loot one.
   level 60
-  collect 22228 quest 8987.1 group 3  -- Brilliant Sword of Zealotry
+  collect 22228 quest 8987.1 group 3 "Tyr's Hand: kill Scarlet Praetorians for a Brilliant Sword of Zealotry"
 
 step Bodley: The Right Piece of Lord Valthalak's Amulet
   when group 8987
@@ -466,18 +672,18 @@ step The Right Piece of Lord Valthalak's Amulet
   level 60
   accept 8991
 
-step The Right Piece of Lord Valthalak's Amulet: Jarien and Sothos
+step Stratholme main gate: Jarien and Sothos
   when group 8991
   when group 8970
   zone Eastern Plaguelands
-  tip A dungeon run for a group of five. Bodley's Brazier of Beckoning calls Jarien and Sothos to Balnazzar's chamber at the end of Stratholme's Scarlet side, through the main gate: clear to it first. Use the brazier there, kill Jarien and Sothos and loot the piece. Both are elites: Jarien cleaves, so tank him facing away; Sothos fears. When one falls the other's spirit fights on. Keep the brazier: Bodley wants it back with the piece. Then use the Left Piece of Lord Valthalak's Amulet (Bodley gave it back to you) to join the pieces into Lord Valthalak's Amulet.
+  tip A dungeon run for a group of five. Bodley's Brazier of Beckoning calls Jarien and Sothos to Balnazzar's chamber at the end of Stratholme's Scarlet side, through the main gate: clear to it first. Both are elites: Jarien cleaves, so tank him facing away; Sothos fears. When one falls the other's spirit fights on. Keep the brazier: Bodley wants it back with the piece.
   level 60
-  use 22051 optional @26.5,10.4 live group 5  -- Brazier of Beckoning: summons Jarien and Sothos
-  kill 16101 quest 8991.1 @26.5,10.4 live group 5  -- Jarien
-  kill 16102 quest 8991.2 @26.5,10.4 live group 5  -- Sothos
-  collect 22046 optional @26.5,10.4 live group 5  -- Right Piece of Lord Valthalak's Amulet
-  use 21984 quest 8991.3 @26.5,10.4 live  -- Left Piece of Lord Valthalak's Amulet: joins the pieces
-  collect 22048 quest 8991.3 @26.5,10.4 live  -- Lord Valthalak's Amulet
+  use 22051 optional @26.6,10.6 live group 5  -- Brazier of Beckoning: summons Jarien and Sothos
+  kill 16101 quest 8991.1 @26.6,10.6 live group 5 "Stratholme main gate, Balnazzar's chamber: use the brazier and kill Jarien"
+  kill 16102 quest 8991.2 @26.6,10.6 live group 5 "Stratholme main gate, Balnazzar's chamber: kill Sothos"
+  collect 22046 optional @26.6,10.6 live group 5  -- Right Piece of Lord Valthalak's Amulet
+  use 21984 quest 8991.3 @26.6,10.6 live "Loot the right piece, use the left to join them"
+  collect 22048 quest 8991.3 @26.6,10.6 live "Loot the right piece, use the left to join them into Lord Valthalak's Amulet"
 
 step Bodley: Final Preparations
   when group 8991
@@ -488,11 +694,28 @@ step Bodley: Final Preparations
 step Final Preparations
   when group 8994
   zone Burning Steppes
-  tip 40 Blackrock Bracers from the Blackrock orcs of Blackrock Spire (the Scarshield Grunts in the mountain's halls outside the portal, level 53-54 elites, drop them most often; Upper Blackrock Spire's orcs better than Lower's), only while you have the quest, and a Flask of Supreme Power (alchemists make it at an alchemy lab; or the auction house).
+  note Bring a Flask of Supreme Power. Scarshield Grunts only drop the bracers while you have this quest.
   level 60
   accept 8994
-  collect 22138 quest 8994.1 group 3
-  collect 13512 quest 8994.2 @32.2,25.8  -- Flask of Supreme Power
+
+step Blackrock Mountain: Scarshield Grunts
+  when group 8994
+  zone Burning Steppes
+  level 60
+  collect 22138 quest 8994.1 group 3 "Kill Scarshield Grunts outside the Blackrock Spire portal for 40 Blackrock Bracers"
+
+step Flask of Supreme Power
+  when group 8994
+  when onquest 8994
+  level 60
+  auction 13512 x1 "Get a Flask of Supreme Power from an alchemist or at auction"
+
+step Bodley: Final Preparations hand-in
+  when group 8994
+  zone Burning Steppes
+  level 60
+  collect 13512 quest 8994.2 @32.2,25.8 "Bring the Flask of Supreme Power to Bodley"
+  use 22115 optional @32.2,25.8 map 1428
   turnin 8994
 
 step Mea Culpa, Lord Valthalak
@@ -504,19 +727,21 @@ step Mea Culpa, Lord Valthalak
 step Upper Blackrock Spire: Lord Valthalak
   when group 8995
   when group 8994
-  zone Searing Gorge
-  tip A raid of up to ten in Upper Blackrock Spire. Clear to The Beast's room and kill The Beast, then use the Brazier of Beckoning there to call Lord Valthalak (level 63 boss). Kill his shades quickly; in his last phase he hits the whole room hard. Use Lord Valthalak's Amulet on his corpse: his spirit appears. Give him the amulet, then take Return to Bodley from him.
+  zone Burning Steppes
+  tip Kill Valthalak's shades quickly. In his last phase he hits the whole room hard.
+  note Clear the room and kill The Beast first. Use the completed amulet on Valthalak's corpse and speak to his spirit.
+  note If you continue to General Drakkisath, look for Devout Robe for your last exchange.
   level 60
-  use 22056 optional @34.8,85.3 live group 10  -- Brazier of Beckoning, in The Beast's room
-  kill 16042 quest 8995.1 @34.8,85.3 live group 10  -- Lord Valthalak
-  use 22048 optional @34.8,85.3 live  -- Lord Valthalak's Amulet, on his corpse
-  turnin 8995 @34.8,85.3 live  -- Spirit of Lord Valthalak
-  accept 8996 @34.8,85.3 live
+  use 22056 optional @32.9,25.3 live group 10  -- Brazier of Beckoning, in The Beast's room
+  kill 16042 quest 8995.1 @32.9,25.3 live group 10 "Upper Blackrock Spire (high portal), The Beast's room: use the brazier and kill Lord Valthalak"
+  use 22048 optional @32.9,25.3 live  -- Lord Valthalak's Amulet, on his corpse
+  turnin 8995 @32.9,25.3 live "Use the amulet on the corpse, then give it to the Spirit of Lord Valthalak"
+  accept 8996 @32.9,25.3 live "Accept Return to Bodley from the Spirit of Lord Valthalak"
 
 step Bodley: Back to the Beginning
   when group 8995
   zone Burning Steppes
-  tip Hand Bodley the Brazier of Beckoning.
+  note Give Bodley the Brazier of Beckoning.
   use 22115 optional @32.2,25.8 map 1428
   turnin 8996
   accept 8997 only Alliance
@@ -526,22 +751,80 @@ step Deliana: Saving the Best for Last
   when group 8995
   only Alliance
   zone Ironforge
-  tip Saving the Best for Last takes your Devout Crown: Darkmaster Gandling in Scholomance (about 12%), and your Devout Robe: General Drakkisath in Upper Blackrock Spire (about 11%).
+  note Check your bank for Devout Crown and Devout Robe. Bring them in your bags.
   level 60
   turnin 8997 npc 230319
   accept 84199
-  collect 16693 quest 84199.1 map 1422 @69.7,73.2 live  -- Devout Crown
-  collect 16690 quest 84199.2 map 1427 @34.8,85.3 live  -- Devout Robe
+
+step Scholomance: Devout Crown
+  only Alliance
+  when group 8995
+  when onquest 84199
+  when !has 16693
+  when !equipped 16693
+  zone Western Plaguelands
+  tip One Skeleton Key opens the gate for your group.
+  level 60
+  collect 16693 quest 84199.1 map 1422 @69.7,73.2 live group 5 "Scholomance (Caer Darrow): kill Darkmaster Gandling for Devout Crown"
+  note Check your bank before you travel.
+
+step Upper Blackrock Spire: Devout Robe
+  only Alliance
+  when group 8995
+  when onquest 84199
+  when !has 16690
+  when !equipped 16690
+  zone Burning Steppes
+  tip Inside Blackrock Mountain, take the high portal and go up.
+  level 60
+  collect 16690 quest 84199.2 map 1428 @32.9,25.3 live group 10 "Upper Blackrock Spire (high portal): kill General Drakkisath for Devout Robe"
+  note Check your bank before you travel.
+
+step Deliana: exchange helm and chest
+  when group 8995
+  only Alliance
+  zone Ironforge
+  level 60
+  note Put worn or banked pieces in your bags. Bank any spares you want to keep.
   turnin 84199 npc 230319 map 1455 @43.6,52.7
 
 step Mokvar: Saving the Best for Last
   when group 8995
   only Horde
   zone Orgrimmar
-  tip Saving the Best for Last takes your Devout Crown: Darkmaster Gandling in Scholomance (about 12%), and your Devout Robe: General Drakkisath in Upper Blackrock Spire (about 11%).
+  note Check your bank for Devout Crown and Devout Robe. Bring them in your bags.
   level 60
   turnin 8998 npc 230317
   accept 84206
-  collect 16693 quest 84206.1 map 1422 @69.7,73.2 live  -- Devout Crown
-  collect 16690 quest 84206.2 map 1427 @34.8,85.3 live  -- Devout Robe
+
+step Scholomance: Devout Crown
+  only Horde
+  when group 8995
+  when onquest 84206
+  when !has 16693
+  when !equipped 16693
+  zone Western Plaguelands
+  tip One Skeleton Key opens the gate for your group.
+  level 60
+  collect 16693 quest 84206.1 map 1422 @69.7,73.2 live group 5 "Scholomance (Caer Darrow): kill Darkmaster Gandling for Devout Crown"
+  note Check your bank before you travel.
+
+step Upper Blackrock Spire: Devout Robe
+  only Horde
+  when group 8995
+  when onquest 84206
+  when !has 16690
+  when !equipped 16690
+  zone Burning Steppes
+  tip Inside Blackrock Mountain, take the high portal and go up.
+  level 60
+  collect 16690 quest 84206.2 map 1428 @32.9,25.3 live group 10 "Upper Blackrock Spire (high portal): kill General Drakkisath for Devout Robe"
+  note Check your bank before you travel.
+
+step Mokvar: exchange helm and chest
+  when group 8995
+  only Horde
+  zone Orgrimmar
+  level 60
+  note Put worn or banked pieces in your bags. Bank any spares you want to keep.
   turnin 84206 npc 230317 map 1454 @34.7,38.1 live

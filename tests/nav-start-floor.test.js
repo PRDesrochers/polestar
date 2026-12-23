@@ -274,3 +274,51 @@ test('a confirmed lift landing survives the exit, follows the ramp and clears on
 	});
 	assert.deepEqual(emitted, [false, -41.3, -41.3, -41.3, -39, false, 55.3]);
 });
+
+for (const mode of ['zero', 'fixed', 'secret', 'error']) {
+	test(`Undercity lift with ${mode} height accepts only a confirmed deck in the same tick`, () => {
+		const [out] = runAddon({
+			stubs: ['stub_world.lua'], addons: ['Polestar'], login: true,
+			script: `
+local N, C = Polestar.Nav, Polestar.Compat
+local W, secret = N.walk, {}
+local x,y,deck = 1594.8,196.9,-41.3
+local mode = "${mode}"
+local calls, starts = 0, {}
+issecretvalue = function(v) return v == secret end
+GetUnitSpeed = function() return 7 end
+IsFalling = function() return secret end
+UnitPosition = function()
+	calls = calls + 1
+	if mode == "error" then error("restricted") end
+	return x,y,mode == "secret" and secret or (mode == "fixed" and 55.3 or 0),0
+end
+if mode == "fixed" then
+	for i=1,42 do x=x+6; C.GetPlayerUnitPosition() end
+	x=1594.8
+	assert(C.PlayerHeight()=="fixed")
+end
+N.travel.ZoneOf = function() return 1458 end
+Polestar.Transit.LiftNear = function() return 1 end
+Polestar.Set("nav.navRouting", true)
+N.Path = {
+	IsNav3D = function() return true end,
+	SurfacesAt = function(_,_,_,s) s[1],s[2],s[-1],s[-2]=deck,55.3,2,2; return 2 end,
+	TrailFloor = function() return 55.3 end,
+	Find = function(_,from) starts[#starts+1] = from.z or false end,
+}
+local function aim()
+	calls = 0
+	local _,_,_,_,status = W.Aim(0,x,y,0,1568.6,268,false,-43.1,nil,nil,false,true)
+	return {status,calls}
+end
+local unknown = aim()
+stub.advance(.55)
+C.GetPlayerWorldPosition = function() return 0,x,y end
+W.AtNode(0,x,y,deck)
+local confirmed = aim()
+emit({unknown, confirmed, starts, W.TrackedFloor(0,x,y), W.Floor(0,x,y)})`,
+		}).emitted;
+		assert.deepEqual(out, [['unmapped', 1], ['routing', 1], [-41.3], -41.3, -41.3]);
+	});
+}

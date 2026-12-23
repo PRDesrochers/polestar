@@ -12,6 +12,7 @@ const { loadData } = require('../tools/lib/dsl/data');
 const { parseGuide } = require('../tools/lib/dsl/parse');
 const { Diagnostics } = require('../tools/lib/dsl/diag');
 const { DATA } = require('../tools/lib/paths');
+const { needs } = require('./helpers/data');
 
 const hasReleaseData = fs.existsSync(path.join(DATA, 'professions.json'))
 	&& fs.existsSync(path.join(DATA, 'quests.json'))
@@ -187,6 +188,17 @@ test('P1-10 smolderweb-carrier & worg-carrier: point to Burning Steppes LBRS doo
 	}
 });
 
+test('Condor Hatchling: only the five authored stops lead the search for Lord Condar', {
+	skip: needs('quests.json', 'npcs.json', 'objects.json', 'items.json', 'map-frames.json'),
+}, () => {
+	// The two eastern spawns also form one fallback area in the release data.
+	const condor = compiled('forever/collectibles/pets/condor-hatchling.guide').steps[0].goals[0];
+	assert.deepEqual(condor.spots.filter((s) => !s.alt).map(({ x, y }) => [x, y]), [
+		[77.7, 74.9], [77.7, 72.2], [74.6, 70.8], [74.7, 66.9], [62.6, 78.5],
+	]);
+	assert.ok(condor.spots.slice(5).every((s) => s.alt && s.n > 0), 'only spawn alternatives follow the five stops');
+});
+
 test('P2 polish: dreadsteed optional ritual buys, rare loops, galestrider talks, pack-kodo title, oozeling collects', { skip }, () => {
 	// warlock-dreadsteed: single buy 18687, optional 250g ritual items and uses
 	const dread = goalsOf('forever/collectibles/mounts/neutral/warlock-dreadsteed.guide');
@@ -196,9 +208,8 @@ test('P2 polish: dreadsteed optional ritual buys, rare loops, galestrider talks,
 		assert.ok(b && b.goal.optional, `buy ${item} is optional`);
 	}
 
-	// rare loops: tallstrider (3 pts), condor (5 pts), black-tabby (3 pts)
+	// rare loops: tallstrider (3 pts), black-tabby (3 pts)
 	assert.equal(compiled('forever/collectibles/pets/tallstrider-hatchling.guide').steps[0].goals[0].spots.length, 3);
-	assert.equal(compiled('forever/collectibles/pets/condor-hatchling.guide').steps[0].goals[0].spots.length, 5);
 	assert.equal(compiled('forever/collectibles/pets/black-tabby.guide').steps[0].goals[0].spots.length, 3);
 
 	// galestrider & swift-galestrider explicit talk goals

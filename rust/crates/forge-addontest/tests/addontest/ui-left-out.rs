@@ -168,3 +168,18 @@ fn the_step_browser_marks_a_step_with_quests_left_out() {
 	assert_eq!(strings(&out["said"]).last().unwrap(), "2 left out here", "{out}");
 	assert_eq!(out["out"], 2);
 }
+
+#[test]
+fn turning_off_prerequisites_leaves_skip_grey_quests_on() {
+	let out = run(r#"
+		Polestar.Set("behavior.chainOnly", true)
+		E.LeftOutHere = function()
+			return { { quest = 6462, title = "Troll Charm", kind = "chainOnly",
+				text = "No later guide needs it (Prerequisites)", fix = { kind = "chainOnly" }, step = 3 } }
+		end
+		uistub.setGuide(uistub.elwynn, 3)
+		stub.RunScript(lineFor("left out here"), "OnClick", "LeftButton")
+		stub.RunScript(lineFor("Turn off Prerequisites"), "OnClick", "LeftButton")
+		emit({ chain = Polestar.Get("behavior.chainOnly"), grey = Polestar.Get("behavior.skipGrey") })"#);
+	assert_eq!(out, json!({ "chain": false, "grey": true }));
+}

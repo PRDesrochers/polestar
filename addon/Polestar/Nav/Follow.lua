@@ -658,7 +658,11 @@ function Follow.Step(xs, ys, zs, left, n, S, px, py, stop, join, sight, hill, re
 			-- A player can land inches short of a covered turn. Requiring
 			-- an exact match holds them at that point indefinitely.
 			local radius = landing and not floorChange(xs, ys, zs, landing) and LANDING or 1e-7
-			if not landing and passage(xs, a, n) and not floorChange(xs, ys, zs, a) then radius = PASS_TURN end
+			-- A steep descent can pin the aim to the lip just as a
+			-- passage pins it to a corner. Leave the approach once there.
+			local descent = hill and not (xs.drops and xs.drops[a + 1])
+				and floorChange(xs, ys, zs, a + 1) and zs[a + 1] < zs[a]
+			if not landing and (passage(xs, a, n) or descent) and not floorChange(xs, ys, zs, a) then radius = PASS_TURN end
 			atBend = (px - ax)^2 + (py - ay)^2 <= radius * radius
 		end
 		if bestD == nil or d + need < bestD or atBend or (need == 0 and d == bestD and bestT == 1) then

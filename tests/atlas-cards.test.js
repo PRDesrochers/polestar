@@ -164,6 +164,34 @@ emit({ rows = list, height = here:GetHeight(), lines = { aimed(here.Rows[1]), ai
 	assert.deepEqual(out.lines, [{ lit: false, line: false }, { lit: true, line: false }], 'the row at the target is lit, not underlined');
 });
 
+test("While you're here: the group finder's button stands left of the distance and count, never over them", () => {
+	const rows = run(`
+Polestar.GroupFinder = Polestar.GroupFinder or {}
+Polestar.GroupFinder.SuggestionWanted = function() return true end
+E.GetWhileHereList = function()
+	return {
+		{ step = 2, index = 1, here = "work", t = "kill", quest = 7, map = 1429, x = 0.49, y = 0.25, text = "Kill Lord Incendius", yards = 5 },
+		{ step = 2, index = 2, here = "work", t = "loot", quest = 8, map = 1429, x = 0.49, y = 0.25,
+			text = "Collect Shiny Junk", progress = { cur = 1, max = 4 }, yards = 60 },
+	}
+end
+GF.FillHere(E)
+draw()
+local list = {}
+for i = 1, 2 do
+	local r = parts.here.Rows[i]
+	local b = r.psFinder
+	local _, to, corner = b:GetPoint(1)
+	local dist = to
+	if to ~= r.Dist then local _, d = to:GetPoint(1) dist = d end
+	list[i] = { shown = b:IsShown(), corner = corner, onDist = to == r.Dist, leftOfDist = dist == r.Dist, text = r.Text:GetWidth(), row = r:GetWidth() }
+end
+emit(list)`);
+	assert.deepEqual(rows.map((r) => [r.shown, r.corner, r.leftOfDist]), [[true, 'LEFT', true], [true, 'LEFT', true]], JSON.stringify(rows));
+	assert.equal(rows[0].onDist, true, 'no count: right by the distance');
+	assert.equal(rows[1].onDist, false, 'a count: left of it too');
+});
+
 // In Classic the kit draws its frame 3 in from each frame's edge (the chat
 // rim's clear outer pixels, Theme.KitSeam). The cards above stand that much
 // closer, so 5 shows between the drawn frames as in the house look, and the

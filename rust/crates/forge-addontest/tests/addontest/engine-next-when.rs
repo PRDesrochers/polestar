@@ -227,3 +227,33 @@ fn the_chain_ahead_leaves_out_an_option_that_can_no_longer_be_offered() {
 	// `level<21` holds at 20; at 21 it never will again.
 	assert_eq!(play(r#"{ k = "level", op = "<", n = 21 }"#, &format!("{grey}\nemit(grey())\nw.setLevel(21); flush()\nemit(grey())")), json!(["active", "na"]));
 }
+
+#[test]
+fn a_party_condition_on_the_next_option_alone_tracks_the_roster() {
+	let out = run(
+		r#"{ ["test/barrens"] = { { k = "party", n = 3 } } }"#,
+		r#"
+			local n = 2
+			IsInGroup = function() return n > 0 end
+			IsInRaid = function() return false end
+			GetNumGroupMembers = function() return n end
+			E.SetGuide("test/durotar"); flush()
+			emit(offers().barrens)
+			local function listening()
+				local events = {}
+				for _, f in ipairs(stub.frames) do
+					if f.events and f.events.GROUP_ROSTER_UPDATE then events.roster = true end
+					if f.events and f.events.GROUP_LEFT then events.left = true end
+				end
+				return events
+			end
+			emit(listening())
+			n = 3; stub.fire("GROUP_ROSTER_UPDATE"); flush()
+			emit(offers().barrens)
+			n = 0; stub.fire("GROUP_LEFT"); flush()
+			emit(offers().barrens)
+			finish()
+			emit({ guide = E.GetGuide().id, events = listening() })"#,
+	);
+	assert_eq!(out, [json!(false), json!({"roster": true, "left": true}), json!(true), json!(false), json!({"guide":"test/silverpine","events":{}})]);
+}

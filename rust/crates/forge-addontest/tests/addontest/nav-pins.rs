@@ -1450,3 +1450,29 @@ fn an_alpha_zero_minimap_keeps_drawing_pins_trail_and_cursor_while_hidden_minima
 	assert!(num(&out["resumed"]["watched"]) >= 1.0 && num(&out["resumed"]["lastPx"]) == 120.0, "watchers hear updated player position on Show: {}", out["resumed"]);
 	assert_eq!(out["resumed"]["cursor"], json!([20, -40]), "MinimapCursor works again on Show");
 }
+
+#[test]
+fn world_pin_layer_places_pins_above_or_below_quest_markers_6772() {
+	let out = run(r#"
+		WorldMapFrame.Child:SetSize(1000, 1000)
+		Pins.SetLayer("quests.objectives", { { map = 9000, x = 40, y = 40, priority = 1 }, { map = 9000, x = 60, y = 60, priority = 10 } })
+		nav.showWorldMap(9000)
+		local function levels()
+			local xs = {}
+			for _, f in ipairs(nav.pins()) do xs[#xs + 1] = f:GetFrameLevel() end
+			table.sort(xs)
+			return xs
+		end
+		local above = levels()
+		Polestar.Set("nav.worldPinLayer", "below")
+		stub.advance(0.1)
+		local below = levels()
+		Polestar.Set("nav.worldPinLayer", "above")
+		stub.advance(0.1)
+		local restored = levels()
+		emit({ above = above, below = below, restored = restored })
+	"#);
+	assert_eq!(out["above"], json!([2060, 2061]), "default places world pins at PIN_FRAME_LEVEL_SUPER_TRACKED_QUEST");
+	assert_eq!(out["below"], json!([2011, 2012]), "below keeps pins above blobs (2010) and under quest markers");
+	assert_eq!(out["restored"], json!([2060, 2061]), "restoring above returns pins to PIN_FRAME_LEVEL_SUPER_TRACKED_QUEST");
+}

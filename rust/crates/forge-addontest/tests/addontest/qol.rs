@@ -88,7 +88,7 @@ fn options_every_qol_setting_is_registered_on_questing_or_quality_of_life_with_l
 			"rewardHighlight", "rewardAutoPick", "flightAutoOpen", "flightHighlight", "flightAutoTake", "deathHelper", "instantQuestText",
 			"skipGossip", "fastLoot", "declineDuels", "repairGuild", "hideErrors", "autoReleasePvP", "declineGuildInvites",
 			"declinePartyStrangers", "acceptPartyFriends", "acceptSummon", "acceptResurrect", "buyGoals",
-			"rewardEquip", "autoBind", "autoReplaceEnchant", "disenchantTooltip", "hideQuestTracker", "restock", "itemMarks", "itemMarksClick", "bagSpace", "bagsLow", "spareBag", "wearOffer",
+			"rewardEquip", "autoBind", "autoReplaceEnchant", "disenchantTooltip", "hideQuestTracker", "restock", "restockLow", "itemMarks", "itemMarksClick", "bagSpace", "bagsLow", "bagsBanner", "spareBag", "bagInDungeons", "wearOffer",
 			"questLoot", "instanceTrack" }) do keys[k] = Polestar.GetDefault("qol." .. k) end
 		emit(keys)
 	"#);
@@ -116,7 +116,9 @@ fn options_every_qol_setting_is_registered_on_questing_or_quality_of_life_with_l
 	assert_eq!(defaults["flightAutoTake"], false, "taking the flight by itself is off by default");
 	assert_eq!(defaults["buyGoals"], false, "buying for the guide is off by default");
 	assert_eq!(defaults["rewardEquip"], false, "wearing rewards is off by default");
+	assert_eq!(defaults["bagsBanner"], true, "the guide window warns about full bags by default");
 	assert_eq!(defaults["spareBag"], false, "equipping a spare bag is off by default");
+	assert_eq!(defaults["bagInDungeons"], false, "keeping the bag button in dungeons is off by default");
 	assert_eq!(defaults["autoBind"], false, "binding the Hearthstone is off by default");
 	assert_eq!(defaults["autoReplaceEnchant"], false, "replacing an enchant without asking is off by default");
 	assert_eq!(defaults["disenchantTooltip"], true, "the disenchanting tooltip line is on by default");
@@ -7062,4 +7064,106 @@ fn quest_xp_a_kill_reads_no_quest_log_entries_asks_no_reward_and_sets_no_frame_l
 	assert_eq!(out[0]["quiet"], 0, "a log update that moves nothing draws nothing");
 	assert_eq!(out[0]["twelve"], json!({ "total": 230, "count": 2 }), "a quest turning ready adds its reward");
 	assert_eq!(out[0]["handed"], json!({ "total": 120, "count": 1 }), "a handed-in quest leaves the total");
+}
+
+#[test]
+fn bag_button_stays_visible_in_dungeons_when_qol_bag_in_dungeons_is_on_issue_4290() {
+	let out = run(r#"
+		local b = Polestar.QoL.Buttons.bag
+		q.items[1] = { name = "Broken Fang", quality = 0, price = 7 }
+		q.items[3] = { name = "Linen Cloth", quality = 1, price = 13 }
+		q.addItem(0, 1, 1, 2)
+		for slot = 2, 15 do q.addItem(0, slot, 3, 1) end
+		stub.fire("BAG_UPDATE_DELAYED")
+		local function check(expected, why)
+			stub.advance(0.5)
+			assert(b:IsShown() == expected, why)
+		end
+		check(true, "outside with nearly full bags")
+		Polestar.SetGuideAwayInside("party")
+		check(false, "off by default")
+		q.combat(true)
+		set("bagInDungeons", true)
+		check(false, "secure button waits for combat to end")
+		q.combat(false)
+		check(true, "dungeon with the option on")
+		assert(not Polestar.QoL.Buttons.Shown(), "other buttons still follow the guide")
+		Polestar.SetPaused(true, "hand")
+		check(false, "paused")
+		Polestar.SetPaused(false, "hand")
+		check(true, "resumed")
+		set("bagSpace", false)
+		check(false, "bag space disabled")
+		set("bagSpace", true)
+		set("bagsLow", 0)
+		check(false, "above the threshold")
+		set("bagsLow", 2)
+		check(true, "back below the threshold")
+		set("bagInDungeons", false)
+		set("hideButtonsWithGuide", false)
+		check(true, "keep all buttons independently")
+		Polestar.SetHidden(true)
+		check(false, "hide all still wins")
+		Polestar.SetHidden(false)
+		Polestar.SetGuideAwayInside(false)
+		Polestar.Set("ui.shown", true)
+		set("hideButtonsWithGuide", true)
+		stub.advance(0.5)
+		emit(b:IsShown())
+	"#);
+	assert_eq!(out[0], true, "the button comes back outside");
+}
+
+#[test]
+fn bag_button_follows_the_real_guide_window_and_hide_command_in_dungeons_4290() {
+	let out = emitted(&RunAddon {
+		stubs: vec!["stub_world.lua", "stub_maps.lua"],
+		addons: vec![Addon::name("Polestar")],
+		login: true,
+		script: r#"
+			local P, m = Polestar, stub.maps
+			local S = P.QoL.Space
+			S.Low = function() return true end
+			S.Spare = function() return nil end
+			S.Junk = function() return { id = 900 } end
+			local function check(expected, why)
+				stub.advance(0.5)
+				assert(P.QoL.Buttons.bag:IsShown() == expected, why)
+			end
+			P.Set("ui.shown", true)
+			P.Set("ui.instance", "hide")
+			P.Set("qol.bagInDungeons", true)
+			m.enter("Dungeon", 36, "party")
+			check(true, "dungeon")
+			assert(not P.GuideShown())
+			SlashCmdList.POLESTAR("hide")
+			check(false, "hide all")
+			SlashCmdList.POLESTAR("hide")
+			check(true, "show all")
+			P.SetLiteMode(true)
+			check(false, "Lite Mode")
+			P.SetLiteMode(false)
+			check(true, "Full Mode")
+			for _, kind in ipairs({ "raid", "pvp", "arena" }) do
+				m.enter(kind, 36, kind)
+				check(false, kind)
+			end
+			P.Set("ui.instance", "show")
+			check(true, "guide kept visible")
+			P.Set("ui.instance", "hide")
+			check(false, "guide hidden in arena")
+			m.enter("Dungeon", 36, "party")
+			check(true, "return to dungeon")
+			P.Set("ui.shown", false)
+			check(false, "window turned off by hand")
+			m.leave()
+			check(false, "window still off outside")
+			P.Set("ui.shown", true)
+			stub.advance(0.5)
+			emit(P.QoL.Buttons.bag:IsShown())
+		"#
+		.into(),
+		..Default::default()
+	});
+	assert_eq!(out[0], true, "the button comes back with the guide");
 }

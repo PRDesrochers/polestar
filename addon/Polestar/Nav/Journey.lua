@@ -870,6 +870,35 @@ function Journey.IsBlizzardTarget(target)
 	return blizzard ~= nil and (blizzard.target == nil or blizzard.target == target)
 end
 
+-- Progress can retire a temporary pick, but the game's waypoint lasts until
+-- the player changes it or chooses the guide. If a pin arrived just before
+-- that pick expired, its deferred read still belongs to the player.
+function Journey.KeepPinOnProgress(pick)
+	if pick and Journey.IsBlizzardTarget(pick) then return true end
+	if pendingPin and pendingPin.pick == pick then pendingPin.pick = nil end
+	return false
+end
+
+-- Both reads are native map fractions. Even a small move is a new pin.
+local function sameBlizzardPin(map, x, y)
+	return blizzard and blizzard.map == map and blizzard.x == x and blizzard.y == y
+end
+
+-- Only a pin we actually followed may be cleared when the player returns to
+-- the guide or picks a guide goal. A newer pin (even one whose deferred read
+-- has not run yet), an unreadable pin, or one under another arrow stays put.
+function Journey.ClearFollowedPin(pick)
+	-- A guide choice can precede the very first read, when both picks are nil.
+	-- A later waypoint event records the real pick again in queuePin.
+	if pendingPin then pendingPin.pick = false end
+	if not (pick and blizzard and blizzard.target == pick and ns.Get("nav.followBlizzard")) then return end
+	if Nav.HandedOff() or Nav.FollowerPins() then return end
+	local B = Nav.bridges
+	if not (C_Map and C_Map.ClearUserWaypoint and B) or B.OwnsPin() then return end
+	if not sameBlizzardPin(B.UserWaypoint()) then return end
+	if pcall(C_Map.ClearUserWaypoint) and B.UserWaypoint() == nil then blizzard = nil end
+end
+
 local function releaseBlizzard()
 	local old = blizzard
 	blizzard = nil
@@ -882,11 +911,16 @@ local function readPin()
 	if not ns.Get("nav.followBlizzard") then return releaseBlizzard() end
 	local B = Nav.bridges
 	local map, x, y = B.UserWaypoint()
-	if map == false then return end -- unavailable or unreadable
+	if map == false then
+		-- A flight or loading screen can outlast the event. Keep the pick
+		-- from that event so a later guide choice still takes precedence.
+		if C_Map and C_Map.GetUserWaypoint then pendingPin = { pick = before } end
+		return
+	end
 	if not map or B.OwnsPin() then return releaseBlizzard() end
 	if Nav.HandedOff() or Nav.FollowerPins() then return end
 	-- A repeated notification must not take the arrow back from a newer pick.
-	if blizzard and blizzard.map == map and blizzard.x == x and blizzard.y == y then return end
+	if sameBlizzardPin(map, x, y) then return end
 	if not (mapID(map) and fraction(x) and fraction(y)) then return end
 	local m, a, b = Journey.ZonePoint(map, x * 100, y * 100)
 	if not m then return releaseBlizzard() end
@@ -904,15 +938,24 @@ local function readPin()
 	end
 end
 
-local function queuePin()
-	if not live or not (blizzard or ns.Get("nav.followBlizzard")) then return end
-	if not pendingPin then
-		pendingPin = {}
+local function schedulePin()
+	if pendingPin and not pendingPin.queued then
+		pendingPin.queued = true
 		ns.After(0, readPin)
 	end
+end
+
+local function queuePin()
+	if not live or not (blizzard or ns.Get("nav.followBlizzard")) then return end
+	pendingPin = pendingPin or {}
 	pendingPin.pick = Nav.GetOverride()
+	schedulePin()
 end
 local pinEvent = ns.RegisterEvent("USER_WAYPOINT_UPDATED", queuePin)
+-- Retry only a failed read, once per frame, without polling in flight.
+for _, event in ipairs({ "PLAYER_CONTROL_GAINED", "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "PLAYER_REGEN_ENABLED" }) do
+	ns.RegisterEvent(event, schedulePin)
+end
 
 -- One frame after the world is up, the arrow's restored waypoint is followed.
 local function worldUp()
@@ -1078,7 +1121,7 @@ end
 ---------------------------------------------------------------------------
 
 ns.On("SETTING_CHANGED", function(path)
-	if path == "" or path == "nav" or path == "nav.answerTomTom" or path == "nav.spfHandoff" then
+	if path == "" or path == "nav" or path == "nav.answerTomTom" or path == "nav.spfHandoff" or path == "nav.spfYield" then
 		Journey.RefreshTomTom()
 		if ns.IsLoggedIn() then claimWay() end
 	end

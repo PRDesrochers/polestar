@@ -495,7 +495,7 @@ local function stretches(s)
 end
 
 -- The languages written in Latin letters: their translations teach words.
-local LATIN = { deDE = true, esES = true, esMX = true, frFR = true, ptBR = true }
+local LATIN = { deDE = true, esES = true, esMX = true, frFR = true, ptBR = true, trTR = true }
 
 -- A text with what is the same in every language cut out: the allow list's
 -- products and terms (LEAKS.products), slash commands with their documented

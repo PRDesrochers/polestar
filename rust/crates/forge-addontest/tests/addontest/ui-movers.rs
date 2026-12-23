@@ -1,4 +1,4 @@
-//! Unlock mode (addon/Polestar_Options/UI/Movers.lua, loaded on its first use through core's door,
+//! Unlock mode (addon/Polestar_Movers/Editor.lua, loaded on its first use through core's door,
 //! addon/Polestar/UI/Movers.lua): a box over every movable Polestar frame, dragged with a grid and
 //! snapping, each frame's spot kept in its own saved key and format, against the whole addon.
 
@@ -42,6 +42,40 @@ fn run(script: &str) -> Value {
 }
 
 const ALL: [&str; 11] = ["guide", "arrow", "launcher", "buttons", "flightTimer", "instances", "dungeonTracker", "party", "rareAlert", "transportAlert", "whileHere"];
+
+#[test]
+fn settings_can_find_and_select_a_frame_before_loading_the_editor_5689() {
+	let out = run(r#"
+		Polestar.Fire("SHOW_OPTIONS")
+		stub.advance(0.5)
+		local O = Polestar.UI.Options
+		local _, hits = O.Search("snap while moving")
+		assert(hits > 0 and O.ControlByKey("movers.snap"))
+		assert(M.Movable("guide") and M.KeyLabel("ui.pos"))
+		local before = stub.addonsLoaded.Polestar_Movers or false
+		assert(O.MoveFrame("guide"))
+		local selected = M.Selected()
+		M.Lock()
+		emit({ before, stub.addonsLoaded.Polestar_Movers or false, selected, PolestarOptions:IsShown() })
+		"#);
+	assert_eq!(out, json!([false, true, "guide", true]));
+}
+
+#[test]
+fn missing_editor_leaves_settings_open_5689() {
+	let out = run(r#"
+		Polestar.Fire("SHOW_OPTIONS")
+		stub.advance(0.5)
+		local pack = Polestar.Data.Pack
+		Polestar.Data.Pack = function(name)
+			if name == "Polestar_Movers" then return false, "missing" end
+			return pack(name)
+		end
+		local ok = Polestar.UI.Options.MoveFrame("guide")
+		emit({ ok, PolestarOptions:IsShown(), M.IsUnlocked(), stub.messages[#stub.messages]:find("Polestar_Movers") ~= nil })
+	"#);
+	assert_eq!(out, json!([false, true, false, true]));
+}
 
 // Nothing is built until the first unlock; then a box for every registered frame whose feature is on, hidden
 // frames too, each where its frame's saved spot (or default) puts it; a feature turned off takes its box away.

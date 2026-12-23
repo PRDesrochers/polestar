@@ -489,10 +489,10 @@ end
 -- stored), so a walk from where he has been goes his way. Clear drops them from the router. The gaps found are kept
 -- for /polestar report (Walk.WalkedGaps): where players walk that the maps close. (A table, not locals: the main chunk's locals are near Lua 5.1's 200.)
 local walked = { SPACING = 2, SECONDS = 60, MAX = 300, x = {}, y = {}, t = {}, n = 0, gaps = {}, GAPS = 5, open = {} } -- open[c]: his steps open a way the maps close
-function walked.Note(pc, px, py)
+function walked.Note(pc, px, py, inside)
 	-- Outdoors only: indoors (a cave, a barrow, a city's halls) floors stack, and a place without its height (Forever's
 	-- client gives none) can't say which one the player stands on.
-	if IsIndoors and IsIndoors() then return end
+	if inside ~= false then return end
 	local n = walked.n
 	if walked.c ~= pc then
 		walked.c, n = pc, 0
@@ -610,7 +610,10 @@ local function took(points, see)
 	end
 	ptsX.covered = covered
 	ptsX.detail, ptsX.absoluteDry, ptsX.boarding, ptsX.drops = detail, points.absoluteDry, boarding, drops
-	if see and not points.absoluteDry then n = Nav.follow.Smooth(ptsX, ptsY, ptsZ, n, see, not (IsIndoors and IsIndoors())) end
+	if see and not points.absoluteDry then
+		local C = ns.Compat
+		n = Nav.follow.Smooth(ptsX, ptsY, ptsZ, n, see, C and C.IsIndoors and C.IsIndoors() == false)
+	end
 	-- On the way to a lift two ramps can run back past one another.
 	-- Cutting across the short landing between them leaves the player
 	-- below the platform. Keep both turns, without crossing the ride.
@@ -643,7 +646,10 @@ end
 
 -- The player's height, when the client gives it on this continent (picks the
 -- floor), through Compat's one player-position gate.
-local function playerZ(pc)
+-- A supplied reading belongs only to the current call. false means that
+-- Compat filtered the height out, so the tracked floor still gets a turn.
+local function playerZ(pc, pz)
+	if pz ~= nil then return pz or nil end
 	local C = ns.Compat
 	if not (C and C.GetPlayerUnitPosition) then return nil end
 	local ok, _, _, z, instance = pcall(C.GetPlayerUnitPosition)
@@ -740,9 +746,8 @@ end
 -- LAND_SECONDS for city.Hint, within LAND yd of where the flight landed. Thunder Bluff's tower top (176.9) over the
 -- ground (145.7) and the Undercity's bat platform over its ring are walked alike: the trails can't tell them.
 city.LAND, city.LAND_SECONDS = 20, 30
-function city.Landed(c, x, y)
-	local C = ns.Compat
-	local on = C and C.IsOnTaxi and C.IsOnTaxi() and true or false
+function city.Landed(c, x, y, fresh)
+	local on = not fresh and Walk.OnTaxi()
 	-- (a flight taken but not seen on: counted once the client has had TOOK seconds to put the player on it)
 	local took = city.tookAt ~= nil and GetTime() - city.tookAt > city.TOOK
 	if (city.onTaxi or took) and not on and c and x and y then
@@ -761,6 +766,7 @@ function city.Landed(c, x, y)
 	end
 	if on then city.tookAt = nil end
 	city.onTaxi = on
+	return on
 end
 city.TOOK, city.FLOWN = 5, 100
 -- Control lost and given back 100+ yd away (a flight: the client may not say on-taxi at either event) is a landing too.
@@ -794,19 +800,21 @@ end
 city.UNSURE = 15
 -- Only player starts carry this hint. The capitals have outdoor streets
 -- marked as interiors, and the client can report outdoors in the Undercity.
-function city.Inside(c, x, y)
+function city.Inside(c, x, y, inside, sampled)
+	if city.Here(c, x, y) then return nil end
+	if sampled then return inside end
 	local C = ns.Compat
-	if C and C.IsIndoors and not city.Here(c, x, y) then return C.IsIndoors() end
+	return C and C.IsIndoors and C.IsIndoors()
 end
 
 -- (with a landing's or an NPC's height, the trail floor only within RISE of it: the trails' busiest level within ZTOL
 -- can be another one, the Undercity's ring 5 yd under Harbinger Balthazad's platform)
-function city.Hint(P, c, x, y)
+function city.Hint(P, c, x, y, inside, sampled)
 	local F = Nav.npcFloor
 	if not city.Here(c, x, y) then
 		local nz = city.LandZ(c, x, y) or (F and F.Talked and F.Talked(c, x, y)) or nil
 		if nz or not (P and P.TrailFloor) then return nz end
-		local ok, tz = pcall(P.TrailFloor, c, x, y, city.TRAIL, nil, nil, city.Inside(c, x, y))
+		local ok, tz = pcall(P.TrailFloor, c, x, y, city.TRAIL, nil, nil, city.Inside(c, x, y, inside, sampled))
 		if not (ok and type(tz) == "number") then return nil end
 		-- Another level 5-25 yd above or below (TrailFloor's near keeps those within 10 yd of it): no hint.
 		if P.TrailFloor(c, x, y, city.TRAIL, tz + city.UNSURE) or P.TrailFloor(c, x, y, city.TRAIL, tz - city.UNSURE) then return nil end
@@ -821,12 +829,14 @@ function city.Hint(P, c, x, y)
 end
 
 -- The hint for a search from the player (startZ): read again after MOVE_HINT yd or EVERY s.
-function city.Start(c, x, y)
+function city.Start(c, x, y, inside, sampled)
+	if not sampled then inside = city.Inside(c, x, y) end
 	local now = GetTime()
 	local dx, dy = x - (city.sx or huge), y - (city.sy or huge)
-	if c ~= city.sc or now - (city.sAt or -huge) > EVERY or not (dx * dx + dy * dy <= city.MOVE_HINT * city.MOVE_HINT) then
+	if c ~= city.sc or inside ~= city.sInside or now - (city.sAt or -huge) > EVERY or not (dx * dx + dy * dy <= city.MOVE_HINT * city.MOVE_HINT) then
 		city.sc, city.sx, city.sy, city.sAt = c, x, y, now
-		city.sz = city.Hint(Nav.Path, c, x, y)
+		city.sInside = inside
+		city.sz = city.Hint(Nav.Path, c, x, y, inside, true)
 	end
 	return city.sz
 end
@@ -885,9 +895,9 @@ end
 
 -- On a taxi, a transport (Transit.Riding, or one the game gives no taxi for: Transit.Carried) or at a lift: the floor
 -- can change without walking.
-local function carried(pc, px, py)
-	local C, X = ns.Compat, ns.Transit
-	if C and C.IsOnTaxi and C.IsOnTaxi() then return true end
+local function carried(pc, px, py, onTaxi)
+	local X = ns.Transit
+	if onTaxi or (onTaxi == nil and Walk.OnTaxi()) then return true end
 	if X and ((X.Riding and X.Riding()) or (X.Carried and X.Carried())) then return true end
 	local lift = X and X.LiftNear and X.LiftNear(pc, px, py, LIFT)
 	return lift ~= nil, lift
@@ -924,7 +934,7 @@ end
 -- streets and gates are of the indoor city class under the open sky
 -- (Stormwind's Trade District over its canal, Ironforge's gate under the
 -- mountain), so the one outdoor surface there is the ground below or above.
-local function seed(n)
+local function seed(n, inside)
 	if n == 0 then return nil end
 	local lo, hi = huge, -huge
 	for i = 1, n do
@@ -933,8 +943,7 @@ local function seed(n)
 		if z > hi then hi = z end
 	end
 	if hi - lo <= ZTOL then return lo end
-	local C = ns.Compat
-	if not (C and C.IsIndoors and C.IsIndoors()) then return nil end
+	if not inside then return nil end
 	local mlo, mhi, other = huge, -huge, false
 	for i = 1, n do
 		local z = surf[i]
@@ -1008,10 +1017,8 @@ end
 -- maps (Stormwind's Gilded Rose: walked in from the street at 97, its cells
 -- hold only the ground at 59, and the walk to the harbour from there found
 -- none); the floor is kept as over a cell with none (KEEP).
-local function follow(n, deck)
+local function follow(n, deck, inside)
 	local ref, low = floorZ, floorZ - 60 -- (DROP: a local here, the main chunk keeps clear of Lua 5.1's 200)
-	local C = ns.Compat
-	local inside = C and C.IsIndoors and C.IsIndoors()
 	if deck then
 		for i = 1, n do
 			local z = surf[i]
@@ -1043,9 +1050,7 @@ end
 -- for MISSES reads in a row is gone (the real floor may miss one read: a fall, a step between reads); candidates
 -- within RISE indoors or ZTOL outside merge. The one left is the floor; none left: unknown, and the next read starts again. -> it, or nil.
 local MISSES = 2
-local function candidates(n)
-	local C = ns.Compat
-	local indoors = C and C.IsIndoors and C.IsIndoors()
+local function candidates(n, indoors)
 	local merge = indoors and RISE or ZTOL
 	local marked = false
 	if indoors then
@@ -1214,7 +1219,7 @@ end
 
 -- The floor unknown: of the n surfaces read, the one nearest the floor city.Hint gives here, within ZTOL
 -- of it, on a candidate floor when any are followed; nil when none is (or no hint).
-function city.Pick(P, pc, px, py, n, stacked)
+function city.Pick(P, pc, px, py, n, stacked, inside)
 	if n == 0 then return nil end
 	local h
 	if stacked then
@@ -1222,7 +1227,7 @@ function city.Pick(P, pc, px, py, n, stacked)
 		local F = Nav.npcFloor
 		h = city.LandZ(pc, px, py) or (F and F.Talked and F.Talked(pc, px, py))
 	else
-		h = city.Hint(P, pc, px, py)
+		h = city.Hint(P, pc, px, py, inside, true)
 	end
 	if h == nil then return nil end
 	local best, gap = nil, ZTOL
@@ -1327,8 +1332,8 @@ end
 -- height is now below all the ground here, keep tracking only a single
 -- dry level joined to the last reading by a clear uphill walk. A search
 -- started from the buried height can otherwise discard the goal's floor.
-function city.Climb(P, pc, px, py, n, d2)
-	if n == 0 or d2 <= RISE * RISE or not P.Sight or playerZ(pc) ~= nil then return nil end
+function city.Climb(P, pc, px, py, n, d2, pz)
+	if n == 0 or d2 <= RISE * RISE or not P.Sight or pz then return nil end
 	local low, high = huge, -huge
 	for i = 1, n do
 		local z = surf[i]
@@ -1366,13 +1371,13 @@ function city.Levels(n, inside, several)
 	end
 end
 
-function city.Range(P, pc, px, py, now, stationary)
+function city.Range(P, pc, px, py, now, stationary, pz)
 	local F = Nav.npcFloor
 	if #city.levels < 2 or not (F and F.NarrowFloors) or now < (city.rangeAfter or 0) then return end
 	local due = city.rangeAfter or 0
 	F.changed = nil
 	city.rangeAfter = now + city.RANGE_PERIOD
-	if playerZ(pc) or city.LandZ(pc, px, py) or (F.Talked and F.Talked(pc, px, py)) then
+	if pz or city.LandZ(pc, px, py) or (F.Talked and F.Talked(pc, px, py)) then
 		city.pendingZ = nil
 		return
 	end
@@ -1418,8 +1423,7 @@ end
 
 -- Only a measured landing or a reached node can anchor a shaft. Being
 -- near the boarding point (Travel.OnLift) alone doesn't prove a ride.
-function city.Deck(pc, px, py, now, leg)
-	local z = playerZ(pc)
+function city.Deck(pc, px, py, now, leg, z)
 	if not z and leg and leg.landingSeen and leg.to then z = leg.to.z end
 	if not z and city.nodeC == pc and city.nodeZ and (px - city.nodeX)^2 + (py - city.nodeY)^2 <= LIFT^2 then
 		z, city.nodeZ = city.nodeZ, nil
@@ -1432,18 +1436,19 @@ function city.Deck(pc, px, py, now, leg)
 	return city.deckZ
 end
 
-local function track(P, pc, px, py)
+-- A fresh sample has already ruled out a taxi and read the indoor state.
+-- Its nil means unknown, distinct from an outdoor reading.
+local function track(P, pc, px, py, inside, fresh, pz)
 	local now = GetTime()
 	aimAt = now
 	local C = ns.Compat
-	local inside = C and C.IsIndoors and C.IsIndoors() or false
 	if IsFalling then
 		local okf, vf = pcall(IsFalling)
 		if okf and C and C.Readable and C.Readable(vf) then city.fellAt = now end
 	end
 	local readAt = city.readAt or -huge
 	if pc == fC and now - readAt < EVERY then
-		if playerZ(pc) == nil then
+		if not pz then
 			local dx, dy = px - fX, py - fY
 			if city.floorRetry or inside ~= city.fIn or dx * dx + dy * dy >= MOVE * MOVE then
 				city.floorDue = readAt + EVERY
@@ -1456,8 +1461,8 @@ local function track(P, pc, px, py)
 	local d2 = dx * dx + dy * dy
 	local T = Nav.travel
 	local ghost = T and T.IsGhost and T.IsGhost() or false
-	city.Landed(pc, px, py)
-	local held, lift = carried(pc, px, py)
+	local onTaxi = city.Landed(pc, px, py, fresh)
+	local held, lift = carried(pc, px, py, onTaxi)
 	local shaft = lift and city.Here(pc, px, py)
 	local riding = shaft and T and T.OnLift and T.OnLift()
 	local leg = riding and T.CurrentLeg and T.CurrentLeg()
@@ -1465,7 +1470,7 @@ local function track(P, pc, px, py)
 		city.deckZ = nil
 	end
 	city.lastLift, city.ride = lift, leg
-	local deck = shaft and city.Deck(pc, px, py, now, leg)
+	local deck = shaft and city.Deck(pc, px, py, now, leg, pz)
 	if held or pc ~= fC or ghost ~= fGhost or d2 > JUMP * JUMP or (d2 >= NEAR * NEAR and now - fAt > FRESH) then
 		floorZ = nil
 		dropCandidates()
@@ -1474,7 +1479,7 @@ local function track(P, pc, px, py)
 		if P.FloorReset then P.FloorReset() end
 	elseif not city.floorRetry and inside == city.fIn and d2 < MOVE * MOVE and city.nodeZ == nil and not city.TalkNew(pc, px, py) then
 		fAt = now
-		city.Range(P, pc, px, py, now, true)
+		city.Range(P, pc, px, py, now, true, pz)
 		return
 	end
 	city.pendingZ = nil
@@ -1491,7 +1496,7 @@ local function track(P, pc, px, py)
 	local ok, n = pcall(P.SurfacesAt, pc, px, py, surf, surfArea)
 	if ok and n == nil then
 		fC, fAt, fGhost, city.readAt = pc, now, ghost, now
-		if playerZ(pc) == nil then
+		if not pz then
 			city.floorRetry = true
 			city.floorDue = now + EVERY
 		end
@@ -1524,20 +1529,20 @@ local function track(P, pc, px, py)
 			-- takes the lowest surface within ZTOL, the ground a street was built 2 yd over (Stormwind's Dwarven District).
 			city.Levels(n, inside, several)
 			local stacked = #city.levels > 1
-			floorZ = city.Node(pc, px, py, n) or city.Pick(P, pc, px, py, n, stacked or shaft)
+			floorZ = city.Node(pc, px, py, n) or city.Pick(P, pc, px, py, n, stacked or shaft, inside)
 			if not floorZ and stacked then
-				city.Range(P, pc, px, py, now)
-				if not floorZ and not inside and not city.rangeFloors and not several and not shaft then
-					floorZ = city.Pick(P, pc, px, py, n)
+				city.Range(P, pc, px, py, now, false, pz)
+				if not floorZ and inside == false and not city.rangeFloors and not several and not shaft then
+					floorZ = city.Pick(P, pc, px, py, n, false, inside)
 				end
 			end
 			if floorZ ~= nil or city.rangeFloors or shaft then
 				dropCandidates()
 			elseif candN > 0 or (inside and stacked) then
-				floorZ = candidates(n)
+				floorZ = candidates(n, inside)
 			else
-				floorZ = seed(n)
-				if floorZ == nil then candidates(n) end
+				floorZ = seed(n, inside)
+				if floorZ == nil then candidates(n, inside) end
 			end
 		end
 		-- (asked from the hint: re-asked only when the floor found is on another level)
@@ -1566,10 +1571,10 @@ local function track(P, pc, px, py)
 			local f = city.Node(pc, px, py, n) or city.Talk(pc, px, py, n) or city.Drop(pc, px, py, n)
 			if f == nil then
 				local deck = bridgeDeck(pc, px, py)
-				f = follow(n, deck)
-				if not f and not inside and not deck then
+				f = follow(n, deck, inside)
+				if not f and inside == false and not deck then
 					local gap = (px - onX)^2 + (py - onY)^2
-					if gap <= KEEP * KEEP then f = city.Climb(P, pc, px, py, n, gap) end
+					if gap <= KEEP * KEEP then f = city.Climb(P, pc, px, py, n, gap, pz) end
 				end
 			end
 			if f ~= nil then
@@ -1590,7 +1595,7 @@ function Walk.AtNode(c, x, y, z)
 		local pc, px, py = C.GetPlayerWorldPosition()
 		if pc == c then
 			fAt, city.readAt = -huge, -huge
-			track(P, pc, px, py)
+			track(P, pc, px, py, C.IsIndoors and C.IsIndoors(), false, playerZ(pc))
 		end
 	end
 end
@@ -1651,9 +1656,14 @@ end
 
 -- Keep the tracked floor current while arrived near a target with a height
 -- (Nav.Sample returns "arrived" before Walk.Aim would run).
-function Walk.Track(pc, px, py)
-	local P = engine()
-	if P and P.SurfacesAt and pc then track(P, pc, px, py) end
+function Walk.Track(pc, px, py, inside, fresh, pz)
+	local P, C = engine(), ns.Compat
+	if P and P.SurfacesAt and pc then
+		if not fresh then inside = C and C.IsIndoors and C.IsIndoors() end
+		if pz == nil then pz = playerZ(pc) or false end
+		track(P, pc, px, py, inside, fresh, pz)
+		return pz
+	end
 end
 
 -- The router may drop the cluster the floor reads (at rest it keeps only
@@ -1680,8 +1690,8 @@ end
 -- search starts on them) the floor a landing, the trails or an NPC beside the
 -- player say (city.Start); nil, tracked (any but the client's: a
 -- search with it that finds nothing is asked once more without it), hinted.
-local function startZ(pc, px, py)
-	local z = playerZ(pc)
+local function startZ(pc, px, py, pz, inside, sampled)
+	local z = playerZ(pc, pz)
 	if z ~= nil then return z, false, false end
 	-- A trail describes a fixed floor, not the deck currently at this lift.
 	z = trackedZ(pc, px, py)
@@ -1695,7 +1705,7 @@ local function startZ(pc, px, py)
 			local F = Nav.npcFloor
 			z = city.LandZ(pc, px, py) or (F and F.Talked and F.Talked(pc, px, py))
 		else
-			z = city.Start(pc, px, py)
+			z = city.Start(pc, px, py, inside, sampled)
 		end
 	end
 	return z, z ~= nil, z ~= nil
@@ -1759,8 +1769,8 @@ end
 
 -- Capture the localised name even before the tile loads. More than one
 -- WMO group can share it, so only forward an unambiguous row id.
-function city.StartHints(from, pc, px, py)
-	from.indoors = city.Inside(pc, px, py)
+function city.StartHints(from, pc, px, py, inside, sampled)
+	from.indoors = city.Inside(pc, px, py, inside, sampled)
 	if from.floors and city.Fresh(pc, px, py) then from.npcZ = city.npcZ end
 	if not city.Here(pc, px, py) then return end
 	local C = ns.Compat
@@ -1779,14 +1789,14 @@ end
 
 -- The player's floor at (px, py) on pc for the planner (Nav/Travel.lua: a crossing end with a height is reached
 -- only on its floor): the client's height, else the tracked floor; nil while unknown.
-function Walk.Floor(pc, px, py)
-	return (startZ(pc, px, py))
+function Walk.Floor(pc, px, py, pz, inside, sampled)
+	return (startZ(pc, px, py, pz, inside, sampled))
 end
 
 -- Only a directly observed client height or freshly tracked floor (never static
 -- trail guesses from city.Start): safe for lift deck caption/exit checks.
-function Walk.TrackedFloor(pc, px, py)
-	local z = playerZ(pc)
+function Walk.TrackedFloor(pc, px, py, pz)
+	local z = playerZ(pc, pz)
 	if z ~= nil then return z end
 	return trackedZ(pc, px, py)
 end
@@ -1853,12 +1863,12 @@ end
 -- height a trail or an NPC gave can be a counter's or a stall's top over the
 -- floor beside it (Ironforge's vendors), and none at all starts on the
 -- mountain over the city.
-local function ask(P, pc, px, py, flat, terminal)
+local function ask(P, pc, px, py, flat, terminal, pz, inside, fresh)
 	-- Intent invalidates visuals even when combat retains the old arrow path.
 	Walk.trail.retire()
 	wanted, Walk.failHold = true, nil
 	-- After combat, on landing from a taxi, or once Polestar shows its way again (Nav.Idle), on the next sample.
-	if inCombat() or Walk.OnTaxi() or Nav.Idle() then return end
+	if inCombat() or (not fresh and Walk.OnTaxi()) or Nav.Idle() then return end
 	-- Carried (Transit.Carried: the skycutter to Dalaran): no walk from a point the ride leaves at once; on the
 	-- first sample after it.
 	local X = ns.Transit
@@ -1891,7 +1901,7 @@ local function ask(P, pc, px, py, flat, terminal)
 	token = mine
 	local ghost = Nav.travel and Nav.travel.IsGhost and Nav.travel.IsGhost() or false
 	local z = gz
-	local sz, tracked, hinted = startZ(pc, px, py)
+	local sz, tracked, hinted = startZ(pc, px, py, pz, inside, fresh)
 	local floors
 	if flat == "floors" and tracked and sz ~= nil then
 		floors, sz, hinted = { sz }, nil, false
@@ -1918,7 +1928,7 @@ local function ask(P, pc, px, py, flat, terminal)
 	local o = type(Walk.checkedOnly) == "table" and Walk.checkedOnly or opts(ghost, pc, px, py, gx, gy, nil, nil, isCrossing)
 	local to = { x = gx, y = gy, z = z, reach = z ~= nil and city.GOAL or nil }
 	local from = { x = px, y = py, z = sz, floors = floors }
-	if not sz then city.StartHints(from, pc, px, py) end
+	if not sz then city.StartHints(from, pc, px, py, inside, fresh) end
 	local ok, handle = pcall(P.Find, pc, from, to, function(points, reason, answer)
 		if token ~= mine then return end
 		token, job = nil, nil
@@ -2239,14 +2249,14 @@ end
 -- (Theramore's, Southshore's and the Forgotten Coast's: a deck lies within
 -- ZTOL over its water): the search walks onto the deck instead.
 local BAKED_END = 3 -- yards: a leg's end this much past its tail is another goal's
-local function takeBaked(pc, px, py)
+local function takeBaked(pc, px, py, pz, inside)
 	local E = ns.Engine
 	local step = E and E.GetStepIndex and E.GetStepIndex()
 	local leg = step and Nav.BakedLeg and Nav.BakedLeg(step)
 	if not (leg and leg.c == pc and leg.n >= 2) then return false end
 	local n, xs, ys, zs = leg.n, leg.xs, leg.ys, leg.zs
 	local ex, ey, reach = xs[n] - gx, ys[n] - gy, leg.left[n] + BAKED_END
-	local sz = playerZ(pc)
+	local sz = playerZ(pc, pz)
 	if ex * ex + ey * ey > reach * reach or (sz and gz and abs(zs[n] - gz) > ZTOL) then return false end
 	if gz and zs[n] < gz - RISE and select(5, Nav.GetTargetWorld()) then return false end
 	local best, bk, bt = huge, 1, 0
@@ -2297,7 +2307,7 @@ local function takeBaked(pc, px, py)
 	local P = Nav.Path
 	if P and P.Sight then
 		sightC = pc
-		m = Nav.follow.Smooth(ptsX, ptsY, ptsZ, m, sight, not (IsIndoors and IsIndoors()), leg.cls, bk)
+		m = Nav.follow.Smooth(ptsX, ptsY, ptsZ, m, sight, inside == false, leg.cls, bk)
 	end
 	for i = m + 1, count do ptsX[i], ptsY[i], ptsZ[i] = nil, nil, nil end
 	count = m
@@ -2360,13 +2370,18 @@ function Walk.trail.rebind()
 	if to and to.c == gc and to.wx == gx and to.wy == gy then T.walk = leg end
 end
 
-function Walk.Aim(pc, px, py, goalC, goalX, goalY, handmade, goalZ, stop, checkedOnly)
-	local P = engine()
-	if P and P.SurfacesAt and pc then track(P, pc, px, py) end
-	if pc then walked.Note(pc, px, py) end
+function Walk.Aim(pc, px, py, goalC, goalX, goalY, handmade, goalZ, stop, checkedOnly, inside, fresh)
+	local P, C = engine(), ns.Compat
+	if not fresh then inside = C and C.IsIndoors and C.IsIndoors() end
+	local pz
+	if P and pc then
+		pz = playerZ(pc) or false
+		if P.SurfacesAt then track(P, pc, px, py, inside, fresh, pz) end
+	end
+	if pc then walked.Note(pc, px, py, inside) end
 	-- With no observed deck, a flat search can start on any floor under the
 	-- shaft. Drop even an old walk; Travel owns the separate ride instruction.
-	if P and pc and pc == goalC and city.Lift(pc, px, py) and Walk.TrackedFloor(pc, px, py) == nil then
+	if P and pc and pc == goalC and city.Lift(pc, px, py) and Walk.TrackedFloor(pc, px, py, pz) == nil then
 		if gc then Walk.Clear() end
 		return nil, nil, nil, nil, "unmapped"
 	end
@@ -2400,9 +2415,9 @@ function Walk.Aim(pc, px, py, goalC, goalX, goalY, handmade, goalZ, stop, checke
 		Walk.away.n, Walk.away.len, Walk.away.worst = 0, nil, nil
 		Walk.away.cost, Walk.away.stray = nil, nil
 		if had then changed() end
-		if checkedOnly or (not takeBaked(pc, px, py) and not (Walk.trail.takeNext and Walk.trail.takeNext(P, pc, px, py))) then
+		if checkedOnly or (not takeBaked(pc, px, py, pz, inside) and not (Walk.trail.takeNext and Walk.trail.takeNext(P, pc, px, py))) then
 			if P.Rush then P.Rush(true) end
-			ask(P, pc, px, py)
+			ask(P, pc, px, py, nil, nil, pz, inside, fresh)
 		end
 	elseif floorAsk then
 		-- Ruling 36b: arrived (login, hearth, a landing) or off ambiguous ground,
@@ -2411,17 +2426,17 @@ function Walk.Aim(pc, px, py, goalC, goalX, goalY, handmade, goalZ, stop, checke
 		if city.blindDrop and type(gzFor) == "number" then gz, city.dropped = gzFor, nil end
 		city.blindDrop = nil
 		Walk.away.stray = nil
-		ask(P, pc, px, py)
+		ask(P, pc, px, py, nil, nil, pz, inside, fresh)
 	elseif failed then
 		local dx, dy = px - failX, py - failY
 		local wait = GetTime() - failAt
 		if failAgain and wait >= WK.FAIL_AGAIN then
 			failAgain = nil
-			ask(P, pc, px, py)
-		elseif wait >= (Walk.failHold or WK.FAIL_RETRY) and dx * dx + dy * dy > WK.FAIL_MOVED * WK.FAIL_MOVED then ask(P, pc, px, py) end
+			ask(P, pc, px, py, nil, nil, pz, inside, fresh)
+		elseif wait >= (Walk.failHold or WK.FAIL_RETRY) and dx * dx + dy * dy > WK.FAIL_MOVED * WK.FAIL_MOVED then ask(P, pc, px, py, nil, nil, pz, inside, fresh) end
 	elseif wanted then
-		ask(P, pc, px, py)
-	elseif token ~= nil and (Walk.OnTaxi() or (ns.Transit and ns.Transit.Carried and ns.Transit.Carried())) then
+		ask(P, pc, px, py, nil, nil, pz, inside, fresh)
+	elseif token ~= nil and ((not fresh and Walk.OnTaxi()) or (ns.Transit and ns.Transit.Carried and ns.Transit.Carried())) then
 		-- On a taxi or carried, the arrow's own search under way (asked before takeoff/ride was seen): from a point
 		-- the flight/ride has left; dropped, so the router stops on it, and owed until the player is off (ask).
 		cancel()
@@ -2436,7 +2451,7 @@ function Walk.Aim(pc, px, py, goalC, goalX, goalY, handmade, goalZ, stop, checke
 	if city.approachZ and gzFor and not stop then
 		local xy = (px - gx)^2 + (py - gy)^2
 		if xy <= Nav.DEFAULT_RADIUS^2 then
-			local z = startZ(pc, px, py)
+			local z = startZ(pc, px, py, pz, inside, true)
 			local last = (ptsX[count] - gx)^2 + (ptsY[count] - gy)^2 + (city.approachZ - gzFor)^2
 			local reach = Nav.follow.REACH
 			if z and last > reach^2 and (last >= xy + (z - gzFor)^2 or
@@ -2456,11 +2471,11 @@ function Walk.Aim(pc, px, py, goalC, goalX, goalY, handmade, goalZ, stop, checke
 	-- run on each path as it comes in: a spiral stair, the Undercity's rings).
 	-- Indoors or out, the corridor's aim past the next point is one the player
 	-- can walk to straight (Follow.lua `reach`).
-	local outdoors = not (IsIndoors and IsIndoors())
+	local outdoors = inside == false
 	local join = outdoors and WK.JOIN or nil
 	local look, reach, clearReach
 	if P.Sight then
-		sightC, sightZ, reach, clearReach = pc, startZ(pc, px, py), city.Walls, city.Clear
+		sightC, sightZ, reach, clearReach = pc, startZ(pc, px, py, pz, inside, true), city.Walls, city.Clear
 		if outdoors and sightZ ~= nil then look = sight end
 	end
 	-- A path just in was searched from where the player stood when it was asked, seconds ago: walking on, they
@@ -2468,7 +2483,7 @@ function Walk.Aim(pc, px, py, goalC, goalX, goalY, handmade, goalZ, stop, checke
 	-- the arrow pointed back at each late path's start until the player stopped).
 	if landX then
 		local mx, my = px - landX, py - landY
-		Nav.follow.Catch(ptsX, ptsY, ptsZ, left, count, fstate, px, py, sqrt(mx * mx + my * my), STRAY, stop, (startZ(pc, px, py)))
+		Nav.follow.Catch(ptsX, ptsY, ptsZ, left, count, fstate, px, py, sqrt(mx * mx + my * my), STRAY, stop, (startZ(pc, px, py, pz, inside, true)))
 		landX, landY = nil, nil
 	end
 	local ax, ay = Nav.follow.Step(ptsX, ptsY, ptsZ, left, count, fstate, px, py, stop, join, look, outdoors, reach, clearReach)
@@ -2486,7 +2501,7 @@ function Walk.Aim(pc, px, py, goalC, goalX, goalY, handmade, goalZ, stop, checke
 					or (px - city.partialAskX)^2 + (py - city.partialAskY)^2 > Nav.follow.REACH^2) then
 				city.partialAskX, city.partialAskY = px, py
 				Walk.away.stray = nil
-				ask(P, pc, px, py)
+				ask(P, pc, px, py, nil, nil, pz, inside, fresh)
 			end
 			return nil, nil, nil, nil, true
 		end
@@ -2553,7 +2568,7 @@ function Walk.Aim(pc, px, py, goalC, goalX, goalY, handmade, goalZ, stop, checke
 	if moved and fstate.off > STRAY and not fstate.sighted and token == nil and not wanted and GetTime() - askedAt >= every then
 		away.n = lastLeft >= left[1] and away.n + 1 or 0
 		away.stray = { 0 }
-		ask(P, pc, px, py)
+		ask(P, pc, px, py, nil, nil, pz, inside, fresh)
 	end
 	Walk.trail.rebind()
 	if Walk.trail.warmAhead then Walk.trail.warmAhead(P, pc, px, py) end
@@ -2696,6 +2711,20 @@ end
 function Walk.LastAim()
 	if count == 0 or not aimC then return nil end
 	return aimC, aimX, aimY
+end
+
+-- A partial route, a covered passage, stacked floors or a movement action
+-- needs its own bearing. Inspect only the current segment and the next turn.
+function Walk.RequiresPathAim()
+	if Walk.checkedOnly or Walk.Unmapped() then return true end
+	local i = fstate.idx
+	if not i or count == 0 then return false end
+	for j = math.max(1, i - 1), math.min(count, i + 1) do
+		local cover = ptsX.covered and ptsX.covered[j]
+		if (cover and cover ~= "terrain") or (fstate.marked and fstate.dbl[j])
+			or (ptsX.actions and ptsX.actions[j]) or (ptsX.drops and ptsX.drops[j]) then return true end
+	end
+	return false
 end
 
 -- Zero-allocation snapshot of the follower's last live walk progress, shared

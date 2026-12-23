@@ -182,6 +182,8 @@ pub(crate) struct Sim<'a> {
 	placed_through: FxHashSet<usize>,
 	chain_seen: FxHashSet<usize>,
 	caught_up: FxHashSet<usize>,
+	/// CharState().earlier (#86): per guide the quests placement passed as skipped earlier.
+	earlier: FxHashMap<usize, FxHashSet<u32>>,
 	context_gen: u64,
 	picks: FxHashMap<GRef, Pick>,
 	spot_chosen: FxHashMap<GRef, usize>,
@@ -340,7 +342,7 @@ pub(crate) fn is_bag_count(goal: &Goal) -> bool {
 }
 
 fn latchable(goal: &Goal) -> bool {
-	matches!(goal.t, T::Goto | T::Explore | T::Die | T::Sethome | T::Hearth | T::Fly | T::Getfp | T::Enter | T::Buy | T::Money | T::Destroy)
+	matches!(goal.t, T::Goto | T::Explore | T::Die | T::Sethome | T::Hearth | T::Fly | T::Getfp | T::Enter | T::Buy | T::Money | T::Currency | T::PvpRank | T::Destroy)
 		|| (goal.t == T::Collect && goal.quest.is_none())
 		|| (goal.t == T::Craft && craft_mode(goal) == 1)
 		|| (goal.t == T::Train && goal.class)
@@ -404,6 +406,7 @@ impl<'a> Sim<'a> {
 			placed_through: FxHashSet::default(),
 			chain_seen: FxHashSet::default(),
 			caught_up: FxHashSet::default(),
+			earlier: FxHashMap::default(),
 			context_gen: 0,
 			picks: FxHashMap::default(),
 			spot_chosen: FxHashMap::default(),
@@ -595,6 +598,8 @@ impl<'a> Sim<'a> {
 				return cmp(p.op.as_deref(), level, n);
 			}
 			"money" => return cmp(p.op.as_deref(), self.w.money, p.n.unwrap_or(0.0)),
+			"currency" => return p.currency.and_then(|id| self.w.currencies.get(&id)).is_some_and(|&n| cmp(p.op.as_deref(), n, p.n.unwrap_or(0.0))),
+			"pvprank" => return cmp(p.op.as_deref(), self.w.pvp_rank, p.n.unwrap_or(0.0)),
 			"onquest" => p.q.iter().any(|&q| self.w.on_quest(q)),
 			"complete" => q0.is_some_and(|q| self.w.ready(q)),
 			"turnedin" => q0.is_some_and(|q| self.quest_done(q)),
@@ -616,6 +621,8 @@ impl<'a> Sim<'a> {
 			"taxi" => self.fp_known(p.node, p.name.as_deref()),
 			// No spellbook in the stub: no spell is known.
 			"knows" => false,
+			// No party in the stub: the replay plays alone.
+			"party" => false,
 			"group" => match q0.and_then(|q| self.group_answer(q)) {
 				None => return true,
 				Some(a) => a == Groups::Do,
@@ -903,7 +910,8 @@ impl<'a> Sim<'a> {
 		true
 	}
 
-	/// goalApplies: `only`, the profession gate, not orphaned (skipGrey and the catch-up are off).
+	/// goalApplies: `only`, the profession gate, not left out as skipped earlier (#86), not orphaned (skipGrey and the
+	/// catch-up are off).
 	pub fn goal_applies(&mut self, s: usize, g: usize) -> bool {
 		let goal = self.gd().goal(s, g);
 		if !self.matches(&goal.only) {
@@ -918,7 +926,18 @@ impl<'a> Sim<'a> {
 				}
 			}
 		}
+		// A quest placement passed as skipped earlier (Own.leftOut): out until the player takes it.
+		if let Some(q) = goal.quest {
+			if self.passed_earlier(q) && !self.quest_done(q) && !self.w.on_quest(q) {
+				return false;
+			}
+		}
 		!self.orphaned(s, g)
+	}
+
+	/// Whether quest q is in the open guide's list of quests skipped earlier (Own.earlierState).
+	fn passed_earlier(&self, q: u32) -> bool {
+		self.earlier.get(&self.gi()).is_some_and(|l| l.contains(&q))
 	}
 
 	// ------------------------------------------------------------------ done rules
@@ -1211,6 +1230,12 @@ impl<'a> Sim<'a> {
 			T::Abandon => Done::of(!self.w.on_quest(q.unwrap_or(0))),
 			T::Destroy => Done::of(goal.item.map_or(0.0, |i| self.w.item_count(i)) == 0.0),
 			T::Money => Done::of(self.w.money >= goal.money.unwrap_or(0.0)),
+			T::Currency if goal.for_item.is_some_and(|id| self.w.item_count(id) > 0.0) => Done::yes(),
+			T::Currency | T::PvpRank => {
+				let (cur, max) = if goal.t == T::Currency { (goal.currency.and_then(|id| self.w.currencies.get(&id).copied()), goal.amount) } else { (Some(self.w.pvp_rank), goal.pvp_rank) };
+				let (Some(cur), Some(max)) = (cur, max) else { return Done::no() };
+				Done { done: cur >= max, cur: Some(cur.min(max)), max: Some(max) }
+			}
 			T::Sethome => {
 				let Some(loc) = &goal.location else { return Done::no() };
 				let want = self.find_inn(goal.npc, Some(loc));
@@ -1376,7 +1401,7 @@ impl<'a> Sim<'a> {
 	/// anchorStep: the last step with quest progress, counting only goals of quests the guide offers at or
 	/// before that goal (or direct hand-ins): a quest taken in another guide says nothing of where the
 	/// player is in this one.
-	fn anchor_step(&mut self) -> usize {
+	fn anchor_step(&mut self, turned_only: bool) -> usize {
 		let gd = self.gd();
 		let n = gd.steps.len();
 		let mut offered: FxHashMap<u32, usize> = FxHashMap::default();
@@ -1393,6 +1418,9 @@ impl<'a> Sim<'a> {
 				for g in 1..=step.goals.len() {
 					let goal = &step.goals[g - 1];
 					let own = goal.direct || goal.quest.and_then(|q| offered.get(&q)).is_some_and(|&a| a <= s);
+					if turned_only && goal.t == T::Accept && goal.quest.is_some_and(|q| !self.quest_done(q)) {
+						continue;
+					}
 					if own && goal.only.is_none() && !goal.optional && is_quest_goal(goal) && self.goal_applies(s, g) {
 						let d = self.goal_done(s, g);
 						if d.done || (goal.oi.is_some() && d.cur.unwrap_or(0.0) > 0.0) {
@@ -1403,6 +1431,54 @@ impl<'a> Sim<'a> {
 			}
 		}
 		0
+	}
+
+	/// Own.earlierBefore (#86): the accept goals of the route before step `mark` that were not taken, or none
+	/// when fewer than EARLIER_SHARE of the quests before it were taken (done or in the log). A quest the game
+	/// no longer offers, or one a later accept needs as its prerequisite, counts but is not passed; a step
+	/// still asking its group question is the player's to answer.
+	fn earlier_before(&mut self, mark: usize) -> Vec<u32> {
+		const EARLIER_SHARE: f64 = 0.5;
+		let gd = self.gd();
+		let n = gd.steps.len();
+		let mut needed: FxHashSet<u32> = FxHashSet::default();
+		for s in 1..=n {
+			for goal in &gd.step(s).goals {
+				if let (T::Accept, Some(q)) = (goal.t, goal.quest) {
+					if !self.quest_done(q) {
+						needed.extend(goal.pre.iter().flatten().chain(goal.pre_all.iter().flatten()).copied());
+					}
+				}
+			}
+		}
+		let (mut seen, mut open, mut total, mut kept): (FxHashSet<u32>, Vec<u32>, usize, usize) = (FxHashSet::default(), Vec::new(), 0, 0);
+		for s in 1..mark {
+			let asking = self.group_pending(s);
+			if !self.step_applies(s) || self.is_skipped(s) {
+				continue;
+			}
+			for g in 1..=gd.step(s).goals.len() {
+				let goal = gd.goal(s, g);
+				let Some(q) = goal.quest else { continue };
+				if !(goal.t == T::Accept || goal.direct) || seen.contains(&q) || goal.optional || !self.matches(&goal.only) || self.unavailable_for(s, g, 0).is_some() {
+					continue;
+				}
+				seen.insert(q);
+				if self.quest_done(q) || self.w.on_quest(q) {
+					total += 1;
+					kept += 1;
+				} else if self.gated(goal).is_none() {
+					total += 1;
+					if !(asking || needed.contains(&q)) {
+						open.push(q);
+					}
+				}
+			}
+		}
+		if total == 0 || (kept as f64) < total as f64 * EARLIER_SHARE {
+			return Vec::new();
+		}
+		open
 	}
 
 	fn open_goal(&mut self, s: usize, g: usize) -> bool {
@@ -1428,7 +1504,13 @@ impl<'a> Sim<'a> {
 		let gd = self.gd();
 		let gi = self.gi();
 		let n = gd.steps.len();
-		let anchor = self.anchor_step();
+		let anchor = self.anchor_step(false);
+		// Skipped earlier (#86): the quests before the high-water mark the player never took are passed.
+		let mark = if self.log_ready && anchor > 1 && !self.every_step() && !self.earlier.contains_key(&gi) { self.anchor_step(true) } else { 0 };
+		if mark > 1 {
+			let passed = self.earlier_before(mark);
+			self.earlier.entry(gi).or_default().extend(passed);
+		}
 		let mut start = None;
 		for s in 1..=n {
 			if self.step_applies(s) && !self.is_skipped(s) && !self.step_done(s) {
@@ -1449,6 +1531,8 @@ impl<'a> Sim<'a> {
 			}
 		}
 		let limit = start.unwrap_or(anchor);
+		// The last step before the start with an accept left out: the way there passes with it.
+		let last_out = (1..limit).filter(|&s| gd.step(s).goals.iter().any(|goal| (goal.t == T::Accept || goal.direct) && goal.quest.is_some_and(|q| self.passed_earlier(q)))).max().unwrap_or(0);
 		let mut here = false;
 		if let Some(st) = start {
 			if anchor < st {
@@ -1475,7 +1559,7 @@ impl<'a> Sim<'a> {
 				for g in 1..=gd.step(s).goals.len() {
 					let goal = gd.goal(s, g);
 					let soft = is_manual(goal) || latchable(goal) || is_bag_count(goal);
-					if self.open_goal(s, g) && self.gated(goal).is_none() && !(soft && behind) && !(here && travel(goal.t)) {
+					if self.open_goal(s, g) && self.gated(goal).is_none() && !(soft && (behind || (s < last_out && travel(goal.t)))) && !(here && travel(goal.t)) {
 						passes = false;
 						break;
 					}
@@ -1510,6 +1594,10 @@ impl<'a> Sim<'a> {
 			}
 			for g in 1..=gd.step(t).goals.len() {
 				let goal = gd.goal(t, g);
+				// Leads to a quest left out as skipped earlier: the way passes with it.
+				if blocks(goal) && is_quest_goal(goal) && goal.quest.is_some_and(|q| self.passed_earlier(q)) {
+					return true;
+				}
 				if blocks(goal) && is_quest_goal(goal) && self.goal_applies(t, g) && self.gated(goal).is_none() && self.unavailable_for(t, g, 0).is_none() {
 					if self.goal_done(t, g).done {
 						return true;
@@ -1643,7 +1731,8 @@ impl<'a> Sim<'a> {
 		for g in 1..=self.gd().step(s).goals.len() {
 			let goal = self.gd().goal(s, g);
 			let t = goal.t;
-			if ((is_bag_count(goal) && (live || t != T::Abandon)) || (live && matches!(t, T::Fly | T::Hearth | T::Enter)))
+			let purchased = t == T::Currency && goal.for_item.is_some_and(|id| self.w.item_count(id) > 0.0);
+			if ((is_bag_count(goal) && (live || t != T::Abandon)) || (live && (matches!(t, T::Fly | T::Hearth | T::Enter) || purchased)))
 				&& self.goal_applies(s, g)
 				&& !self.checked(s, g)
 				&& self.goal_done(s, g).done

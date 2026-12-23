@@ -36,19 +36,44 @@ local function distance()
 	return ok and tonumber(d) or nil
 end
 
--- One look: opens the panel when it should; returns true when it did.
+-- Report a change once, only while debugging a clicked suggestion.
+local lastWhy
+local function why(text)
+	if text and text ~= lastWhy then ns.Debug("Suggestion: %s", text) end
+	lastWhy = text
+	return false
+end
+
 function Nearby.Check()
 	if not (ns.Get("enabled") and ns.Get("openNear")) then return false end
 	if ns.P.Hidden and ns.P.Hidden() then return false end
 	if (InCombatLockdown and InCombatLockdown()) or (IsInInstance and IsInInstance()) or (ns.OnTaxi and ns.OnTaxi()) then return false end
 	if ns.UI.IsShown() or (ns.QuestUI and ns.QuestUI.IsShown()) then return false end
-	local quests, key = stepQuests()
-	if #quests == 0 or opened[key] then return false end
+	local picked, view, reason = ns.PickedSuggestionQuest()
+	local key, first
+	if picked then
+		key = string.format("here:%d:%s:%s", picked, tostring(view.step), tostring(view.index))
+		first = picked
+	else
+		local quests, step = stepQuests()
+		if view then
+			if not ns.Get("debug") then return false end
+			return why((opened[step] and ("already opened for " .. step .. "; the clicked suggestion: ") or "") .. reason)
+		end
+		lastWhy = nil
+		key, first = step, quests[1]
+	end
+	if not first or opened[key] then return false end
 	local d = distance()
-	if not (d and d <= NEAR) then return false end
-	opened[key] = true
+	if not (d and d <= NEAR) then
+		if picked and ns.Get("debug") then
+			return why(d and string.format("%d yd from the arrow's target (opens within %d)", d, NEAR) or "no distance from the arrow")
+		end
+		return false
+	end
+	opened[key], lastWhy = true, nil
 	ns.UI.Show()
-	ns.Debug(L["Near %s: the finder is open, Find a group is one click away."], ns.Quests.Title(quests[1]))
+	ns.Debug(L["Near %s: the finder is open, Find a group is one click away."], ns.Quests.Title(first))
 	return true
 end
 

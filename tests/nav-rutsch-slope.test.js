@@ -64,3 +64,49 @@ for style,mult in pairs({fastest=1.15, balanced=1.4, roads=3.5, safest=3.5}) do
 end
 ` });
 });
+
+test("the packed descent from Nijel's Point stays one-way and Hardcore takes the long way", () => {
+	runAddon({
+		stubs: ['stub_world.lua', 'stub_encoding.lua'],
+		addons: [{ name: 'Polestar', files: ['Core/Init.lua', 'Core/Compat.lua', 'Nav/Nav.xml'] }, 'Polestar_Nav', 'Polestar_Nav_Kalimdor'],
+		script: `
+			local P = Polestar_NavEngine
+			Polestar.Nav.Path, P.budget = P, math.huge
+			-- Flight point 37 and a spawn of creature 4696 below it.
+			local top = { x=139.2, y=1325.8, z=194.1, strictZ=true }
+			local foot = { x=10.6, y=1422.8, z=93.2, strictZ=true }
+			local function walk(a, b, hardcore)
+				local path = assert(P.FindSync(1, a, b, {style="fastest", profile="Alliance", hardcore=hardcore}))
+				local d = 0
+				for i=2,#path do
+					local p, q = path[i-1], path[i]
+					d = d + math.sqrt((p.x-q.x)^2 + (p.y-q.y)^2)
+				end
+				return d
+			end
+			assert(walk(top, foot) < 250, "missing downhill shortcut")
+			assert(walk(foot, top) > 400, "climbed back up the slide")
+			assert(walk(top, foot, true) > 400, "Hardcore used the steep shortcut")
+		`,
+	});
+});
+
+test('the packed Stoutlager Inn stairs reach both floors', () => {
+	runAddon({
+		stubs: ['stub_world.lua', 'stub_encoding.lua'],
+		addons: [{ name: 'Polestar', files: ['Core/Init.lua', 'Core/Compat.lua', 'Nav/Nav.xml'] }, 'Polestar_Nav', 'Polestar_Nav_EK'],
+		script: `
+			local P = Polestar_NavEngine
+			Polestar.Nav.Path, P.budget = P, math.huge
+			local floor = { x=-5382.49, y=-2951.29, z=322.74, strictZ=true }
+			local loft = { x=-5388.80, y=-2949.78, z=330.98, strictZ=true }
+			local function stairs(a, b)
+				local path, cost = P.FindSync(0, a, b, {style="fastest", profile="Alliance"})
+				assert(path and cost < 25, "missing stairs")
+				assert(math.abs(path[1].z-a.z) < 1 and math.abs(path[#path].z-b.z) < 1, "wrong floor")
+			end
+			stairs(floor, loft)
+			stairs(loft, floor)
+		`,
+	});
+});

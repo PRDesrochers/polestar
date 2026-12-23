@@ -2,7 +2,7 @@
 //! pins, TomTom/Blizzard bridges, live settings. Runs the real Core/Init.lua + Nav/Nav.xml against
 //! tests/lua/stub_nav.lua.
 
-use forge_addontest::{emitted, text, Addon, RunAddon};
+use forge_addontest::{emitted, text, Addon, RunAddon, TEST_PACK, TEST_SOURCE};
 use serde_json::{json, Value};
 use std::f64::consts::PI;
 
@@ -3123,4 +3123,141 @@ fn a_later_step_done_out_of_turn_loses_its_numbered_pin_on_the_quest_log_event_3
 	assert_eq!(out["before"], json!(["2", "3"]));
 	assert_eq!(out["after"], json!(["3"]), "the done step's pin goes without a step change");
 	assert_eq!(out["offBuilds"], 0, "pins off: the quest log's events build nothing");
+}
+
+#[test]
+fn hide_only_the_number_of_an_upcoming_pin_near_the_target_4282() {
+	let script = r#"
+		Polestar.RegisterGuide({ id = "test/pin-floors", pack = "test", title = "Pin floors", category = "Leveling", minLevel = 1, maxLevel = 60, steps = {
+			{ title = "Current", goals = { { t = "goto", map = 1420, x = 42.5, y = 64.5, z = 108 } } },
+			{ title = "Here", goals = { { t = "goto", map = 1420, x = 42, y = 65, z = 100 } } },
+			{ title = "There", goals = { { t = "goto", map = 1420, x = 60, y = 20, z = 100 } } },
+		} })
+		stub.login()
+		local N, Pins = Polestar.Nav, Polestar.Pins
+		Polestar.Engine.SetGuide("test/pin-floors")
+		Polestar.Set("nav.upcomingPins", true)
+		local function snap()
+			stub.advance(0.5)
+			local p = Pins.GetLayer("nav.upcoming")
+			return { p[1].text or false, p[2].text or false, p[1].tooltip, p[1].priority }
+		end
+		local function move(map, x, y, f, z)
+			N.SetTarget(map, x, y, "Target", f, nil, z)
+			return snap()[1]
+		end
+		local before = snap()
+		Polestar.Set("nav.hideTargetOverlapNumber", true)
+		local hidden = snap()
+		local otherMap = move(1430, 42.5, 64.5, nil, 100)
+		local otherFrame = move(1420, 42.5, 64.5, "e", 100)
+		local otherFloor = move(1420, 42.5, 64.5, nil, 109)
+		local outsideX = move(1420, 42.7, 64.5, nil, 100)
+		local outsideY = move(1420, 42.5, 64.3, nil, 100)
+		local unknownHeight = move(1420, 42.5, 64.5)
+		N.ReleaseTarget()
+		local restored = snap()[1]
+		emit({ before = before, hidden = hidden, otherMap = otherMap, otherFrame = otherFrame, otherFloor = otherFloor,
+			outsideX = outsideX, outsideY = outsideY, unknownHeight = unknownHeight, restored = restored })"#;
+	let out = emitted(&RunAddon {
+		stubs: vec!["stub_world.lua"],
+		before: r#"
+		local w = stub.world
+		w.addMap(1420, { name = "Tirisfal Glades", c = 0, left = 1500, right = -1500, top = 2500, bottom = 500 })
+		w.moveTo(1420, 50, 30)
+		"#
+		.into(),
+		addons: vec![Addon::files("Polestar", &["Core/Core.xml", "Theme/Theme.xml", "Nav/Nav.xml"])],
+		script: [TEST_PACK, TEST_SOURCE, script].join("\n"),
+		..Default::default()
+	})
+	.remove(0);
+	assert_eq!(out["before"], json!(["2", "3", "Step 2: Here", 110]));
+	assert_eq!(out["hidden"], json!([false, "3", "Step 2: Here", 110]));
+	assert_eq!(out["otherMap"], "2");
+	assert_eq!(out["otherFrame"], "2");
+	assert_eq!(out["otherFloor"], "2");
+	assert_eq!(out["outsideX"], "2");
+	assert_eq!(out["outsideY"], "2");
+	assert_eq!(out["unknownHeight"], false, "use the map distance when only one height is known");
+	assert_eq!(out["restored"], false, "the layer redraws when the guide's nearby waypoint returns");
+}
+
+#[test]
+fn a_grouped_pin_keeps_its_tooltip_and_regains_its_number_on_both_maps_4282() {
+	let out = run(r#"
+		local m, x, y = nav.mapPoint(40, 0)
+		local views = {}
+		for i = 2, 3 do
+			views[i] = { title = "S" .. i, status = "upcoming", goals = { { map = m, x = x, y = y, status = "pending" } } }
+		end
+		Polestar.Engine = { GetLiveStep = function() return 1 end, GetStepCount = function() return 3 end, GetStepView = function(i) return views[i] end }
+		Polestar.Set("nav.upcomingPins", true)
+		N.SetTarget(m, x, y, "Target")
+		nav.showWorldMap(m)
+		local function snap()
+			stub.advance(0.3)
+			stub.runMapFrame(WorldMapFrame, 0)
+			local w
+			for _, f in ipairs(Pins.GetWorldFrames()) do
+				if f.data.layer.name == "nav.upcoming" then w = f end
+			end
+			local mm = Pins.GetMinimapFrames("nav.upcoming")[1]
+			return { w.text:IsShown() and w.text:GetText() or false, mm.text:IsShown() and mm.text:GetText() or false,
+				w.fill:IsShown(), mm.fill:IsShown(), w.data.pin.tooltip, mm.pin.tooltip }
+		end
+		local before = snap()
+		Polestar.Set("nav.hideTargetOverlapNumber", true)
+		local hidden = snap()
+		local scroll = WorldMapFrame.ScrollContainer
+		scroll.currentScale, scroll.zoomPercent, stub.minimapZoom = 4, 1, 5
+		local zoomed = snap()
+		N.ClearTarget()
+		local clear = snap()
+		Polestar.Set("nav.stepNumbers", false)
+		snap()
+		local builds, build = 0, N.upcoming.Build
+		N.upcoming.Build = function() builds = builds + 1; return build() end
+		N.SetTarget(m, x, y, "Target")
+		local off = snap()
+		emit({ before = before, hidden = hidden, zoomed = zoomed, clear = clear, off = off, builds = builds })"#);
+	let tip = "Step 2: S2\nStep 3: S3";
+	let shown = json!(["2+", "2+", true, true, tip, tip]);
+	let plain = json!([false, false, true, true, tip, tip]);
+	assert_eq!(out["before"], shown);
+	assert_eq!(out["hidden"], plain);
+	assert_eq!(out["zoomed"], plain);
+	assert_eq!(out["clear"], shown);
+	assert_eq!(out["off"], plain);
+	assert_eq!(out["builds"], 0, "a moving target needs no new step views with numbers off");
+}
+
+// #6965 (Lymn): with nav.arrowEndGoal enabled, the arrow points directly at the end goal (or at a transit leg's
+// destination such as a boat dock) instead of bending back toward intermediate waypoints returned by Walk.Aim.
+#[test]
+fn arrow_end_goal_points_at_end_goal_instead_of_path_bends_6965() {
+	let out = run_compass(
+		r#"
+		nav.place(0, 0)
+		target(400, 0)
+		local origAim = N.walk.Aim
+		local c = N.GetTargetWorld()
+		N.walk.Aim = function() return c, 0, 400, 600 end
+		Polestar.Set("nav.arrowEndGoal", false)
+		local _, dPath, aPath = N.Sample()
+		Polestar.Set("nav.arrowEndGoal", true)
+		local _, dGoal, aGoal = N.Sample()
+		N.walk.Aim = origAim
+		Polestar.Set("nav.arrowEndGoal", false)
+		emit({
+			dPath = math.floor((dPath or 0) + 0.5),
+			aPath = math.floor((aPath or 0) * 100 + 0.5),
+			dGoal = math.floor((dGoal or 0) + 0.5),
+			aGoal = math.floor((aGoal or 0) * 100 + 0.5),
+		})"#,
+	);
+	assert_eq!(out["dPath"], 600, "default follows Walk.Aim path distance");
+	assert_ne!(out["aPath"], 0, "default points sideways toward the path waypoint");
+	assert_eq!(out["dGoal"], 400, "arrowEndGoal uses direct straight distance to goal");
+	assert_eq!(out["aGoal"], 0, "arrowEndGoal points straight ahead toward the end goal");
 }

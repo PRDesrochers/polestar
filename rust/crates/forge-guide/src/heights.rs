@@ -158,11 +158,11 @@ fn nearest_height(data: &Data, list: &[(&'static str, V)], point: &V) -> Option<
 	if list.len() == 1 {
 		return spawn_height(data, list[0].0, &list[0].1, point);
 	}
-	nearest_within(data, list, point, HEIGHT_YARDS)
+	nearest_within(data, list, point, HEIGHT_YARDS, None)
 }
 
 /// The height at `point` of the nearest spawn of any of `list` within `yards`, or None.
-fn nearest_within(data: &Data, list: &[(&'static str, V)], point: &V, yards: f64) -> Option<V> {
+fn nearest_within(data: &Data, list: &[(&'static str, V)], point: &V, yards: f64, camp: Option<f64>) -> Option<V> {
 	if list.is_empty() {
 		return None;
 	}
@@ -171,19 +171,32 @@ fn nearest_within(data: &Data, list: &[(&'static str, V)], point: &V, yards: f64
 		return None;
 	}
 	let (c, wx, wy) = (p.get("c"), p.get("wx").num(), p.get("wy").num());
-	let mut best: Option<(f64, V)> = None;
+	let mut nearby = Vec::new();
 	for (kind, id) in list {
 		for e in data.spawnz.get(kind).get(&id.to_js_string()).items() {
 			if !e.at(0).strict_eq(&c) {
 				continue;
 			}
 			let d = hypot(e.at(1).num() - wx, e.at(2).num() - wy);
-			if d <= yards && best.as_ref().is_none_or(|b| d < b.0) {
-				best = Some((d, e.at(3)));
+			if d <= yards {
+				nearby.push((d, e.at(3)));
 			}
 		}
 	}
-	best.map(|b| b.1)
+	nearby.sort_by(|a, b| a.0.total_cmp(&b.0));
+	let (_, nearest) = nearby.first()?;
+	// A lone spawn above or below a collect camp can be closest in 2D (#5717).
+	// Require at least four spawns together and disjoint arrival ranges (±8 yd).
+	if camp == Some(nearby.len() as f64) && nearby.len() >= 5 {
+		let rest = &nearby[1..];
+		let low = rest.iter().map(|p| p.1.num()).fold(f64::INFINITY, f64::min);
+		let high = rest.iter().map(|p| p.1.num()).fold(f64::NEG_INFINITY, f64::max);
+		const FLOOR_GAP: f64 = 8.0; // Nav.lua
+		if high - low <= FLOOR_GAP && (nearest.num() > high + 2.0 * FLOOR_GAP || nearest.num() < low - 2.0 * FLOOR_GAP) {
+			return Some(rest[0].1.clone());
+		}
+	}
+	Some(nearest.clone())
 }
 
 /// Yards from its one spawn with a height within which the points of an NPC met to talk to (any height verb but
@@ -260,10 +273,9 @@ pub fn spot_height(data: &Data, goal: &V, spot: &V) -> Option<V> {
 		return None;
 	}
 	let point: V = obj! { "map" => goal.get("map"), "x" => spot.get("x"), "y" => spot.get("y"), "f" => goal.get("f") }.into();
-	nearest_height(data, &list, &point)
-		.or_else(|| spot.get("r").as_num().filter(|r| *r > HEIGHT_YARDS).and_then(|r| nearest_within(data, &list, &point, r)))
-		.or_else(|| point_height(data, &point))
-		.or_else(|| walk_height(data, goal, &point))
+	let radius = spot.get("r").num().max(HEIGHT_YARDS);
+	let camp = if goal.get("t").as_str() == Some("collect") { spot.get("n").as_num() } else { None };
+	nearest_within(data, &list, &point, radius, camp).or_else(|| point_height(data, &point)).or_else(|| walk_height(data, goal, &point))
 }
 
 /// A smart target's candidate's height ({ npc, map, x, y, f }), or None: by its own NPC.

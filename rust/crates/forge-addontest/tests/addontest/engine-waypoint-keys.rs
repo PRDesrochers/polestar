@@ -25,11 +25,11 @@ Polestar.RegisterGuide({
 })
 "#;
 
-fn run(script: &str) -> Vec<Value> {
+fn run(addon: Addon, script: &str) -> Vec<Value> {
 	emitted(&RunAddon {
 		stubs: vec!["stub_world.lua"],
 		before: WORLD.into(),
-		addons: vec![Addon::files("Polestar", &["Core/Core.xml"])],
+		addons: vec![addon],
 		saved: vec![("Polestar".into(), r#"PolestarCharDB = { schema = 1, guide = "test/keys" }"#.into())],
 		script: [TEST_PACK, TEST_SOURCE, GUIDE, "E = Polestar.Engine", "stub.login()", r#"stub.fire("QUEST_LOG_UPDATE"); stub.advance(0.6)"#, script].join("\n"),
 		..Default::default()
@@ -38,7 +38,9 @@ fn run(script: &str) -> Vec<Value> {
 
 #[test]
 fn the_waypoint_keys_move_the_arrow_to_the_next_or_previous_located_goal_of_the_step_round_the_step() {
-	let out = run(r#"
+	let out = run(
+		Addon::files("Polestar", &["Core/Core.xml"]),
+		r#"
 		local function at() local wp = E.GetWaypoint(); return wp and wp.goalIndex end
 		local seen = { at() }
 		Polestar.Bindings.NextWaypoint(); seen[#seen + 1] = at()
@@ -46,6 +48,32 @@ fn the_waypoint_keys_move_the_arrow_to_the_next_or_previous_located_goal_of_the_
 		Polestar.Bindings.NextWaypoint(); seen[#seen + 1] = at()
 		Polestar.Bindings.PrevWaypoint(); seen[#seen + 1] = at()
 		emit(seen)
-	"#);
+	"#,
+	);
 	assert_eq!(out[0], json!([1, 3, 4, 1, 4]), "the note has no place and is passed over; past the last goal it comes round");
+}
+
+#[test]
+fn waypoint_keys_return_from_a_followed_pin_to_the_selected_guide_goal() {
+	let out = run(
+		Addon::name("Polestar"),
+		r#"
+		local pin
+		function C_Map.GetUserWaypoint() return pin end
+		function C_Map.ClearUserWaypoint() pin = nil; stub.fire("USER_WAYPOINT_UPDATED") end
+		local N, B = Polestar.Nav, Polestar.Bindings
+		Polestar.Set("nav.followBlizzard", true)
+		for _, press in ipairs({ B.NextWaypoint, B.PrevWaypoint }) do
+			pin = { uiMapID = 1429, position = CreateVector2D(0.25, 0.75) }
+			stub.fire("USER_WAYPOINT_UPDATED")
+			stub.advance(0.2)
+			assert(N.IsOverride() and N.journey.IsBlizzardTarget(N.GetTarget()))
+			press()
+			stub.advance(0.2)
+			emit({ E.GetWaypoint().goalIndex, pin == nil, N.GetTarget() == E.GetWaypoint() })
+		end
+	"#,
+	);
+	assert_eq!(out[0], json!([3, true, true]));
+	assert_eq!(out[1], json!([1, true, true]));
 }

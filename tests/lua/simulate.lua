@@ -121,6 +121,11 @@ local function act(i, g, r)
 		if want and w.xp < want then w.setXP(want) end
 	elseif t == "money" then
 		if w.money < (r.money or 0) then w.setMoney(r.money) end
+	elseif t == "currency" then
+		local held = w.currencies[r.currency]
+		if (held and held.quantity or 0) < (r.amount or 0) then w.setCurrency(r.currency, r.amount, r.currencyName) end
+	elseif t == "pvprank" then
+		if w.pvpRank < (r.pvpRank or 0) then w.setPvpRank(r.pvpRank) end
 	elseif t == "skill" then
 		local line = r.skillLine or r.skill
 		ensureSkill(r, line)

@@ -84,7 +84,10 @@ const SCRIPT: &str = r#"
 				stub.advance(0.5)
 				snap()
 				local r = GF.alongRows[1]
-				r:GetScript("OnClick")(r)
+				local picked = assert(Polestar.Nav.SetTarget(1429, 25, 75, "Picked"))
+				r:Click("RightButton")
+				assert(Polestar.Nav.GetTarget() == picked)
+				r:Click()
 				stub.advance(0.5)
 				local t = Polestar.Nav.GetTarget()
 				emit(t and { t.stepIndex, t.goalIndex } or false)

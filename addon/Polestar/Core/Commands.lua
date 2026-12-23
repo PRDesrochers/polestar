@@ -55,6 +55,9 @@ local function unhide()
 	ns.SetHidden(false)
 	return true
 end
+local function cycleWaypoint(dir)
+	if Engine.CycleWaypoint(dir) and ns.Nav and ns.Nav.ReleaseTarget then ns.Nav.ReleaseTarget() end
+end
 ns.Bindings = {
 	Toggle = function() ns.Fire("TOGGLE_FRAME") end,
 	Hide = function() ns.ToggleHidden() end,
@@ -68,8 +71,8 @@ ns.Bindings = {
 	Options = function() ns.Fire(unhide() and "SHOW_OPTIONS" or "TOGGLE_OPTIONS") end,
 	Report = function() unhide(); ns.Fire("SHOW_REPORT") end,
 	-- The arrow to the step's next or previous place: spawn spot, else goal.
-	NextWaypoint = function() Engine.CycleWaypoint(1) end,
-	PrevWaypoint = function() Engine.CycleWaypoint(-1) end,
+	NextWaypoint = function() cycleWaypoint(1) end,
+	PrevWaypoint = function() cycleWaypoint(-1) end,
 	ReopenTab = function() ns.RunCommand("reopen") end,
 	-- Pause or resume (Core/Pause.lua); it leaves hiding as it is.
 	Pause = function() ns.TogglePaused() end,
@@ -100,6 +103,58 @@ ns.RegisterCommand("options", function(rest) ns.Fire("SHOW_OPTIONS", rest ~= "" 
 -- A question in the player's own words: the settings open with it in their
 -- search box and its dropdown on the settings it finds (/ps ask too).
 ns.RegisterCommand("ask", function(rest) ns.Fire("SHOW_OPTIONS", nil, rest or "") end, L["Find a setting by asking, such as: how do I hide the arrow?"])
+-- Only switches, by the key in /polestar report. The settings window is
+-- loaded on demand, so a macro must work without its controls in memory.
+local SET_USAGE = L["Usage: /polestar toggle <setting> or /polestar set <setting> [on/off]. Use a switch key from /polestar report. Change switches out of combat."]
+
+-- Some settings use false for an unset colour, position, size or list.
+local function unsetValue(key)
+	if key:find("Color$") or key:find("Pos$") or key:find("Point$") or key:find("^ui%.colors%.") then return true end
+	if key:find("^toasts%.") or key:find("^trackers%.") then
+		local leaf = key:match("[^.]+$")
+		return leaf == "bg" or leaf == "border" or leaf == "pos" or leaf == "point"
+	end
+	if key:find("^guideWindow%.") then
+		return key == "guideWindow.bgOpacity" or key == "guideWindow.tipPadding" or key:find("Space$") or key:find("RowHeight$")
+	end
+	return key == "ui.accent" or key == "ui.optionsSize" or key == "nav.pinBacking"
+		or key == "groupFinder.panelWidth" or key == "rares.ignored"
+end
+
+local function isSwitch(key, base)
+	if type(base) ~= "boolean" or (not base and unsetValue(key)) or type(ns.GetDefault(key)) ~= "boolean" then return false end
+	-- Set would replace a malformed parent with a table. Leave it alone.
+	local parent = key:match("^(.+)%.[^.]+$")
+	while parent do
+		local stored = ns.GetStored(parent)
+		if stored ~= nil and type(stored) ~= "table" then return false end
+		parent = parent:match("^(.+)%.[^.]+$")
+	end
+	return type(ns.Get(key)) == "boolean"
+end
+
+local function switchCommand(rest, toggle)
+	local key, value = rest:match("^([%w_.%-]+)%s*(%S*)$")
+	-- The settings reader skips empty path components. Never write an
+	-- alias that the listeners for the real key would miss.
+	if not key or key:find("^%.") or key:find("%.$") or key:find("..", 1, true) then return ns.Print(SET_USAGE) end
+	value = value:lower()
+	if value ~= "" and (toggle or (value ~= "on" and value ~= "off")) then return ns.Print(SET_USAGE) end
+	local base = ns.GetBaseDefault(key)
+	if base == nil then return ns.Print((L["No setting '%s'."]):format(key)) end
+	if not isSwitch(key, base) then return ns.Print((L["%s is not a switch: set it in the settings window."]):format(key)) end
+	local on = value == "on"
+	if toggle then on = not ns.Get(key) end
+	if (toggle or value ~= "") and on ~= ns.Get(key) then
+		-- A listener may need to change a protected button or binding.
+		if InCombatLockdown and InCombatLockdown() then return ns.Print(SET_USAGE) end
+		ns.Set(key, on)
+	end
+	ns.Print((L["%s: %s"]):format(key, ns.Get(key) and L["on"] or L["off"]))
+end
+
+ns.RegisterCommand("toggle", function(rest) switchCommand(rest, true) end, L["<setting> Switch a setting on or off by key outside combat."], true)
+ns.RegisterCommand("set", function(rest) switchCommand(rest, false) end, L["<setting> [on/off] Show a switch or change it outside combat."], true)
 ns.RegisterCommand("debug", function()
 	ns.debug = not ns.debug
 	ns.Print(L["Debug output"], ns.debug and L["on"] or L["off"])

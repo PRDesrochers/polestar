@@ -497,7 +497,9 @@ fn attach_slides(uf: &mut UnionFind, steep: &[bool], heights: &[f64], indoor: &[
 					let ra = uf.find(a);
 					let rb = uf.find(b);
 					let ramp = (indoor[a as usize] || indoor[b as usize] || indoor[i]) && ra != rb;
-					let anchored = seeded.contains(&ra) || seeded.contains(&rb);
+					// The lower shelf can be reached from a known path. A path
+					// at the bottom cannot prove the top of a one-way slide.
+					let anchored = seeded.contains(&ra);
 					// When both ends already share a walk, skip small folds in the hillside.
 					// Keep short connections between distinct components, including level indoor ramps.
 					let min_drop = if ra == rb { 8.0 } else { WALKABLE_CLIMB };
@@ -517,10 +519,11 @@ fn attach_slides(uf: &mut UnionFind, steep: &[bool], heights: &[f64], indoor: &[
 			break;
 		}
 	}
+	// Only attach an unseeded neighbour on the way down. Resolve the
+	// original ground roots before any union can change them.
+	ends.retain(|&(s, g)| keep[s as usize] && (seeded.contains(&uf.find(g)) || slide_step(heights[g as usize] - heights[s as usize])));
 	for (s, g) in ends {
-		if keep[s as usize] {
-			uf.union(s, g);
-		}
+		uf.union(s, g);
 	}
 	for (i, s) in slides.iter().enumerate() {
 		if keep[i] {
@@ -628,7 +631,7 @@ pub(crate) fn prune_continent_indexed(mesh: &mut WrngContinent, seeds: &[PruneSe
 		stats.input_polys += t.polys.len();
 		for (pi, p) in t.polys.iter().enumerate() {
 			if p.area == wrng_area::RUTSCH {
-				if !active && p.attr & attr::COVERED_ROOF == 0 {
+				if attr::base_class(p.attr) == attr::CITY || (!active && p.attr & attr::COVERED_ROOF == 0) {
 					stats.dropped_rutsch += 1;
 					continue;
 				}
@@ -751,7 +754,8 @@ pub(crate) fn prune_continent_indexed(mesh: &mut WrngContinent, seeds: &[PruneSe
 	let mut populated = seeded_roots.clone();
 
 	// Pass 1A-ii: Telemetry walkedSeeds (`RawPoly`) — guard against isolated roof/spire overhangs
-	// hovering > 2.5 yd directly above an already-seeded playable floor component.
+	// hovering above an already-seeded playable floor. Check close shells
+	// as well as high overhangs whose nearest floor is further sideways.
 	for seed in seeds {
 		let PruneSeed::RawPoly { tx, ty, raw_idx } = *seed else { continue };
 		let Some(&ti) = mesh.by_key.get(&tile_key(tx as i32, ty as i32)) else { continue };
@@ -763,7 +767,8 @@ pub(crate) fn prune_continent_indexed(mesh: &mut WrngContinent, seeds: &[PruneSe
 		}
 		if let Some(pi) = mesh.tiles[ti].polys.iter().position(|p| p.raw_idx == raw_idx) {
 			let c = mesh.tiles[ti].poly_centroid(mesh.orig_wx, mesh.orig_wy, pi);
-			if has_seeded_below(mesh, &poly_gid, &mut uf, &seeded_roots, c[0], c[1], c[2], 2.5, 1.5, 4.0) {
+			let mut above_floor = |gap, radius| has_seeded_below(mesh, &poly_gid, &mut uf, &seeded_roots, c[0], c[1], c[2], gap, 1.5, radius);
+			if above_floor(2.5, 4.0) || above_floor(8.0, 16.0) {
 				continue;
 			}
 			seeded_roots.insert(r);
@@ -1243,6 +1248,17 @@ mod tests {
 	}
 
 	#[test]
+	fn a_slide_can_reach_a_new_landing_but_cannot_seed_its_own_takeoff() {
+		let run = |seed| {
+			// A top shelf, a single downhill face, and a dry landing.
+			let mut uf = UnionFind::new(3);
+			attach_slides(&mut uf, &[false], &[12., 24., 0.], &[false; 3], &[seed].into_iter().collect(), vec![(0, 1), (0, 2)])
+		};
+		assert_eq!(run(1), [true]);
+		assert_eq!(run(2), [false]);
+	}
+
+	#[test]
 	fn rutsch_caps_the_entire_run_across_overlapping_paths() {
 		// Two slides share a middle section. Separate short routes must not
 		// combine into a longer descent when packed with all shared edges.
@@ -1328,6 +1344,7 @@ mod tests {
 		let seeds_adversarial = vec![
 			PruneSeed::Point3D { wx: street_wx, wy: street_wy, wz: street_wz },
 			PruneSeed::RawPoly { tx: 0, ty: 0, raw_idx: 10 },                                            // stray telemetry on z=55 roof
+			PruneSeed::RawPoly { tx: 0, ty: 0, raw_idx: 300 },                                           // offset overhang near a lift
 			PruneSeed::Spawn3D { wx: street_wx, wy: street_wy, wz: roof_wz, is_object: false },          // perched bird on roof
 			PruneSeed::Spawn3D { wx: overhang_wx, wy: overhang_wy, wz: 150.0 * VOXEL, is_object: true }, // hanging banner
 			PruneSeed::Point2D { wx: overhang_wx, wy: overhang_wy },                                     // noisy 2D seed within 35 yd of street

@@ -1,5 +1,6 @@
 -- Gear lines on item tooltips (bags, loot, vendors, quest rewards, chat
--- links, dungeon loot: every item tooltip Polestar.Hooks sees):
+-- links, dungeon loot: every item tooltip Polestar.Hooks sees), and on a
+-- trainer's recipe for the item it makes (Hooks.TrainerLines):
 --   * is it an upgrade at this level, against what it would replace
 --     ("Polestar   +12.4% upgrade · Head"; with Forever Leveling BiS's gains,
 --     in its score points as its own tooltip shows them, and their share of
@@ -124,10 +125,7 @@ function Gear.TooltipLine(link)
 	return PREFIX, right, cr, cg, cb, true
 end
 
--- -> whether a line was added
-local function pickLine(id, out)
-	local c = Gear.ChoiceOf(id)
-	if not (c and c.pick and c.pick.upgrade) then return false end
+local function pickLine(c, out)
 	local lr, lg, lb = color("textDim", 0.69, 0.72, 0.8)
 	local q = c.quest.name or (L["Quest"] .. " " .. c.quest.id)
 	if c.isPick then
@@ -138,24 +136,32 @@ local function pickLine(id, out)
 		local name = ns.ItemDB.ItemName(c.pick.entry.id) or (L["Item"] .. " " .. c.pick.entry.id)
 		out[#out + 1] = { L["Reward pick"], name, lr, lg, lb, r, g, b }
 	end
-	return true
 end
 
-function Gear.TooltipLines(link)
-	local out = {}
+local EMPTY = {}
+function Gear.TooltipLines(link, recipe)
+	local out = EMPTY
 	if not Gear.IsEnabled() then return out end
 	local scored = false
 	if ns.Get("gear.tooltip") then
 		local left, right, r, g, b, fromWeights = Gear.TooltipLine(link)
 		if left then
 			local lr, lg, lb = color("textDim", 0.69, 0.72, 0.8)
+			out = {}
 			out[#out + 1] = { left, right, lr, lg, lb, r, g, b }
 			scored = fromWeights
 		end
 	end
-	if ns.Get("gear.pickTooltip") then
+	if not recipe and ns.Get("gear.pickTooltip") then
 		local id = Gear.ItemID(link)
-		if id and pickLine(id, out) then scored = true end
+		if id then
+			local c = Gear.ChoiceOf(id)
+			if c and c.pick and c.pick.upgrade then
+				if out == EMPTY then out = {} end
+				pickLine(c, out)
+				scored = true
+			end
+		end
 	end
 	local note = scored and Gear.ScoredFor()
 	if note then
@@ -165,11 +171,17 @@ function Gear.TooltipLines(link)
 	return out
 end
 
-ns.Hooks.ItemLines("Gear", function(tooltip, link, itemID)
+local function addLines(tooltip, link, itemID, recipe)
 	if type(link) ~= "string" then link = itemID and ("item:" .. itemID) or nil end
 	if not link then return end
 	local H = ns.Hooks
-	for _, l in ipairs(Gear.TooltipLines(link)) do
+	for _, l in ipairs(Gear.TooltipLines(link, recipe)) do
 		H.AddLine(tooltip, l[1], l[2], l[3], l[4], l[5], l[6], l[7], l[8])
 	end
+end
+
+ns.Hooks.ItemLines("Gear", addLines)
+-- A trainer offers a recipe, not a quest reward choice (#5145).
+ns.Hooks.TrainerLines("Gear", function(tooltip, link, itemID)
+	addLines(tooltip, link, itemID, true)
 end)

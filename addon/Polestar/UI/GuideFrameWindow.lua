@@ -12,7 +12,7 @@ ns.UI.GuideFrame.Part(function(GF)
 		F, nav, grip = p.F, p.nav, p.grip
 	end)
 	local inCombat = false
-	local inInstance, openInside = false, false -- in a dungeon or raid; opened there by the player
+	local inInstance, openInside = false, false -- instance kind or false; opened there by the player
 	local shownOnEntry = false -- ui.shown when this visit began
 
 	---------------------------------------------------------------------------
@@ -49,7 +49,7 @@ ns.UI.GuideFrame.Part(function(GF)
 	-- Pause (Core/Init.lua) hides the window too, never writing ui.shown;
 	-- it stays out of GF.RulesHide, so the floating launcher stays as a way back.
 	function GF.ApplyVisibility()
-		ns.SetGuideAwayInside(hiddenInside() and ns.Get("ui.shown"))
+		ns.SetGuideAwayInside(hiddenInside() and ns.Get("ui.shown") and inInstance)
 		ns.Fire("GUIDE_VISIBILITY")
 		if not F then return end
 		local show = ns.Get("ui.shown") and not GF.RulesHide() and not ns.PauseHides("window")
@@ -526,7 +526,7 @@ ns.UI.GuideFrame.Part(function(GF)
 		local C = ns.Compat
 		if not (C and C.IsInInstance) then return false end
 		local ok, inside, kind = pcall(C.IsInInstance)
-		return (ok and inside and INSTANCE_KINDS[kind]) and true or false
+		return ok and inside and INSTANCE_KINDS[kind] and kind or false
 	end
 
 	-- How to bring the window back inside: the minimap button's menu (when the
@@ -580,7 +580,7 @@ ns.UI.GuideFrame.Part(function(GF)
 	local function checkInstance()
 		local now = instanceNow()
 		local entered = now and not inInstance
-		if now ~= inInstance then
+		if entered or (inInstance and not now) then
 			openInside = false
 			shownOnEntry = ns.Get("ui.shown") and true or false
 		end

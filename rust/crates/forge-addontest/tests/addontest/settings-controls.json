@@ -6285,11 +6285,35 @@
  ],
  "0.5.2": [
   {
+   "id": "nav.hideTargetOverlapNumber",
+   "kind": "toggle",
+   "label": "Hide number near the target",
+   "at": [
+    "Map pins > Pins > Numbered pins"
+   ]
+  },
+  {
    "id": "nav.routeMarkers",
    "kind": "toggle",
    "label": "Route markers",
    "at": [
     "Route lines > Route > Route lines"
+   ]
+  },
+  {
+   "id": "nav.spfYield",
+   "kind": "toggle",
+   "label": "Step aside for Shortest Path Forever journeys",
+   "at": [
+    "Integrations > Shortest Path Forever"
+   ]
+  },
+  {
+   "id": "trackers.hideWithGuide",
+   "kind": "toggle",
+   "label": "Hide with guide",
+   "at": [
+    "Trackers > Presets > Presets"
    ]
   }
  ],

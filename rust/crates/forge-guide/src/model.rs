@@ -54,6 +54,8 @@ pub enum Verb {
 	Vendor,
 	Level,
 	Money,
+	Currency,
+	Pvprank,
 	Task,
 	Note,
 	Skill,
@@ -66,7 +68,7 @@ pub enum Verb {
 	Wait,
 }
 
-pub const VERBS: [(Verb, &str); 32] = [
+pub const VERBS: [(Verb, &str); 34] = [
 	(Verb::Accept, "accept"),
 	(Verb::Turnin, "turnin"),
 	(Verb::Complete, "complete"),
@@ -89,6 +91,8 @@ pub const VERBS: [(Verb, &str); 32] = [
 	(Verb::Vendor, "vendor"),
 	(Verb::Level, "level"),
 	(Verb::Money, "money"),
+	(Verb::Currency, "currency"),
+	(Verb::Pvprank, "pvprank"),
 	(Verb::Task, "task"),
 	(Verb::Note, "note"),
 	(Verb::Skill, "skill"),
@@ -274,6 +278,13 @@ pub struct Goal {
 	pub xp: Option<u32>,
 	/// money goals and turnin `money`: copper.
 	pub money: Option<u64>,
+	/// Currency balance goal: id, amount, display name, and optional item that closes it permanently.
+	pub currency_id: Option<u32>,
+	pub amount: Option<u64>,
+	pub currency_name: Option<String>,
+	pub currency_for_item: Option<u32>,
+	/// Current PvP rank target.
+	pub pvp_rank: Option<u32>,
 	pub rewards: Vec<u32>,
 	pub choose: Vec<u32>,
 	pub until: Option<u32>,
@@ -319,6 +330,11 @@ impl Goal {
 			seconds: None,
 			xp: None,
 			money: None,
+			currency_id: None,
+			amount: None,
+			currency_name: None,
+			currency_for_item: None,
+			pvp_rank: None,
 			rewards: Vec::new(),
 			choose: Vec::new(),
 			until: None,
@@ -370,6 +386,12 @@ impl Goal {
 				}
 			}
 			Verb::Money => w.push(self.money.unwrap_or(0).to_string()),
+			Verb::Currency => {
+				w.push(self.currency_id.unwrap_or(0).to_string());
+				w.push(self.amount.unwrap_or(0).to_string());
+				w.push(q(self.currency_name.as_deref().unwrap_or("")));
+			}
+			Verb::Pvprank => w.push(self.pvp_rank.unwrap_or(0).to_string()),
 			Verb::Wait => w.push(self.seconds.unwrap_or(1).to_string()),
 			Verb::Task => w.push(q(self.text.as_deref().unwrap_or(""))),
 			Verb::Note => w.push(self.text.clone().unwrap_or_default()),
@@ -445,6 +467,9 @@ impl Goal {
 		}
 		if let Some(c) = self.criteria {
 			w.push(format!("criteria {c}"));
+		}
+		if let Some(item) = self.currency_for_item {
+			w.push(format!("for item {item}"));
 		}
 		if self.direct {
 			w.push("direct".into());
@@ -745,6 +770,11 @@ fn goal_from_compiled(c: &V) -> Option<Goal> {
 	g.gossip = num_u32(c.get("gossip"));
 	g.seconds = num_u32(c.get("seconds"));
 	g.money = n("money").map(|m| m as u64);
+	g.currency_id = num_u32(c.get("currency"));
+	g.amount = n("amount").map(|amount| amount as u64);
+	g.currency_name = s("currencyName");
+	g.currency_for_item = num_u32(c.get("forItem"));
+	g.pvp_rank = num_u32(c.get("pvpRank"));
 	g.until = num_u32(c.get("untilSkill"));
 	g.criteria = num_u32(c.get("criteria"));
 	g.faction_name = s("factionName");

@@ -96,6 +96,12 @@ test('mandatory solo accepts whose only downstream close is optional or optional
 	const oursRep = compile(repGate);
 	assert.ok(oursRep.errors.some((e) => /mandatory accept for quest 7/.test(e)), oursRep.text);
 
+	const partyGate = compile({
+		'1.guide': text('t/one', ['step S', '  accept 7'], ['next t/two']),
+		'2.guide': text('t/two', ['step Work', '  kill 6 quest 7.1', 'step Handin', '  when party 3', '  turnin 7']),
+	});
+	assert.ok(partyGate.errors.some((e) => /mandatory accept for quest 7/.test(e)), partyGate.text);
+
 	// Mandatory work + `when complete` turn-in is valid (0 errors).
 	const goodWork = compile({
 		'1.guide': text('t/one', ['step S', '  accept 7'], ['next t/two']),

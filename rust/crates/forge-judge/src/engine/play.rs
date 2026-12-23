@@ -406,6 +406,17 @@ impl<'a> Sim<'a> {
 					self.request_update();
 				}
 			}
+			T::Currency => {
+				if let (Some(id), Some(amount)) = (goal.currency, goal.amount) {
+					let held = self.w.currencies.entry(id).or_default();
+					*held = held.max(amount);
+					self.request_update();
+				}
+			}
+			T::PvpRank => {
+				self.w.pvp_rank = self.w.pvp_rank.max(goal.pvp_rank.unwrap_or(0.0));
+				self.request_update();
+			}
 			T::Skill => {
 				let line = goal.skill_line.map(|l| l.to_string()).or_else(|| goal.skill.clone()).unwrap_or_default();
 				let level = goal.level.unwrap_or(0.0);

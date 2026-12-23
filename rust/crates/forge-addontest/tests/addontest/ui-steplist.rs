@@ -148,6 +148,74 @@ fn run_guide(pack: TestPack, script: &str) -> Vec<serde_json::Value> {
 }
 
 #[test]
+fn follow_blizzard_keeps_the_pin_through_progress_until_the_player_chooses_a_step() {
+	let out = run_script(
+		r#"
+		local pin
+		function C_Map.GetUserWaypoint() return pin end
+		function C_Map.ClearUserWaypoint() pin = nil; stub.fire("USER_WAYPOINT_UPDATED") end
+		Polestar.Set("nav.followBlizzard", true)
+		stub.login()
+		stub.advance(0.5)
+		local N, E, SL = Polestar.Nav, Polestar.Engine, Polestar.UI.StepList
+		local function place(x)
+			pin = { uiMapID = 1429, position = CreateVector2D(x, 0.75) }
+			stub.fire("USER_WAYPOINT_UPDATED")
+			stub.advance(0.2)
+		end
+		local function choose(i)
+			SL.Toggle(true)
+			stub.advance(0.3)
+			SL.rows[i]:Click()
+			stub.advance(0.3)
+		end
+		local function snap()
+			local t = N.GetTarget()
+			local followed = N.IsOverride() and N.journey.IsBlizzardTarget(t)
+			emit({ E.GetStepIndex(), followed, pin and pin.position.x or false, t == E.GetWaypoint() })
+		end
+		-- A real guide goal click and another Ctrl-click in the same spot.
+		place(0.25)
+		Polestar.UI.GuideFrame.rows[1]:Click()
+		stub.advance(0.2)
+		snap()
+		place(0.25)
+		PolestarMinimapButton:Click()
+		stub.advance(0.5)
+		PolestarMinimapButton:Click()
+		stub.advance(0.5)
+		snap()
+		-- The guide keeps up with the quest log even while hidden.
+		PolestarMinimapButton:Click()
+		stub.world.accept(783)
+		stub.advance(0.5)
+		PolestarMinimapButton:Click()
+		stub.advance(0.5)
+		snap()
+		C_Map.ClearUserWaypoint()
+		stub.advance(0.2)
+		snap()
+		-- The live step is already selected, so clicking it fires no STEP_CHANGED.
+		place(0.35)
+		choose(2)
+		snap()
+		place(0.35)
+		snap()
+		choose(1)
+		snap()
+		assert(#Polestar.Errors() == 0)
+	"#,
+	);
+	assert_eq!(out[0], json!([1, false, false, true]), "goal click");
+	assert_eq!(out[1], json!([1, true, 0.25, false]), "hide and show");
+	assert_eq!(out[2], json!([2, true, 0.25, false]), "progress while hidden");
+	assert_eq!(out[3], json!([2, false, false, true]), "removing the pin returns to the new step");
+	assert_eq!(out[4], json!([2, false, false, true]), "current step click");
+	assert_eq!(out[5], json!([2, true, 0.35, false]), "same pin again");
+	assert_eq!(out[6], json!([1, false, false, true]), "different step click");
+}
+
+#[test]
 fn the_step_number_opens_every_step_in_place_of_the_card_marks_the_live_one_and_a_click_looks_at_a_step_in_every_look() {
 	let out = run_script(SCRIPT);
 	let (closed, open, progress, clicked) = (&out[0], &out[1], &out[2], &out[3]);

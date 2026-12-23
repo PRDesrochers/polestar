@@ -73,6 +73,8 @@ end
 -- The main view, from the top; returns its height.
 local function layoutMain(on)
 	local y = 34
+	local inner = panel:GetWidth() - 2 * PAD
+	widgets.offText:SetWidth(inner - 4)
 	widgets.offText:SetShown(not on)
 	widgets.turnOn:SetShown(not on)
 	for _, w in ipairs({ widgets.search, widgets.stop, widgets.announce, widgets.leaveGroup, widgets.leaveQuiet, widgets.warn }) do w:SetShown(on) end
@@ -81,8 +83,9 @@ local function layoutMain(on)
 		widgets.empty:Hide()
 		for _, r in ipairs(rows) do r.entry = nil r:Hide() end
 		at(widgets.offText, y)
-		at(widgets.turnOn, y + 38)
-		return y + 38 + 26 + PAD
+		y = y + math.max(38, widgets.offText:GetStringHeight() + 6)
+		at(widgets.turnOn, y)
+		return y + 26 + PAD
 	end
 	-- Find a group (Stop at its right during a search), Announce under it.
 	-- Their wait drains their accent fill (W.Drain), no number to read.
@@ -98,9 +101,8 @@ local function layoutMain(on)
 	local active = asking or (ns.Session.Active() and #found > 0)
 	widgets.search:SetEnabled(not onTaxi and cd == 0 and not asking and #stepQuests > 0)
 	widgets.search:SetText((asking or cd > 0) and L["Searching…"] or (active and L["Search again"] or L["Find a group"]))
-	local inner = panel:GetWidth() - 2 * PAD
 	for _, w in ipairs({ widgets.announce, widgets.fold }) do w:SetWidth(inner) end
-	for _, fs in ipairs({ widgets.offText, widgets.warn, widgets.groupNote, widgets.empty }) do fs:SetWidth(inner - 4) end
+	for _, fs in ipairs({ widgets.warn, widgets.groupNote, widgets.empty }) do fs:SetWidth(inner - 4) end
 	widgets.search:SetWidth(inner - (active and 76 or 0))
 	at(widgets.search, y)
 	widgets.stop:SetShown(active)
@@ -113,11 +115,13 @@ local function layoutMain(on)
 		widgets.forQuest:SetWidth(inner - 4)
 		if searched and #searched > 0 then
 			widgets.forQuest:SetText(W.Dim() .. string.format(L["Searching for %s"], "|cffffd100" .. questNames(searched) .. "|r") .. "|r")
+		elseif stepQuests[1].suggestion then
+			widgets.forQuest:SetText(W.Dim() .. L["Quests"] .. "  |cffffd100" .. questNames(stepQuests) .. "|r")
 		else
 			widgets.forQuest:SetText(W.Dim() .. string.format(L["Current step: %s"], "|cffffd100" .. questNames(stepQuests) .. "|r") .. "|r")
 		end
 		at(widgets.forQuest, y - 2, PAD + 2)
-		y = y + 18
+		y = y + math.max(18, widgets.forQuest:GetStringHeight() + 4)
 	end
 	local ann = ns.Messages.Enabled("announce")
 	widgets.announce:SetShown(ann)
@@ -143,7 +147,7 @@ local function layoutMain(on)
 	widgets.warn:SetShown(broken)
 	if broken then
 		at(widgets.warn, y + 2)
-		y = y + 20
+		y = y + math.max(20, widgets.warn:GetStringHeight() + 6)
 	end
 	-- In a group: a line says what you can do. Leader with room: the list
 	-- stays (invite more). Otherwise it folds to one button that opens it.
@@ -155,7 +159,7 @@ local function layoutMain(on)
 		widgets.groupNote:SetText(W.Dim() .. (canAdd and string.format(L["You lead the group (%d/%d): you can invite more players."], size, ns.Group.MAX_PARTY)
 			or (size >= ns.Group.MAX_PARTY and L["Your group is full."] or L["In a group: only its leader can invite."])) .. "|r")
 		at(widgets.groupNote, y + 2, PAD + 2)
-		y = y + 20
+		y = y + math.max(20, widgets.groupNote:GetStringHeight() + 6)
 	end
 	local foldable = grouped and not canAdd and #found > 0
 	widgets.fold:SetShown(foldable)
@@ -185,7 +189,7 @@ local function layoutMain(on)
 		end
 		widgets.empty:SetText(emptyText)
 		at(widgets.empty, y + 4, PAD + 2)
-		y = y + 34
+		y = y + math.max(34, widgets.empty:GetStringHeight() + 8)
 	end
 	y = W.LayoutRows(panel, rows, found, y + 2, playerInfo)
 	return y + PAD - 2
@@ -381,7 +385,7 @@ local function build()
 	widgets.warn:SetWidth(WIDTH - 2 * PAD)
 	widgets.warn:SetText(W.Hex("warning", "fffabf4d") .. L["The finder's channel is not working: type /polestar finder test to check it."] .. "|r")
 	widgets.forQuest = text("small", GameFontHighlightSmall, "LEFT")
-	widgets.forQuest:SetWordWrap(false)
+	widgets.forQuest:SetWordWrap(true)
 	widgets.groupNote = (text("small", GameFontHighlightSmall, "LEFT"))
 	widgets.groupNote:SetWidth(WIDTH - 2 * PAD - 4)
 	widgets.fold = (W.Button(panel, L["Show the players found (%d)"], WIDTH - 2 * PAD, function() listOpen = not listOpen UI.Refresh() end))
@@ -427,6 +431,7 @@ function UI.Empty() return widgets.empty end
 
 ns.TogglePanel = UI.Toggle
 ns.RegisterEvent("GROUP_ROSTER_UPDATE", function() listOpen = false end)
+ns.P.On("WHILE_HERE_CHANGED", UI.Refresh)
 ns.RegisterEvent("PLAYER_CONTROL_LOST", UI.Refresh)
 ns.RegisterEvent("PLAYER_CONTROL_GAINED", UI.Refresh)
 

@@ -7,8 +7,8 @@
 --   k  mobs to kill (a "monster" objective)
 --   l  items to loot (an "item" objective; the client does not say whether
 --      they drop from mobs or lie on the ground, so all item objectives count)
--- Only the open quests of Polestar's live step (ns.PolestarStepQuests,
--- Step.lua) are searched automatically; idle quests sitting elsewhere in the
+-- The live step and an opted-in, aimed group suggestion (Step.lua)
+-- are searched on request; idle quests sitting elsewhere in the
 -- quest log are never pulled in.
 
 local ns = select(2, ...).GroupFinder.Private
@@ -265,11 +265,16 @@ function Quests.OnStep(id)
 	return false
 end
 
--- The quests to search for: { { id, kind, step = true } } from Polestar's live
--- step only, at most MAX_SENT. Never pulls idle quests from the rest of the log.
+-- Keep the aimed suggestion even when the live step fills the message.
+-- OnStep stays limited to the live step for unsolicited incoming searches.
 function Quests.Relevant()
 	local log = Quests.Log()
 	local list, seen = {}, {}
+	local picked = ns.PickedSuggestionQuest()
+	if picked then
+		list[1] = { id = picked, kind = Quests.Kind(picked) or "g", step = true, suggestion = true }
+		seen[picked] = true
+	end
 	local step = ns.PolestarStepQuests and ns.PolestarStepQuests() or {}
 	for _, id in ipairs(step) do
 		local q = log[id]

@@ -173,7 +173,12 @@ test("chooseEntrance: a table entry's other doors ride along as entrance.doors, 
 	const at = (e) => [e.map, e.x, e.y].join(' ');
 	for (const k of ['blackrock-spire', 'blackwing-lair']) {
 		const e = t[k];
-		const all = [at(e), ...(e.doors || []).map(at)].sort();
+		const all = e.doors.map(at);
+		if (k === 'blackrock-spire') {
+			const portal = chooseEntrance({ name: k, table: e, frames: { 1428: { c: 0, left: -266.667, right: -3195.833, top: -7031.25, bottom: -8983.333 } } });
+			assert.deepEqual([portal.map, portal.x, portal.y, portal.z], [1428, 32.9, 25.3, 286]);
+		} else all.push(at(e));
+		all.sort();
 		assert.deepEqual(all, ['1427 34.8 85.3', '1428 29.4 38.3'], `${k}: the Searing Gorge and Burning Steppes doors`);
 		for (const d of e.doors) assert.ok(/^https:\/\//.test(d.source) && d.note, `${k}: each door has a source and a note`);
 	}
@@ -434,4 +439,11 @@ test("the curated table: The Shaper's Terrace's way in is on Un'Goro Crater's no
 	assert.ok(isSourceCitation(d.source));
 	const UNGORO = { c: 1, left: 533.333, right: -3166.667, top: -5966.667, bottom: -8433.333 };
 	assert.deepEqual(chooseEntrance({ name: "The Shaper's Terrace", zones: {}, frames: { 1449: UNGORO }, prefer: [1449], table: d }), { map: 1449, x: 48.2, y: 5.5, f: null }, 'the table entry, not nothing');
+});
+
+test("#5541: Warlord's Command bosses and documents share the lower spire without selecting a different entrance", () => {
+	const entry = loadEntranceTable()['blackrock-spire'];
+	for (const boss of [9196, 9237, 9568]) assert.ok(entry.wings.npc.lower.includes(boss));
+	assert.ok(entry.wings.object.lower.includes(175785));
+	assert.ok(!entry.wing && entry.doors.every(door => !door.wing));
 });

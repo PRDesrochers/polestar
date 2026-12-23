@@ -82,7 +82,13 @@ end
 function Compat.GetPlayerFacing() return nav.facing end
 function Compat.IsOnTaxi() return nav.taxi end
 function Compat.IsInInstance() return nav.instance end
-function Compat.IsIndoors() return nav.indoors end
+-- Some scenes replace the client call mid-walk. Read the same value as
+-- Core/Compat.lua, including its unknown result for a restricted call.
+function Compat.IsIndoors()
+	local ok, inside = pcall(IsIndoors)
+	if not ok or (issecretvalue and issecretvalue(inside)) then return nil end
+	return inside and true or false
+end
 function Compat.IsSwimming() return nav.swimming end
 function Compat.GetPlayerSpeed() return nav.speed or 0 end
 function Compat.GetMapName(map) return nav.maps[map] and nav.maps[map].name end
@@ -222,7 +228,11 @@ end
 
 C_Minimap = {}
 function C_Minimap.GetViewRadius() return nav.viewRadius end
-function IsIndoors() return nav.indoors end
+function IsIndoors()
+	-- A nil fixture means unknown. A successful nil from the client means outdoors.
+	if nav.indoors == nil then error("indoor state unavailable") end
+	return nav.indoors
+end
 
 C_Map = {}
 function C_Map.CanSetUserWaypointOnMap(map) return nav.maps[map] ~= nil end

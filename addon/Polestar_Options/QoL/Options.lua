@@ -424,6 +424,10 @@ if QoL.Restock then
 		restockSlider("drink", L["Drinks"], 5, L["Keeps this many drinks in your bags. The merchant's best one for your level is bought."]),
 		restockSlider("food", L["Food"], 5, L["Keeps this much food in your bags. The merchant's best one for your level is bought."]),
 		restockSlider("ammo", L["Ammunition"], 100, L["Keeps this many arrows or shot for the bow, crossbow or gun you wear."]),
+		{ kind = "toggle", key = "qol.restockLow", label = L["Warn when supplies run low"],
+			disabled = function() return not QoL.On("restock") end,
+			help = L["Away from merchants, warns once in chat when a supply falls to 25% of its target or less. Refill above 25% to get another warning."],
+			search = "restock, low, warn, alert, supplies, drinks, food, ammo, arrows, bullets, reagents" },
 	}, { kind = "toggle", key = "qol.restock", label = L["Restock button"],
 		help = L["At a merchant that sells what you are short of, a Restock button under its window buys up to the amounts below (this character's). Nothing is bought until you press it. Other items, such as reagents: /polestar restock <item> <amount>."],
 		search = "restock, food, water, drink, ammo, arrows, bullets, reagents, auto buy, vendor" })
@@ -439,6 +443,12 @@ register(QOL, L["Vendors"], L["Bags"], {
 	{ kind = "toggle", key = "qol.spareBag", label = L["Equip a spare bag first"], child = true, disabled = function() return not QoL.On("bagSpace") end,
 		help = L["When your bags are nearly full and a bag sits in them while a bag slot is empty, the bag button and the guide window offer to put it on before any junk. Nothing happens until you press."],
 		search = "bags, equip bag, spare bag, empty bag slot, free slots" },
+	{ kind = "toggle", key = "qol.bagInDungeons", label = L["Keep in dungeons"], child = true, disabled = function() return not QoL.On("bagSpace") end,
+		help = L["When the guide hides automatically in a dungeon, the bag button still shows if your bags are nearly full."],
+		search = "bags, dungeons, instances, full bags, delete junk, inventory" },
+	{ kind = "toggle", key = "qol.bagsBanner", label = L["Alert in the guide window"], child = true, disabled = function() return not QoL.On("bagSpace") end,
+		help = L["Show a warning in the guide window when your bags are nearly full and the current step asks you to collect items. Turning this off leaves the bag button enabled."],
+		search = "bag space, full bags, inventory, alert, warning, banner, guide window, collect" },
 	{ kind = "toggle", key = "qol.itemMarks", label = L["Junk and keep marks"],
 		help = L["Ctrl+Alt-click an item in your bags to mark it as junk, again to keep it, and again to clear it. Junk is sold with the grey items; a kept item is never sold or deleted."]
 			.. " " .. L["Or bind keys for it in Key Bindings, Polestar: Mark as junk and Mark to keep mark the item under the cursor, and take that mark off again."],

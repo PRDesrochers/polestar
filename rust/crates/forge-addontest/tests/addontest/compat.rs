@@ -578,19 +578,21 @@ fn item_and_spell_links_come_from_the_cache_an_uncached_item_or_spell_is_request
 fn faction_standing_area_exploration_and_achievements_read_the_client() {
 	let out = run(r#"
 		w.setRep(72, "Stormwind", 6, 4500, 3000, 9000)
+		w.addAreaName(87, "Goldshire")
 		w.addArea(1429, 40, 60, 50, 70, 87)
 		w.explore(87)
 		w.addAchievement(9001, "Legacy: Northshire", { { "Kill wolves", 10 }, { "Explore", 0 } })
 		w.criteria(9001, 1, 4)
 		w.achievements[9001].criteria[2].completed = true -- event criterion: 0/0, completed
 		emit({ rep = { C.GetFactionStanding(72) }, unknown = { C.GetFactionStanding(1) },
-			inside = C.IsAreaExploredAt(1429, 42, 64), outside = C.IsAreaExploredAt(1429, 20, 20),
+			areaName = C.GetAreaName(87), inside = C.IsAreaExploredAt(1429, 42, 64), outside = C.IsAreaExploredAt(1429, 20, 20),
 			matchId = C.IsAreaExploredAt(1429, 42, 64, 87), wrongId = C.IsAreaExploredAt(1429, 42, 64, 99),
 			matchSet = C.IsAreaExploredAt(1429, 42, 64, { [87] = true }), wrongSet = C.IsAreaExploredAt(1429, 42, 64, { [99] = true }),
 			ach = C.GetAchievement(9001), none = C.GetAchievement(1) == nil })
 	"#);
 	assert_eq!(out["rep"], json!([6, 4500, 3000, 9000, "Stormwind"]));
 	assert_eq!(out["unknown"], json!({}));
+	assert_eq!(out["areaName"], "Goldshire");
 	assert_eq!(out["inside"], true);
 	assert_eq!(out["outside"], false);
 	assert_eq!(out["matchId"], true);
@@ -832,6 +834,58 @@ fn isindoors_the_client_s_indoor_state_nil_without_isindoors_or_when_it_errors()
 		emit(r)
 	"#);
 	assert_eq!(out, json!({ "inside": true, "outside": false, "err": true, "none": true }));
+}
+
+/// `when party` reads the party's size (Compat.PartySize): the players of the party with the character among
+/// them, 0 alone, in a raid, or on a client without the calls or that will not say.
+#[test]
+fn partysize_the_players_of_the_party_the_character_among_them_zero_alone_in_a_raid_or_without_the_calls() {
+	let out = run(r#"
+		local r = {}
+		local party, raid = 0, false
+		IsInGroup = function() return party > 0 end
+		IsInRaid = function() return raid end
+		GetNumGroupMembers = function() return party end
+		r.alone = C.PartySize()
+		party = 2; r.two = C.PartySize()
+		party = 5; r.five = C.PartySize()
+		raid = true; r.raid = C.PartySize()
+		raid = false
+		GetNumGroupMembers = function() return nil end
+		r.unsaid = C.PartySize()
+		GetNumGroupMembers = function() return party end
+		IsInRaid = nil
+		r.noRaidCall = C.PartySize()
+		IsInGroup = nil
+		r.noGroupCall = C.PartySize()
+		emit(r)
+	"#);
+	assert_eq!(out, json!({ "alone": 0, "two": 2, "five": 5, "raid": 0, "unsaid": 0, "noRaidCall": 0, "noGroupCall": 0 }));
+}
+
+#[test]
+fn party_size_rejects_secret_values_errors_and_impossible_counts() {
+	let out = run(r#"
+		local secret = {}
+		issecretvalue = function(v) return v == secret end
+		IsInGroup = function() return true end
+		IsInRaid = function() return false end
+		GetNumGroupMembers = function() return 3 end
+		for _, api in ipairs({ "IsInGroup", "IsInRaid", "GetNumGroupMembers" }) do
+			local saved = _G[api]
+			_G[api] = function() return secret end
+			assert(C.PartySize() == nil, api)
+			_G[api] = function() error("unavailable") end
+			assert(C.PartySize() == nil, api)
+			_G[api] = saved
+		end
+		for _, n in ipairs({ 1, 2.5, 6, "3" }) do
+			GetNumGroupMembers = function() return n end
+			assert(C.PartySize() == nil)
+		end
+		emit(true)
+	"#);
+	assert_eq!(out, json!(true));
 }
 
 #[test]

@@ -336,3 +336,18 @@ fn z_is_emitted_right_after_y_deterministically() {
 	assert_eq!(a, b);
 	assert_match(&a, r#"\{ t = "talk", npc = 197, npcName = "Marshal McBride", map = 1429, x = 48\.92, y = 41\.61, z = 12\.3, f = "e""#);
 }
+
+#[test]
+fn collect_camp_ignores_one_isolated_floor_only_with_full_spawn_coverage_5717() {
+	let mut data = fixture_data();
+	let (x, y) = at(&data, 45.0, 40.0);
+	let goal = v(&json!({"t":"collect", "map":1429, "x":45, "y":40, "f":"e", "fromNpcs":[{"npc":69}]}));
+	let spot = v(&json!({"x":45, "y":40, "r":30, "n":5}));
+	let height = |data: &Data| forge_guide::heights::spot_height(data, &goal, &spot).unwrap().num();
+	for (centre, far, expected) in [(112, 93, 90), (70, 93, 90), (94, 93, 94), (109, 93, 109), (112, 111, 112), (112, 100, 112)] {
+		data.spawnz = v(&json!({"npc":{"69":[[1415,x,y,centre],[1415,x+25.0,y,far],[1415,x+18.0,y,90],[1415,x-22.0,y,91],[1415,x-24.0,y,92]]}}));
+		assert_eq!(height(&data), expected as f64);
+	}
+	data.spawnz = v(&json!({"npc":{"69":[[1415,x,y,112],[1415,x+18.0,y,90],[1415,x-22.0,y,91],[1415,x-24.0,y,92],[1415,x+31.0,y,93]]}}));
+	assert_eq!(height(&data), 112.0);
+}

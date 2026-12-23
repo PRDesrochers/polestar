@@ -45,8 +45,13 @@ test('Dungeon Set 2 (#7016, #7019): every Bodley visit offers the Ghost Revealer
 		const ast = parseGuide(fs.readFileSync(file, 'utf8'), file, diag);
 		assert.deepEqual(diag.errors, []);
 		const name = path.relative(OFFICIAL_DIR, file);
-		const bodleySteps = ast.steps.filter((s) => /^Bodley\b/.test(s.title || ''));
-		assert.equal(bodleySteps.length, 8, `${name}: eight Bodley steps`);
+		const visits = [8960, 9032, 8961, 8962, 8963, 8964, 8965, 8966, 8967, 8968, 8969, 8970,
+			8985, 8986, 8987, 8988, 8989, 8990, 8991, 8992, 8994, 8996];
+		const bodleySteps = ast.steps.filter((s) => s.goals.some((g) => g.verb === 'turnin' && visits.includes(g.quest)));
+		assert.equal(bodleySteps.length, 9, `${name}: nine visits including Final Preparations`);
+		const returns = bodleySteps.flatMap((s) => s.goals.filter((g) => g.verb === 'turnin').map((g) => g.quest));
+		assert.deepEqual(returns.slice(0, 3), [8960, 9032, 8961]);
+		assert.deepEqual(returns.slice(-2), [8994, 8996]);
 		for (const step of bodleySteps) {
 			const revealIdx = step.goals.findIndex((g) => g.verb === 'use' && g.item === 22115);
 			const turninIdx = step.goals.findIndex((g) => g.verb === 'turnin');
@@ -514,8 +519,11 @@ test('class guides: every step waits on its own level for mobs and quests at mos
 				if (!t05Solo58 && goal.t === 'accept' && q && fights(goal.quest) && !groupChoice.has(goal.quest)) assert.ok(q.level <= own + 1, `${G}, ${step.title}: accept ${goal.quest} (level ${q.level}) waits only for ${own}`);
 				if (!t05Solo58 && q && !['accept', 'turnin'].includes(goal.t)) assert.ok(q.level <= own + 1, `${G}, ${step.title}: ${goal.t} for ${goal.quest} (level ${q.level}) waits only for ${own}`);
 				const item = goal.t === 'collect' ? refData().items[goal.item] : null;
-				// Capital trade-in of a BoE Dungeon Set 1 bracer at Deliana/Mokvar is not an outdoor mob fight.
-				const t0TradeIn = t05Solo58 && goal.t === 'collect' && step.title.includes('A Supernatural Device');
+				// Only the nine tradeable wrists can send a level 58 solo player to auction in place of a dungeon.
+				const t0TradeIn = t05Solo58 && goal.t === 'collect' && q.title === 'An Earnest Proposition'
+					&& goal.oi === 2 && q.objectives[1].id === goal.item
+					&& [16714, 16681, 16683, 16722, 16697, 16710, 16671, 16703, 16735].includes(goal.item)
+					&& /or buy it at auction/.test(goal.text) && [5, 10].includes(goal.group?.size);
 				// Droppers with a real chance (1% or more): a quest giver "drops" the item he hands out.
 				const droppers = !t0TradeIn && item && item.drops && !(item.vendors || []).length ? Object.entries(item.drops.npc || {}).filter(([, chance]) => typeof chance === 'number' && chance >= 1).map(([id]) => top(id)).filter(Boolean) : [];
 				// A kill objective on a side's own NPC is a heal or a talk (the priest robes' wounded guards); raid bosses
@@ -1619,7 +1627,7 @@ test('#6315: Dungeon Set 2 points missing armor pieces to their dungeon and fini
 	const door = (key) => entrances.find((e) => e.key === key);
 	const stratholme = door('stratholme');
 	// The item droppers are in forever-db/data/item_source.jsonl. Where several dungeons
-	// drop a tradeable piece, the guide tip's first dungeon is the farming destination.
+	// drop a tradeable piece, the named dungeon is the farming destination.
 	// For Stratholme, entrances.json assigns the dropper to the live or undead wing.
 	const destinations = new Map();
 	const groups = [
@@ -1637,12 +1645,23 @@ test('#6315: Dungeon Set 2 points missing armor pieces to their dungeon and fini
 	for (const file of guides) {
 		const pieces = goals(file).filter(({ goal }) => goal.t === 'collect' && destinations.has(goal.item));
 		assert.equal(pieces.length, 16, file + ' has eight pieces on each side');
-		for (const { goal, step } of pieces) {
+		assert.equal(new Set(pieces.map(({ goal: g }) => [g.quest, g.item, g.oi].join('/'))).size, 16, file);
+		const path = goals(file);
+		for (const { goal, step, s } of pieces) {
 			const msg = file + ': ' + goal.itemName + ' for ' + goal.quest;
 			assert.ok(atDoor(goal, destinations.get(goal.item)), msg);
-			const handin = step.goals.find((g) => g.t === 'turnin' && g.quest === goal.quest);
-			const alliance = step.only.factions.includes('Alliance');
-			assert.ok(handin, msg + ' has a hand-in');
+			const [side] = step.only.factions;
+			const alliance = side === 'Alliance';
+			const matches = (verb) => path.filter((r) => r.goal.t === verb && r.goal.quest === goal.quest
+				&& (r.goal.only || r.step.only)?.factions.includes(side));
+			const accepts = matches('accept');
+			const returns = matches('turnin');
+			assert.equal(accepts.length, 1, msg);
+			assert.equal(returns.length, 1, msg);
+			assert.ok(accepts[0].s < s && s < returns[0].s, msg + ' between pickup and exchange');
+			const handin = returns[0].goal;
+			assert.equal(handin.f, alliance ? 'e' : undefined, msg);
+			assert.ok(!returns[0].step.when?.some((w) => ['has', 'equipped'].includes(w.k)), msg);
 			assert.deepEqual([handin.map, handin.npc, handin.x, handin.y],
 				alliance ? [1455, 230319, 43.6, 52.7] : [1454, 230317, 34.7, 38.1], msg + ' returns to its quest giver');
 		}
@@ -1682,7 +1701,7 @@ test('#6598: all Dungeon Set 2 guides offer the Ghost Revealer before returning 
 		assert.ok(later && later.step.goals.some((goal) => goal.t === 'use' && goal.item === 22115), file);
 		// The materials reminder comes while the player is still in a capital, where the bank is.
 		const leave = [8977, 8978].map((quest) => goals(file).find(({ goal }) => goal.t === 'turnin' && goal.quest === quest));
-		for (const found of leave) assert.match([found.step.note, found.step.tip].flat().join(' '), /4 Cured Rugged Hides/, file);
+		for (const found of leave) assert.ok(found.step.goals.some((g) => g.t === 'note' && /4 Cured Rugged Hides/.test(g.text)), file);
 	}
 });
 

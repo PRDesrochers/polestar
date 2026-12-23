@@ -102,6 +102,9 @@ const MODS = {
 	level: [...COMMON, 'grind'],
 	// `money <amount>`: hold that much; `task "<text>"`: done when the player ticks it.
 	money: ['text', 'optional', 'only', 'either'],
+	// `currency <id> <amount> "<Name>" [for item <id>]`: hold a client-read currency amount.
+	currency: ['text', 'optional', 'only', 'either', 'for'],
+	pvprank: ['text', 'optional', 'only', 'either'],
 	task: ['optional', 'only', 'either', ...COORDS],
 	note: ['optional', 'only', ...COORDS],
 	// `skill <Profession> <N> nearest`: the step's `goto` points are its places; the arrow takes the nearest (#2529).
@@ -125,7 +128,7 @@ const MODS = {
 };
 const VERBS = Object.keys(MODS);
 const MOD_LABEL = { at: '@x,y', count: 'xN', text: '"text"', until: 'until <N>', upto: 'upto <N>', criteria: 'criteria <n>', frame: 'era`/`live', xp: 'xp <N>', money: 'money <amount>', group: 'group [N]', grind: 'grind <npcId>' };
-const MOD_WORDS = ['map', 'npc', 'object', 'item', 'quest', 'r', 'lvl', 'optional', 'only', 'until', 'criteria', 'era', 'live', 'nearest', 'anywhere', 'gather', 'reward', 'choose', 'xp', 'money', 'group', 'direct', 'gossip', 'grind', 'either', 'off', 'upto', 'lure'];
+const MOD_WORDS = ['map', 'npc', 'object', 'item', 'quest', 'r', 'lvl', 'optional', 'only', 'until', 'criteria', 'era', 'live', 'nearest', 'anywhere', 'gather', 'reward', 'choose', 'xp', 'money', 'group', 'direct', 'gossip', 'grind', 'either', 'off', 'upto', 'lure', 'for'];
 // A party or raid: 2 to 40 players.
 const GROUP_MIN = 2;
 const GROUP_MAX = 40;
@@ -422,7 +425,11 @@ function parseGuide(text, file, diag) {
 				parseImage(step, toks, ln, err);
 			} else if (kw === 'loop') {
 				// Farming loops (`loop <zone> …`) gave way to gathering areas and fishing waters in 0.4.4.
-				if (toks.length > 1) err(ln, '`loop <zone> …` farming loops are gone: write the places as gathering areas (`area <zone> "<name>" …`)', 'area <zone> "<name>" … (docs/GUIDE_FORMAT.md, "Gathering areas")');
+				if (toks.length === 3 && !toks[1].quoted && !toks[2].quoted && LABEL_RE.test(toks[1].text)) {
+					if (step.routeLoop) err(ln, 'duplicate labeled `loop` in step');
+					else if (['reset', 'keep'].includes(toks[2].text)) step.routeLoop = { to: toks[1].text, mode: toks[2].text, line: ln };
+					else err(ln, '`loop` needs an earlier label and reset or keep: loop <label> reset|keep');
+				} else if (toks.length > 1) err(ln, '`loop <zone> …` farming loops are gone: write the places as gathering areas (`area <zone> "<name>" …`)', 'area <zone> "<name>" … (docs/GUIDE_FORMAT.md, "Gathering areas")');
 				else if (step.loop) err(ln, 'duplicate `loop` in step');
 				else step.loop = ln;
 			} else if (kw === 'keep') {
@@ -1009,6 +1016,30 @@ function parsePositional(verb, goal, toks, line, lex, ln, err, spans) {
 			goal.money = v;
 			return i + 1;
 		}
+		case 'currency': {
+			const id = t;
+			const amount = toks[i + 1];
+			const name = toks[i + 2];
+			if (!id || id.quoted || !INT_RE.test(id.text) || !Number.isSafeInteger(Number(id.text)) || Number(id.text) < 1 || Number(id.text) > 0xffffffff) {
+				return err(ln, `malformed currency id "${id ? id.text : ''}" (expected 1-4294967295)`, '`currency` needs an id, amount, and quoted name: currency <id> <amount> "<Name>"'), -1;
+			}
+			if (!amount || amount.quoted || !INT_RE.test(amount.text) || !Number.isSafeInteger(Number(amount.text)) || Number(amount.text) < 1) {
+				return err(ln, `malformed currency amount "${amount ? amount.text : ''}" (expected a positive whole number)`, '`currency` needs an id, amount, and quoted name: currency <id> <amount> "<Name>"'), -1;
+			}
+			if (!name || !name.quoted || !name.text.trim()) {
+				return err(ln, `malformed currency name "${name ? name.text : ''}" (expected a quoted name)`, '`currency` needs an id, amount, and quoted name: currency <id> <amount> "<Name>"'), -1;
+			}
+			goal.currencyId = Number(id.text);
+			goal.amount = Number(amount.text);
+			goal.currencyName = name.text;
+			return i + 3;
+		}
+		case 'pvprank': {
+			const rank = t && !t.quoted && INT_RE.test(t.text) ? Number(t.text) : 0;
+			if (!Number.isInteger(rank) || rank < 1 || rank > 14) return err(ln, `malformed PvP rank "${t ? t.text : ''}" (expected 1-14)`, '`pvprank` needs a rank: pvprank <rank>'), -1;
+			goal.pvpRank = rank;
+			return i + 1;
+		}
 		case 'task': {
 			if (!t) return err(ln, '`task` needs text: task "<what to do>"'), -1;
 			if (t.quoted) {
@@ -1286,6 +1317,19 @@ function parseGoal(verb, line, lex, ln, err, warn) {
 				if (!v) return err(ln, `malformed money "${tk ? tk.text : ''}" (copper, or e.g. 1g50s, 7s)`), null;
 				goal.rewardMoney = v;
 				i += 2;
+				continue;
+			}
+			case 'for': {
+				if (!use('for')) return null;
+				if (!toks[i + 1] || toks[i + 1].quoted || toks[i + 1].text.toLowerCase() !== 'item') {
+					return err(ln, '`for` needs an item id: for item <id>'), null;
+				}
+				if (goal.forItem !== undefined) return err(ln, 'duplicate `for item`'), null;
+				const v = intArg(i + 2, 'item id');
+				if (v === null) return null;
+				if (v > 0xffffffff) return err(ln, 'item id out of range (1-4294967295)'), null;
+				goal.forItem = v;
+				i += 3;
 				continue;
 			}
 			case 'until':

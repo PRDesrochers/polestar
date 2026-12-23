@@ -68,11 +68,14 @@ local defaults = {
 	repairGuild = false,     -- guild bank first when the rank allows
 	buyGoals = false,        -- buy what the step's buy goals still need
 	restock = true,          -- the merchant's Restock button, for the amounts set per character
+	restockLow = true,       -- warn once in chat when a tracked restock supply drops to a quarter in the field
 	itemMarks = true,        -- junk and keep marks: Ctrl+Alt-click and the two mark keys (QoL/Marks.lua)
 	itemMarksClick = true,   -- ... Ctrl+Alt-click cycles the marks (off: only the keys mark)
 	bagSpace = true,         -- free bag slots: the junk button and the bags-full banner
 	bagsLow = 2,             -- ... at this many free slots or fewer
+	bagsBanner = true,       -- ... also show an alert in the guide window while collecting (QoL/Space.lua)
 	spareBag = false,        -- ... offer to put a bag from the bags in an empty bag slot first, on a press (QoL/Space.lua, #2369)
+	bagInDungeons = false,   -- ... keep the bag space button on screen in dungeons when the guide hides in instances (#4290)
 	rewardHighlight = true,
 	rewardAutoPick = false,
 	rewardEquip = false,     -- wear what a turn-in gives when it is an upgrade
@@ -510,6 +513,20 @@ function Client.SlotInfo(bag, slot)
 	local C = C_Container
 	if C and C.GetContainerItemInfo then return C.GetContainerItemInfo(bag, slot) end
 	return nil
+end
+
+-- The item id in a slot, or nil when it is empty or unreadable. Only the id: the client's own
+-- C_Container.GetContainerItemID, which builds no info table; the info table's itemID on a client without it.
+function Client.SlotID(bag, slot)
+	local C = C_Container
+	local id
+	if C and C.GetContainerItemID then
+		id = readable(C.GetContainerItemID(bag, slot))
+	else
+		local info = readable(Client.SlotInfo(bag, slot))
+		id = info and readable(info.itemID)
+	end
+	return type(id) == "number" and id > 0 and id or nil
 end
 
 -- Whether the slot holds a quest's item or one that begins a quest (#1557: a grey quest starter,

@@ -288,3 +288,13 @@ test('R3: an item in a held container comes out of it (A Small Pack\'s compass, 
 	const before = 'step The pack\n  zone Un\'Goro Crater\n  collect 11104\n';
 	assert.match(of(play(before, { persona: HUMAN }), 'R3')[0].reason, /Large Compass: the data has no mob, object or vendor/, 'without the pack it is still a finding');
 });
+
+test('a solo chain skips party steps and party-only hand-offs', () => {
+	const { chains, whenHolds } = require('../tools/lib/playtest-honest');
+	const party = [{ k: 'party', n: 3 }];
+	const solo = [{ k: 'party', neg: true }];
+	assert.equal(whenHolds({ groups: 'do' }, party), false);
+	assert.equal(whenHolds({ groups: 'do' }, solo), true);
+	const start = { id: 'start', nextChoices: ['party', 'solo'], nextWhen: { party, solo } };
+	assert.deepEqual(chains([start, { id: 'party' }, { id: 'solo' }]).map((c) => c.map((g) => g.id)), [['start', 'solo'], ['party']]);
+});

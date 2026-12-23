@@ -244,3 +244,22 @@ fn the_allow_list_patterns_compile_and_cut_what_they_allow() {
 	let left = leaks::leak_words("see docs/TRANSLATING.md · Polestar · https://polestar.gg/x · /polestar guides to pick", &flagged, &allow, "ruRU");
 	assert_eq!(left, ["see", "pick"]);
 }
+
+#[test]
+fn the_turkish_frame_editor_teaches_its_own_words_but_not_english() {
+	let r = planted(
+		"trTR",
+		r#"
+leaks.try("move frames", function()
+	local label = CreateFrame("Frame", nil, UIParent):CreateFontString()
+	label:SetText(Polestar.L["Move frames: every control"])
+	label:SetText("Fetch twelve crabs along the creek")
+end)"#,
+		"",
+		false,
+		None,
+	);
+	assert!(r.get("errors").is_empty());
+	let found = mine(&r, "move frames");
+	assert_eq!(found.iter().map(|l| l.get("text").to_js_string()).collect::<Vec<_>>(), ["Fetch twelve crabs along the creek"]);
+}

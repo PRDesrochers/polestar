@@ -266,7 +266,7 @@ local function buildPinsPreview(view)
 		["nav.trailDots"] = { h.Me, target }, ["nav.trailDotAlpha"] = { h.Me, target },
 		["nav.upcomingPins"] = steps, ["nav.stepPinSize"] = steps, ["nav.stepRingColor"] = steps,
 		["nav.stepColorMode"] = steps, ["nav.stepColor"] = steps, ["nav.stepNumberSize"] = steps,
-		["nav.stepNumbers"] = steps, ["nav.stepNumberColor"] = steps, ["nav.stepNumberOutline"] = steps,
+		["nav.hideTargetOverlapNumber"] = all, ["nav.stepNumbers"] = steps, ["nav.stepNumberColor"] = steps, ["nav.stepNumberOutline"] = steps,
 		["nav.upcomingCount"] = steps, ["nav.stepAlpha"] = { steps[1] }, ["nav.stepFadeTo"] = { steps[#steps] },
 		["nav.upcomingMinimap"] = mmSteps, ["nav.stepMinimapSize"] = mmSteps,
 		["nav.mapIcons"] = all, ["nav.worldIconSize"] = { h.Map }, ["nav.minimapIconSize"] = { mmTarget, unpack(mmSteps) },
@@ -479,6 +479,9 @@ local SPECS = {
 					shown = function() return 1, 1, 1 end, source = function() return L["White"] end },
 			},
 			more = {
+				{ kind = "toggle", key = "nav.hideTargetOverlapNumber", label = L["Hide number near the target"], new = "0.5.2", disabled = numbersOff,
+					search = "target, overlap, number, step pin",
+					help = L["Hide a step pin's number when the pin is close to the arrow's target on the same map and floor. The pin and its tooltip remain."] },
 				{ kind = "dropdown", key = "nav.stepNumberOutline", label = L["Outline"], new = NEW, disabled = numbersOff,
 					search = "outline, shadow, border, thick, contrast, readable, font",
 					help = L["The dark edge around each number, so it reads on any map."],

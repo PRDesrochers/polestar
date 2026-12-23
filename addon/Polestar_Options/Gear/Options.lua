@@ -12,6 +12,10 @@ local L = ns.L
 
 if not (Gear and ns.RegisterOptions) then return end
 
+-- Keep the optional switch out of login. Free mode only acts on an
+-- explicit true, including a saved choice before Settings first opens.
+ns.RegisterDefaults("free", { wishlist = false })
+
 local function disabled()
 	return not ns.Get("gear.enabled")
 end
@@ -36,6 +40,10 @@ ns.RegisterOptions({
 		search = "upgrades, stat weights, adjust weights, manage custom weights, pair with bag items, weight mode, pawn, forever leveling bis, flbis, polesim, best in slot, bis, item score, compare gear",
 		help = L["Connects to ForeverLevelingBiS for gear upgrade advice and names the best quest reward to take."] },
 	controls = {
+		{ kind = "toggle", key = "free.wishlist", label = L["Wish list quests in Free mode"],
+			needs = function() return ns.Compat.AddOnPresent("ForeverLevelingBiS") end,
+			search = "free mode, wish list, forever leveling bis, flbis, bis, rewards, pick up quests",
+			help = L["Free mode leads you to quests for items on your Forever Leveling BiS wish lists, starting with any prerequisites. Requires version 1.16.1 or later. Reward choices stay the same."] },
 		{ kind = "toggle", key = "gear.useFlbis", label = L["Use Forever Leveling BiS when installed"], disabled = disabled,
 			needs = function() return ns.Compat.AddOnPresent("ForeverLevelingBiS") end,
 			search = "forever leveling bis, flbis, bis, upgrades, stat weights",

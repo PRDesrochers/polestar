@@ -375,7 +375,55 @@ end
 -- The view
 ---------------------------------------------------------------------------
 
+-- Show a guide location without taking over the arrow or the quest log.
+local GUIDE_POINT = "maps.guidePoint"
+function Maps.CanShowGuidePoint(place)
+	return type(place) == "table" and type(place.map) == "number" and place.map > 0
+		and type(place.x) == "number" and place.x >= 0 and place.x <= 100
+		and type(place.y) == "number" and place.y >= 0 and place.y <= 100
+		and ns.Pins and ns.Compat.CanOpenWorldMap()
+end
+
+-- OpenMap can show this point beyond the zone hosting the canvas, or on its
+-- stitched world where the game's map has no projection for it.
+local function guideLayout(pin)
+	return function(projected, view)
+		local O = _G.OpenMapAPI
+		if view.map ~= WorldMapFrame or type(O) ~= "table" or type(O.IsStitched) ~= "function"
+			or type(O.CanvasFromWorldPos) ~= "function" then return projected end
+		local ok, stitched = pcall(O.IsStitched)
+		if not (ok and stitched) then return projected end
+		local c, wx, wy = ns.Compat.MapToWorld(pin.map, pin.x, pin.y, pin.f)
+		if not c then return projected end
+		local placed, u, v = pcall(O.CanvasFromWorldPos, c, wx, wy)
+		if placed and type(u) == "number" and type(v) == "number" then
+			return { { pin = pin, x = u * 100, y = v * 100 } }
+		end
+		return projected
+	end
+end
+
+function Maps.GuidePointMenuItem(place, label)
+	if not Maps.CanShowGuidePoint(place) then return nil end
+	local map, x, y, f = place.map, place.x, place.y, place.f
+	return { text = L["Show on map"], icon = "icon-goto", onClick = function()
+		if ns.Compat.InCombat() then
+			ns.Print(L["The map can't open in combat: press Show on map again when it ends."])
+			return
+		end
+		if not ns.Compat.OpenWorldMap(map) then return end
+		local r, g, b = ns.Theme.Accent()
+		local pin = {
+			map = map, x = x, y = y, f = f,
+			icon = "map:pin", size = 17, color = { r, g, b, 1 },
+			state = "focus", glow = true, pulse = true, priority = 110, tooltip = label,
+		}
+		ns.Pins.SetLayer(GUIDE_POINT, { pin }, { world = true, minimap = false, worldLayout = guideLayout(pin) })
+	end }
+end
+
 local function onView(view, what)
+	if what == "hide" and view.map == WorldMapFrame and ns.Pins then ns.Pins.ClearLayer(GUIDE_POINT) end
 	local rec = recs[view.map]
 	if not rec then return end
 	if what == "show" or what == "map" then

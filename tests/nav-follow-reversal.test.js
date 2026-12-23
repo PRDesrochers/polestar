@@ -118,6 +118,20 @@ test('a step just short of a covered turn takes the next piece without passing a
 	assert.deepEqual(stop, [20, 0]);
 });
 
+test('a short step onto a steep descent releases the turn but keeps a drop or a stop', () => {
+	const [before, near, drop, stop, climb] = follow(`
+		local function walk(x, drop, stop, z)
+			local xs = {0, 28, 28, 34}
+			if drop then xs.drops = { [3] = true } end
+			local aim = path(xs, {0, 0, 17, 19}, {90, 72, z or 52, 42}, nil, true)
+			return { aim(x, 0, stop) }
+		end
+		emit({ walk(27), walk(27.73), walk(27.73, true), walk(27.73, false, 2), walk(27.73, false, nil, 92) })
+	`);
+	assert.deepEqual(near, [28, 17]);
+	for (const held of [before, drop, stop, climb]) assert.deepEqual(held, [28, 0]);
+});
+
 test('a clear line over a tunnel cannot skip a bend still several segments away', () => {
 	const targets = follow(`
 		local function test(x, y, sight, join)

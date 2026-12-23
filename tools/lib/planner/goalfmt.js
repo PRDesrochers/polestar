@@ -24,7 +24,7 @@ const cap = (w) => w.charAt(0).toUpperCase() + w.slice(1);
 
 // Fields the parser derives from how a line is written; a caller may leave them out.
 const DERIVED = ['explicitCoords', 'npcExplicit', 'objectExplicit', 'itemExplicit', 'skillQuoted', 'factionQuoted', 'gatherSkillQuoted'];
-const NUMERIC = ['quest', 'oi', 'npc', 'object', 'item', 'x', 'y', 'coordMap', 'r', 'count', 'minLevel', 'untilSkill', 'criteria', 'rewardXp', 'rewardMoney', 'level', 'frac', 'levelXp', 'grind', 'spell', 'factionId', 'standing', 'achievement', 'rank', 'gatherRank', 'gatherMin', 'gatherMax', 'points', 'upto', 'gossip', 'seconds'];
+const NUMERIC = ['quest', 'oi', 'npc', 'object', 'item', 'currencyId', 'amount', 'forItem', 'pvpRank', 'x', 'y', 'coordMap', 'r', 'count', 'minLevel', 'untilSkill', 'criteria', 'rewardXp', 'rewardMoney', 'level', 'frac', 'levelXp', 'grind', 'spell', 'factionId', 'standing', 'achievement', 'rank', 'gatherRank', 'gatherMin', 'gatherMax', 'points', 'upto', 'gossip', 'seconds'];
 const NUM_TEXT = /^-?\d+(?:\.\d+)?$/;
 
 // Verbs whose positional arguments include the key (written there unless `<key>Explicit`).
@@ -237,6 +237,14 @@ function positionalTokens(verb, f) {
 		case 'money':
 			if (f.money !== undefined) out.push(moneyText(f.money));
 			break;
+		case 'currency':
+			id('currencyId');
+			id('amount');
+			name('currencyName');
+			break;
+		case 'pvprank':
+			id('pvpRank');
+			break;
 		case 'note':
 		case 'task':
 			// Written by formatGoal: bare only when nothing follows.
@@ -343,6 +351,7 @@ function formatGoal(fields) {
 	if (f.rewardMoney !== undefined) push('money', `money ${moneyText(f.rewardMoney)}`);
 	if (f.direct && verb === 'turnin') push('direct', 'direct');
 	if (f.off) push('off', 'off');
+	if (f.forItem !== undefined && verb === 'currency') push('for', `for item ${f.forItem}`);
 	if (f.group) push('group', f.group.size !== undefined ? `group ${f.group.size}` : 'group');
 	const label = f.text !== undefined && !XY_POSITIONAL.includes(verb) && !TEXT_POSITIONAL.has(verb) ? quote(f.text) : null;
 	if (f.optional) push('optional', 'optional');
@@ -433,6 +442,8 @@ const POSITIONAL = {
 	enter: [fld('location', 'text', 'Zone or area', { required: true })],
 	level: [fld('level', 'int', 'Level', { required: true }), fld('frac', 'number', 'Share of the level (0-1)', { required: false }), fld('levelXp', 'int', 'XP into the level', { required: false })],
 	money: [fld('money', 'int', 'Amount in copper', { required: true })],
+	currency: [idf('currencyId', 'Currency ID', true), fld('amount', 'int', 'Currency amount', { required: true }), fld('currencyName', 'text', 'Currency name', { required: true })],
+	pvprank: [fld('pvpRank', 'int', 'PvP rank', { required: true })],
 	task: [fld('text', 'text', 'What to do', { required: true })],
 	note: [fld('text', 'text', 'Text', { required: true })],
 	skill: [fld('skill', 'text', 'Profession', { required: true }), fld('level', 'int', 'Skill rank', { required: true })],
@@ -470,6 +481,7 @@ const MODIFIER_FIELDS = {
 	npc: [idf('npc', 'NPC')],
 	object: [idf('object', 'Object')],
 	item: [idf('item', 'Item')],
+	for: [idf('forItem', 'Item acquired', false)],
 	gossip: [fld('gossip', 'int', 'Gossip option')],
 	quest: [idf('quest', 'Quest'), fld('oi', 'int', 'Objective')],
 	count: [fld('count', 'int', 'Count')],
@@ -501,7 +513,7 @@ const MODIFIER_FIELDS = {
 	only: [fld('onlyText', 'text', 'Only for')],
 };
 // Modifier order of the schema = the order formatGoal writes them.
-const MOD_ORDER = ['at', 'map', 'r', 'frame', 'npc', 'object', 'item', 'gossip', 'quest', 'count', 'upto', 'lvl', 'grind', 'until', 'criteria', 'nearest', 'anywhere', 'lure', 'gather', 'choose', 'reward', 'xp', 'money', 'direct', 'off', 'group', 'text', 'optional', 'either', 'only'];
+const MOD_ORDER = ['at', 'map', 'r', 'frame', 'npc', 'object', 'item', 'gossip', 'quest', 'count', 'upto', 'lvl', 'grind', 'until', 'criteria', 'nearest', 'anywhere', 'lure', 'gather', 'choose', 'reward', 'xp', 'money', 'direct', 'off', 'group', 'for', 'text', 'optional', 'either', 'only'];
 
 function verbSchema() {
 	const verbs = {};

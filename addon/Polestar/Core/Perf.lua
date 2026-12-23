@@ -21,6 +21,8 @@
 --     handlers together, or the game's profiler's figure for Polestar and
 --     Polestar_Nav, came to FRAME_MS or more, with its three slowest calls
 --     (many small handlers on one event stutter as much as one slow one);
+--     LastTime describes the preceding frame. Keep that frame's handlers,
+--     loads and heap growth together until its profiler figures arrive.
 --   - the game frames of HITCH_MS or more, and how many of them were
 --     Polestar's;
 --   - every SAMPLE_EVERY seconds the game's own addon profiler
@@ -71,15 +73,17 @@ local on, ran = false, false
 local clock
 local startedAt, stoppedAt
 local cost -- the probe's own cost per call, ms
-local stats, sites, calls
+local stats, sites
+local calls, ringCount = 0, 0
 -- bigFrames: the BIG largest frames of HITCH_MS or more (Polestar's handlers, or the profiler's figure for Polestar
 -- and Polestar_Nav), largest first, kept whatever the ring drops (#3881: a 27-minute session's 826 ms frame had
 -- left the ring of the last RING spikes long before the report, so the report named none).
-local ring, ringHead, ringCount, spikes, slowFrames, bigFrames
+local ring, ringHead, spikes, slowFrames, bigFrames
 local hitches
 local depth, debt, childMs = 0, 0, {}
 -- This frame's handlers (the outermost ones) and its three slowest.
-local fSum, fCalls, fNavMs, prevNavMs = 0, 0, 0, 0
+local fSum, fCalls, fOwnKB = 0, 0, 0
+local prev
 local fKey, fKind, fWhere, fMs = {}, {}, {}, { 0, 0, 0 }
 local profiler, LAST, M
 local base, last, overall, game, topPeak, topSlow
@@ -88,22 +92,34 @@ local plain = {}
 
 local function now() return (GetTime() or 0) - startedAt end
 
-local function push(e)
+-- A frame first recognised by LastTime belongs before this frame's spikes.
+local function push(e, newer)
+	newer = newer or 0
+	if newer >= RING then return end
 	ringHead = ringHead % RING + 1
-	ring[ringHead] = e
+	local i = ringHead
+	for _ = 1, newer do
+		local prior = (i - 2) % RING + 1
+		ring[i] = ring[prior]
+		i = prior
+	end
+	ring[i] = e
 	if ringCount < RING then ringCount = ringCount + 1 end
 end
 
 -- The guide step, the quests in the log, combat and the map, when a spike
 -- comes.
-local function context(e)
+local function context(e, brief)
 	local E, C = ns.Engine, ns.Compat
 	local g = E and E.GetGuide and E.GetGuide()
 	e.guide = g and g.id
 	e.step = E and E.GetStepIndex and E.GetStepIndex()
+	e.combat = InCombatLockdown and InCombatLockdown() or nil
+	-- Avoid a quest log scan and a map query on every fast frame. A later
+	-- profiler reading cannot tell us their values in this frame.
+	if brief then return end
 	local log = C and C.GetLogQuests and C.GetLogQuests()
 	e.log = type(log) == "table" and #log or nil
-	e.combat = InCombatLockdown and InCombatLockdown() or nil
 	local map = C_Map and C_Map.GetBestMapForUnit and C_Map.GetBestMapForUnit("player")
 	if C and C.Readable then map = C.Readable(map) end
 	e.map = type(map) == "number" and map or nil
@@ -160,7 +176,7 @@ local function timed(fn, kind, where, ...)
 	if kind == 4 and sites[fn] == nil then
 		local b = ...
 		if type(b) == "table" and rawget(b, "psClick") then
-			local label = b.Label and b.Label.GetText and b.Label:GetText()
+			local label = b.Label and b.Label.GetText and ns.Compat.Readable(b.Label:GetText())
 			sites[fn] = "click " .. ((type(label) == "string" and label ~= "") and label or "a button")
 		end
 	end
@@ -170,9 +186,13 @@ local function timed(fn, kind, where, ...)
 	depth = d
 	childMs[d] = 0
 	local d0 = debt
+	-- Count positive heap changes once per outer call. A collection during
+	-- the call can hide growth, so this is an estimate, not an allocation total.
+	local kb = d == 1 and collectgarbage("count")
 	local t0 = clock()
 	call(fn, ...)
 	local t1 = clock()
+	if kb then fOwnKB = fOwnKB + max(0, collectgarbage("count") - kb) end
 	local ms = t1 - t0 - (debt - d0)
 	local own = ms - childMs[d]
 	depth = d - 1
@@ -206,12 +226,11 @@ local function timed(fn, kind, where, ...)
 end
 
 local function clearFrame()
-	prevNavMs, fNavMs = fNavMs, 0
-	fSum, fCalls = 0, 0
+	fSum, fCalls, fOwnKB = 0, 0, 0
 	for i = 1, 3 do fKey[i], fKind[i], fWhere[i], fMs[i] = nil, nil, nil, 0 end
 end
 
-local function noteExternal(name, ms, isNav)
+local function noteExternal(name, ms)
 	if not on or type(ms) ~= "number" or ms < 0 then return end
 	calls = calls + 1
 	local key = type(name) == "string" and name ~= "" and name or "Polestar_Nav/PathJobs"
@@ -222,7 +241,6 @@ local function noteExternal(name, ms, isNav)
 	end
 	s.n, s.ms, s.own = s.n + 1, s.ms + ms, s.own + ms
 	if ms > s.max then s.max = ms end
-	if isNav and depth == 0 then fNavMs = fNavMs + ms end
 	if depth > 0 then
 		childMs[depth] = childMs[depth] + ms
 	else
@@ -238,9 +256,6 @@ local function noteExternal(name, ms, isNav)
 	end
 	if ms >= SPIKE_MS then spike(key, 3, nil, ms, ms, depth + 1) end
 end
-local function noteNavSlice(name, ms)
-	noteExternal(name, ms, true)
-end
 
 local NAV = "Polestar_Nav"
 local navLoaded
@@ -248,11 +263,19 @@ local navLoaded
 -- What happened in a frame outside the handlers the probe wraps, for a slow
 -- frame no handler accounts for (#3640: a 416 ms frame came with no name):
 -- the addons loaded in it (ADDON_LOADED) and the memory a collection freed.
-local frameLoads, lastKB = {}, nil
+local frameLoads, lastKB
 local hookNav
+-- Reports contain addon names only, never paths or protected values.
+local function addonName(name)
+	name = ns.Compat.Readable(name)
+	if type(name) == "string" and name ~= "" and not name:find("[/\\%c]") then return name end
+end
+
 local function onLoaded(_, event, name)
 	if event == "ADDON_LOADED" then
-		if #frameLoads < 4 then frameLoads[#frameLoads + 1] = tostring(name) end
+		name = addonName(name)
+		if not name then return end
+		if #frameLoads < 4 then frameLoads[#frameLoads + 1] = name end
 		if name == NAV and on then
 			if profiler and not navLoaded then
 				navLoaded = pcall(profiler.GetAddOnMetric, NAV, LAST) or false
@@ -262,52 +285,78 @@ local function onLoaded(_, event, name)
 	end
 end
 
--- Once a frame: the frame's handlers against the profiler's figures.
-local function onFrame()
-	local mine, nav, all, app
-	if profiler then
-		mine = profiler.GetAddOnMetric(ADDON, LAST)
-		-- The walking router's frames and timers are its own addon's.
-		nav = navLoaded and profiler.GetAddOnMetric(NAV, LAST) or nil
-		all = profiler.GetOverallMetric(LAST)
-		app = profiler.GetApplicationMetric(LAST)
+-- Record a slow frame as soon as either source sees it. A larger profiler
+-- figure can move an existing entry up the list, but never adds it twice.
+local function recordFrame(e, size)
+	if not e.slow then
+		e.slow = true
+		slowFrames = slowFrames + 1
+		for _, t in ipairs(e.top) do place(t) end
+		push(e, spikes - e.spikes)
+		e.spikes, e.slots = nil, nil
 	end
-	local ours = fSum >= FRAME_MS or (mine or 0) + (nav or 0) >= FRAME_MS
+	if e.size and e.size >= size then return end
+	if e.size and e.size >= HITCH_MS then
+		for i, entry in ipairs(bigFrames) do
+			if entry == e then table.remove(bigFrames, i); break end
+		end
+	end
+	e.size = size
+	if size < HITCH_MS then return end
+	local i = #bigFrames + 1
+	while i > 1 and bigFrames[i - 1].size < size do i = i - 1 end
+	if i <= BIG then
+		table.insert(bigFrames, i, e)
+		bigFrames[BIG + 1] = nil
+	end
+end
+
+-- LastTime is one frame behind for both addons, including PathJobs slices.
+local function finishFrame(e)
+	local read = ns.Compat.Readable
+	local mine = read(profiler.GetAddOnMetric(ADDON, LAST))
+	local nav = navLoaded and read(profiler.GetAddOnMetric(NAV, LAST)) or nil
+	local app = read(profiler.GetApplicationMetric(LAST))
+	local total = (mine or 0) + (nav or 0)
+	if e.slow or total >= FRAME_MS then
+		e.mine, e.nav, e.all, e.app = mine, nav, read(profiler.GetOverallMetric(LAST)), app
+		if total - e.ms >= 1 then e.outside = total - e.ms end
+		recordFrame(e, total)
+	end
 	if app and app >= HITCH_MS then
 		hitches.n = hitches.n + 1
 		if app > hitches.worst then hitches.worst = app end
-		if ours then hitches.ours = hitches.ours + 1 end
+		if e.slow then hitches.ours = hitches.ours + 1 end
 	end
+end
+
+local function onFrame()
+	if prev then finishFrame(prev) end
 	local kb = collectgarbage("count")
-	if ours then
-		slowFrames = slowFrames + 1
-		local e = { t = now(), slow = true, ms = fSum, calls = fCalls, mine = mine, nav = nav, all = all, app = app, top = {} }
+	if profiler or fSum >= FRAME_MS then
+		-- Reuse the pending entry and its three slots until a slow frame
+		-- claims them. Without a profiler only slow frames need storage.
+		local e = prev and not prev.slow and prev or { top = {}, slots = {} }
+		e.t, e.ms, e.calls, e.ownKB, e.spikes = now(), fSum, fCalls, fOwnKB, spikes
 		for i = 1, 3 do
-			if fKey[i] then e.top[i] = place({ key = fKey[i], kind = fKind[i], where = fWhere[i], ms = fMs[i] }) end
-		end
-		local navPrev = (prevNavMs > 0 and (nav or 0) > fNavMs) and math.min(nav - fNavMs, prevNavMs) or 0
-		local outside = (mine or 0) + (nav or 0) - fSum - navPrev
-		if navPrev >= 1 then e.navPrev = navPrev end
-		if outside >= 1 then e.outside = outside end
-		if #frameLoads > 0 then e.loads = table.concat(frameLoads, ",") end
-		-- The Lua heap's change since the last frame: a collection freed it, or the work allocated (time outside the
-		-- handlers that allocated nothing was in the client's own calls, not Lua).
-		if lastKB and lastKB - kb >= 1024 then e.freedKB = lastKB - kb elseif lastKB and kb - lastKB >= 1024 then e.grewKB = kb - lastKB end
-		context(e)
-		push(e)
-		local size = max(fSum, (mine or 0) + (nav or 0))
-		if size >= HITCH_MS then
-			e.size = size
-			local i = #bigFrames + 1
-			while i > 1 and bigFrames[i - 1].size < size do i = i - 1 end
-			if i <= BIG then
-				table.insert(bigFrames, i, e)
-				bigFrames[BIG + 1] = nil
+			if fKey[i] then
+				local t = e.slots[i] or {}
+				t.key, t.kind, t.where, t.ms = fKey[i], fKind[i], fWhere[i], fMs[i]
+				e.slots[i], e.top[i] = t, t
+			else
+				e.top[i] = nil
 			end
 		end
+		e.loads = #frameLoads > 0 and concat(frameLoads, ",") or nil
+		local delta = kb - lastKB
+		e.grewKB = delta >= 1024 and delta or nil
+		e.freedKB = delta <= -1024 and -delta or nil
+		context(e, fSum < FRAME_MS)
+		if fSum >= FRAME_MS then recordFrame(e, fSum) end
+		prev = profiler and e or nil
 	end
 	lastKB = kb
-	if #frameLoads > 0 then frameLoads = {} end
+	for i = #frameLoads, 1, -1 do frameLoads[i] = nil end
 	clearFrame()
 end
 
@@ -318,7 +367,7 @@ local function ownAddons()
 	local out = { ADDON }
 	if not (count and info and loaded) then return out end
 	for i = 1, count() or 0 do
-		local name = info(i)
+		local name = addonName(info(i))
 		if type(name) == "string" and name ~= ADDON and name:find("^Polestar_") and loaded(name) and ns.OwnAddon(name) then
 			out[#out + 1] = name
 		end
@@ -330,7 +379,7 @@ local function figures(read)
 	local out = {}
 	for i, m in ipairs(METRICS) do
 		local ok, v = pcall(read, M[m])
-		if not ok or type(v) ~= "number" then return nil end
+		if not ok or type(ns.Compat.Readable(v)) ~= "number" then return nil end
 		out[i] = v
 	end
 	return out
@@ -341,7 +390,8 @@ local function top(metric)
 	if not ok or type(list) ~= "table" then return nil end
 	local out = {}
 	for _, r in ipairs(list) do
-		if type(r) == "table" and type(r.addOnName) == "string" then out[#out + 1] = { name = r.addOnName, v = r.metricValue or 0 } end
+		local name = type(r) == "table" and addonName(r.addOnName)
+		if name then out[#out + 1] = { name = name, v = ns.Compat.Readable(r.metricValue) or 0 } end
 	end
 	return out
 end
@@ -386,12 +436,12 @@ hookNav = function()
 	-- fall back to Path.after wrapping for stubs/mocks that only provide Path.after.
 	if Path.onSlice == false then
 		plain.navPath, plain.navHook = Path, true
-		Path.onSlice = noteNavSlice
+		Path.onSlice = noteExternal
 	elseif type(Path.after) == "function" then
 		plain.navPath, plain.navAfter = Path, Path.after
 		Path.after = function(fn)
-			noteSite(fn)
-			return plain.navAfter(function(...) timed(fn, 3, nil, ...) end)
+			-- A queued slice can run after Stop. Safe uses the current dispatcher.
+			return plain.navAfter(ns.Safe(fn))
 		end
 	end
 end
@@ -432,10 +482,9 @@ local function reset()
 	hitches = { n = 0, ours = 0, worst = 0 }
 	base, last, overall, game, topPeak, topSlow = {}, {}, nil, nil, nil, nil
 	depth, debt = 0, 0
-	fNavMs, prevNavMs = 0, 0
+	prev = nil
 	clearFrame()
 end
-reset()
 
 -- The probe's own cost per call: CALIBRATE empty calls timed, against as
 -- many through the plain SafeCall.
@@ -456,7 +505,7 @@ end
 function Perf.IsOn() return on end
 function Perf.Cost() return cost end
 function Perf.Note(name, ms)
-	noteExternal(name, ms, false)
+	noteExternal(name, ms)
 end
 
 function Perf.Start()
@@ -484,7 +533,7 @@ function Perf.Start()
 	watcher:SetScript("OnUpdate", onFrame)
 	watcher:SetScript("OnEvent", onLoaded)
 	watcher:RegisterEvent("ADDON_LOADED")
-	frameLoads, lastKB = {}, nil
+	frameLoads, lastKB = {}, collectgarbage("count")
 	-- Not ns.NewTicker: the probe's own sampling stays out of what it times.
 	sampler = C_Timer.NewTicker(SAMPLE_EVERY, function() call(sample) end)
 	return true
@@ -497,7 +546,9 @@ function Perf.Stop()
 	ns.SetProbe(nil)
 	unwrapMaking()
 	watcher:SetScript("OnUpdate", nil)
+	watcher:SetScript("OnEvent", nil)
 	watcher:UnregisterEvent("ADDON_LOADED")
+	prev, frameLoads = nil, nil
 	if sampler then sampler:Cancel() end
 	sampler = nil
 	call(sample)
@@ -582,15 +633,14 @@ local function spikeText(e)
 		local tops = {}
 		for i, t in ipairs(e.top) do tops[i] = handler(t.key, t.kind, t.where, nil, t.at, t.of) .. " " .. ms1(t.ms) end
 		s = fmt("frame %s ms in %d calls", ms1(e.ms), e.calls)
-		if e.mine then
+		if e.mine or e.nav then
 			s = s .. fmt(" (profiler: Polestar %s%s, addons %s, game %s)", ms1(e.mine), e.nav and (", Polestar_Nav " .. ms1(e.nav)) or "", ms1(e.all), ms1(e.app))
 		end
 		if #tops > 0 then s = s .. ": " .. concat(tops, ", ") end
-		if e.navPrev then s = s .. fmt("; Polestar_Nav/PathJobs %s ms (prev frame)", ms1(e.navPrev)) end
 		if e.outside then s = s .. fmt("; %s ms outside the handlers", ms1(e.outside)) end
 		if e.loads then s = s .. "; loaded " .. e.loads end
 		if e.freedKB then s = s .. fmt("; garbage collected %.1f MB", e.freedKB / 1024) end
-		if e.grewKB then s = s .. fmt("; Lua memory grew %.1f MB", e.grewKB / 1024) end
+		if e.grewKB then s = s .. fmt("; Lua memory grew %.1f MB (Polestar's handlers %.1f MB)", e.grewKB / 1024, e.ownKB / 1024) end
 	else
 		s = fmt("%s %s ms (own %s)", handler(e.key, e.kind, e.where, nil, e.at, e.of), ms1(e.ms), ms1(e.own))
 		if e.depth > 1 then s = s .. " nested" end
@@ -619,7 +669,7 @@ end
 local function worst(list, frames)
 	local w
 	for _, e in ipairs(list) do
-		if (e.slow == true) == frames and (not w or e.ms > w.ms) then w = e end
+		if (e.slow == true) == frames and (not w or (e.size or e.ms) > (w.size or w.ms)) then w = e end
 	end
 	return w
 end

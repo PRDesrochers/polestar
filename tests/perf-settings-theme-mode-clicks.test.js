@@ -342,3 +342,45 @@ emit({
 	assert.equal(out.presetValuesCalls, 0, 'unrelated setting change must not redraw visible GuideWindow preset cards');
 	assert.equal(out.welcomeRenderCalls, 0, 'hidden Welcome window must not re-render on unrelated setting change');
 });
+
+test('large widget visibility walks release their scratch space after repainting', () => {
+	const [out] = runAddon({
+		stubs: ['stub_world.lua'],
+		addons: ['Polestar'],
+		login: true,
+		script: `
+local T, W = Polestar.Theme, Polestar.Widgets
+local calls, rows = 0, {}
+local function paint() calls = calls + 1 end
+local function shown() return true end
+local function parent(row) return row.parent end
+local function kept()
+	collectgarbage("collect")
+	collectgarbage("collect")
+	return collectgarbage("count")
+end
+T.Refresh()
+T.Refresh()
+-- Each visible row has a different parent. Register them before measuring
+-- so the only large allocation during repaint is the walk's scratch table.
+for i = 1, 5000 do
+	local row = { IsShown = shown, GetParent = parent, parent = {}, Refresh = paint }
+	rows[row] = true
+	W.Painter(row, paint)
+end
+local function batch()
+	for row in pairs(rows) do W.RefreshShown(row) end
+end
+local function growth(fn, arg)
+	calls = 0
+	local before = kept()
+	fn(arg)
+	assert(calls == 5000, calls)
+	return kept() - before
+end
+emit({ repaint = growth(T.Refresh), all = growth(W.RefreshShownAll, rows), batch = growth(W.RefreshShownBatch, batch) })`,
+	}).emitted;
+	for (const [pass, kib] of Object.entries(out)) {
+		assert.ok(kib < 40, `${pass} kept ${kib} KiB after a large visibility walk`);
+	}
+});

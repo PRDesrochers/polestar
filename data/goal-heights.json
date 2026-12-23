@@ -431,6 +431,19 @@
 			"note": "horde/50-60/04-azshara, step \"Blackrock Depths\": portal floor at the bottom of Blackrock Mountain."
 		},
 		{
+			"id": "rec-1428-32.9-25.3",
+			"map": 1428,
+			"x": 32.9,
+			"y": 25.3,
+			"frame": "live",
+			"z": 286,
+			"source": {
+				"kind": "recording",
+				"ref": "123 players entered Blackrock Spire near 32.88,25.27 in Burning Steppes. The server exit (1470) is at height 287.2. Walks from both gates and the Molten Span reach the portal floor at 286."
+			},
+			"note": "Dungeon Set 2, the shared Upper and Lower Blackrock Spire portal (#7019)."
+		},
+		{
 			"id": "rec-1413-46.6-35.7",
 			"map": 1413,
 			"x": 46.6,

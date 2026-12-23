@@ -10,6 +10,30 @@ const { test } = require('node:test');
 const assert = require('node:assert/strict');
 const { runAddon } = require('./helpers/lua');
 
+test('login times record only readable successes before and after Compat loads', () => {
+	const [out] = runAddon({
+		addons: [{ name: 'Polestar', files: ['Core/Init.lua'] }],
+		script: `
+local load = Polestar.LoadNoted
+local hidden = {}
+issecretvalue = nil
+local ok, loaded = load(function() return true end, "Polestar_ItemDB")
+assert(ok and loaded)
+function issecretvalue(value) return value == hidden end
+local _, result = load(function() return hidden end, "Polestar_Movers")
+assert(issecretvalue(result))
+local _, failed, reason = load(function() return nil, "DISABLED" end, "Polestar_Options")
+assert(not failed and reason == "DISABLED")
+issecretvalue = nil
+Polestar.Compat = { Readable = function(value) if value ~= hidden then return value end end }
+load(function() return hidden end, "Polestar_Movers")
+load(function() return true end, "Polestar_Options")
+local loads = Polestar.LoginStamps.loads
+emit({ #loads, loads[1].name, loads[2].name })`,
+	}).emitted;
+	assert.deepEqual(out, [2, 'Polestar_ItemDB', 'Polestar_Options']);
+});
+
 test('login times: files, setup, login, a load and the first 10 s in the world; the command shows them, the report when slow', () => {
 	const [out] = runAddon({
 		stubs: ['stub_world.lua'],

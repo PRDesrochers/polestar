@@ -1192,14 +1192,31 @@ fn speed_pages_reuse_pooled_frames_only_cards_in_view_are_painted_open_and_tab_s
 		local extra = {}
 		for i = 1, 30 do extra["extra-" .. i] = { name = "Extra " .. i, kind = "dungeon", minLevel = 10 + i, maxLevel = 14 + i, zone = 1413, entrance = { map = 1413, x = 40, y = 40 }, quests = { A = 1, H = 1 }, bosses = 1 } end
 		Polestar.Dungeons.Load()
-		Polestar.Dungeons.Register("dungeon", extra, {})
+		Polestar.Dungeons.Register("dungeon", extra, { ["extra-30"] = 'return {quests={{id=91001,title="Errand"}}}' })
 		Polestar.Fire("CODEX_LOADED")
 		local clock = os.clock
 		local t0 = clock()
 		Polestar.Dungeons.Open()
 		local tHome = clock() - t0
+		local journal, counted = Polestar.Dungeons.JournalQuests, {}
+		Polestar.Dungeons.JournalQuests = function(key, ...)
+			counted[key] = (counted[key] or 0) + 1
+			return journal(key, ...)
+		end
 		DS.SetBand("all")
 		local cards, painted = DS.Shown().cards, DS.Shown().painted
+		local last
+		for _, c in ipairs(DS.cards) do if c.psKey == "extra-30" then last = c end end
+		assert(not counted[last.psKey], "the last card waits until it scrolls into view")
+		local _, home = DS.Frames()
+		home.Scroll:SetVerticalScroll(last.psY)
+		DS.PaintVisible()
+		DS.PaintVisible()
+		assert(counted[last.psKey] == 1, "scrolling counts a visible card just once")
+		DS.Render()
+		assert(counted[last.psKey] == 1, "redrawing the same list reuses its counts")
+		assert(last.Stats:GetText():find("1 quest$"))
+		Polestar.Dungeons.JournalQuests = journal
 		t0 = clock()
 		DS.Open("wailing-caverns")
 		local tOpen = clock() - t0
@@ -2233,7 +2250,7 @@ fn personal_quest_list_keeps_old_objectives_and_distinct_rewards_and_folds_outdo
 	let out = run(r#"
 		local D = Polestar.Dungeons
 		assert(D.Load())
-		D.Register("dungeon", { sample = { name = "Sample", kind = "dungeon" } }, { sample = [[return {
+		D.Register("dungeon", { sample = { name = "Sample", kind = "dungeon", minLevel = 20, maxLevel = 24, quests = { A = 6, H = 6 } } }, { sample = [[return {
 			quests = {
 				{ id = 91001, title = "An errand", start = { kind = "npc", map = 1413 }, finish = { kind = "npc", map = 1413 } },
 				{ id = 91002, title = "An objective", objective = "Do something", start = { kind = "npc", map = 1413 }, finish = { kind = "npc", map = 1413 } },
@@ -2250,14 +2267,24 @@ fn personal_quest_list_keeps_old_objectives_and_distinct_rewards_and_folds_outdo
 		end
 		local first = ids(D.JournalQuests("sample", "H"))
 		log[91005] = true
+		D.Open()
+		local card
+		for _, c in ipairs(DS.cards) do
+			if c:IsShown() and c.psKey == "sample" then card = c end
+		end
+		local stats = card.Stats:GetText()
+		card:Click()
 		emit({ first = first, logged = ids(D.JournalQuests("sample", "H")), all = ids(D.JournalQuests("sample")),
-			focus = ids(D.JournalQuests("sample", "H", 91001)), raw = ids(D.Quests("sample", "H")) })"#);
+			focus = ids(D.JournalQuests("sample", "H", 91001)), raw = ids(D.Quests("sample", "H")),
+			stats = stats, shown = DS.Shown().quests })"#);
 	let out = &out[0];
 	assert_eq!(out["first"], json!([91002, 91003, 91004, 91006]));
 	assert_eq!(out["logged"], json!([91002, 91003, 91005, 91006]));
 	assert_eq!(out["focus"], json!([91001, 91002, 91003, 91005, 91006]));
 	assert_eq!(out["all"], json!([91001, 91002, 91003, 91004, 91005, 91006]));
 	assert_eq!(out["raw"], out["all"]);
+	assert_eq!(out["shown"], 4);
+	assert!(is_match(out["stats"].as_str().unwrap(), "4 quests$"), "{}", out["stats"]);
 }
 
 // Fitz, 2026-11-13: never offer a dungeon too low. "For your level" starts at a dungeon's floor (the level its
@@ -2821,5 +2848,67 @@ emit(out)"#
 		assert!(c["ground"].as_i64().unwrap() > 0 && c["rim"].as_i64().unwrap() > 0, "card paints rounded panel ground and rim: {c}");
 		assert_eq!(c["pill"], false, "card does not paint pill cap fill: {c}");
 		assert_eq!(c["pillRim"], false, "card does not paint pill cap rim: {c}");
+	}
+}
+
+#[test]
+fn personal_card_counts_refresh_when_quest_eligibility_changes_and_leave_catalog_counts_alone() {
+	let out = run(r#"
+		local D, C = Polestar.Dungeons, Polestar.Compat
+		assert(D.Load())
+		D.Register("dungeon", { sample = { name = "Sample", minLevel = 20, maxLevel = 24, quests = { A = 1, H = 1 } } },
+			{ sample = 'return {quests={{id=91001,title="A trade",faction="H"},{id=91002,title="Another trade",faction="A"}}}' })
+		local known, loaded, skilled = false, false, false
+		local quest, supports = Polestar.Codex.Quest, C.Supports
+		Polestar.Codex.Quest = function(id)
+			if id == 91001 then return { id = id, reqSpell = 123 } end
+			return quest(id)
+		end
+		C.Supports = function(k) return k == "spell" or k == "skill" or supports(k) end
+		C.IsSpellKnown = function(id) return id == 123 and known end
+		C.GetSkillRank = function() return skilled and 100 or nil end
+		Polestar.QuestDB = { IsLoaded = function() return loaded end, F = { SKILL = 1 },
+			QuestRecord = function(id) if id == 91001 then return { 164 } end end }
+		D.Open()
+		local box = P.search
+		box:SetText("Sample"); stub.RunScript(box, "OnTextChanged", true)
+		local function stats()
+			assert(DS.cards[1].psKey == "sample")
+			return DS.cards[1].Stats:GetText()
+		end
+		local out = { blocked = stats() }
+		DS.SetFaction("Alliance")
+		out.other = stats()
+		DS.SetFaction("All")
+		out.all = stats()
+		DS.cards[1]:Click()
+		out.rows = DS.Shown().quests
+		DS.Home()
+		DS.SetFaction("Horde")
+		out.personal = stats()
+		log[91001] = true
+		stub.fire("QUEST_ACCEPTED", 91001)
+		out.logged = stats()
+		log[91001] = nil
+		stub.fire("QUEST_REMOVED", 91001)
+		out.removed = stats()
+		known = true
+		stub.fire("SPELLS_CHANGED")
+		out.learned = stats()
+		loaded = true
+		Polestar.Fire("QUESTDB_LOADED")
+		out.profession = stats()
+		skilled = true
+		stub.fire("SKILL_LINES_CHANGED")
+		out.skilled = stats()
+		emit(out)"#);
+	let out = &out[0];
+	for key in ["blocked", "personal", "removed", "profession"] {
+		assert!(text(&out[key]).ends_with("No quests for you here"), "{key}: {out}");
+	}
+	assert_eq!(out["rows"], 2);
+	assert!(text(&out["all"]).ends_with("2 quests"), "equal faction counts can describe different quests: {out}");
+	for key in ["other", "logged", "learned", "skilled"] {
+		assert!(text(&out[key]).ends_with("1 quest"), "{key}: {out}");
 	}
 }

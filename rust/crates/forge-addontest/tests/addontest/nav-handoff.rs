@@ -1,4 +1,4 @@
-//! Hand-off to Shortest Path Forever (addon/Polestar/Nav/Handoff.lua): with it installed, Polestar's target goes
+//! Hand-off to Shortest Path Forever (addon/Polestar/Nav/Handoff.lua): with hand-off on, Polestar's target goes
 //! to it through its public API and every guidance surface of Polestar's steps aside, so the two never guide at
 //! once. A fake ShortestPathForever.API, written to its docs/api.md (v1.33.0: version 1, minor 3 with Subscribe and
 //! Journey, false in combat, with Journeys off or for invalid input, CurrentStop and Ended answering nil and "none"
@@ -262,9 +262,9 @@ local function surfaces()
 		shim = TomTom ~= nil and TomTom == N.tomtomShim,
 	}
 end
-local function option()
+local function option(key)
 	for _, spec in ipairs(Polestar.Widgets.OptionsRegistry) do
-		for _, c in ipairs(spec.controls) do if c.key == "nav.spfHandoff" then return c end end
+		for _, c in ipairs(spec.controls) do if c.key == (key or "nav.spfHandoff") then return c end end
 	end
 end
 "#;
@@ -347,6 +347,7 @@ fn without_shortest_path_forever_nothing_changes_polestar_guides_plans_walks_and
 		s.handedOff = N.HandedOff()
 		s.option = option() ~= nil
 		s.shown = option().needs()
+		s.yieldShown = option("nav.spfYield").needs()
 		s.alert = (function()
 			Polestar.Transit = { Now = function() return 0 end, Riding = function() return { kind = "boat", dock = "Farland Pier", arriveIn = 18, route = "r" } end }
 			return N.alerts.Check()
@@ -359,7 +360,7 @@ fn without_shortest_path_forever_nothing_changes_polestar_guides_plans_walks_and
 		out,
 		json!({
 			"arrow": true, "route": 3, "lines": 3, "journey": true, "trail": false, "walk": true, "pack": true, "way": true, "shim": true,
-			"handedOff": false, "option": true, "shown": false, "alert": true,
+			"handedOff": false, "option": true, "shown": false, "yieldShown": false, "alert": true,
 		})
 	);
 }
@@ -372,6 +373,7 @@ fn h3_nav_qa_with_it_installed_the_target_goes_as_one_stop_and_every_polestar_gu
 		local s = surfaces()
 		s.handedOff = N.HandedOff()
 		s.shown = option().needs()
+		s.yieldShown = option("nav.spfYield").needs()
 		local c = spf.last()
 		s.owner = c.owner
 		s.stops = #c.stops
@@ -405,7 +407,7 @@ fn h3_nav_qa_with_it_installed_the_target_goes_as_one_stop_and_every_polestar_gu
 		out,
 		json!({
 			"arrow": false, "route": 0, "lines": 0, "journey": false, "trail": false, "walk": false, "pack": false, "way": false, "shim": false,
-			"handedOff": true, "shown": true, "owner": "Polestar", "stops": 1,
+			"handedOff": true, "shown": true, "yieldShown": true, "owner": "Polestar", "stops": 1,
 			"stop": { "map": 9001, "x": 0.5, "y": 0.2, "title": "Farland camp", "kind": false, "hold": false },
 			"sent": 1, "alert": false, "prompt": false, "click": false, "target": "Farland camp",
 		})
@@ -936,6 +938,7 @@ fn off_by_default_235_with_it_installed_polestar_guides_and_sends_nothing_the_op
 		local s = surfaces()
 		s.handedOff = N.HandedOff()
 		s.shown = option().needs()
+		s.yieldShown = option("nav.spfYield").needs()
 		s.on = Polestar.Get("nav.spfHandoff")
 		s.sent = sent()
 		emit(s)
@@ -946,7 +949,7 @@ fn off_by_default_235_with_it_installed_polestar_guides_and_sends_nothing_the_op
 		out,
 		json!({
 			"arrow": true, "route": 3, "lines": 3, "journey": true, "trail": false, "walk": true, "pack": true, "way": true, "shim": true,
-			"handedOff": false, "shown": true, "on": false, "sent": 0,
+			"handedOff": false, "shown": true, "yieldShown": true, "on": false, "sent": 0,
 		})
 	);
 }
@@ -987,9 +990,10 @@ fn the_hand_off_off_polestar_guides_again_and_its_journey_is_cancelled_on_again_
 }
 
 // The guidance options that do nothing while it guides, by settings key.
-const GREYED: [&str; 26] = [
+const GREYED: [&str; 27] = [
 	"nav.arrow",
 	"nav.hideArrowWithGuide",
+	"nav.arrowEndGoal",
 	"nav.arrowEta",
 	"nav.arrivalSound",
 	"nav.travel",
@@ -1144,7 +1148,7 @@ fn no_arrival_chime_from_polestar_while_it_guides_its_own_arrival_says_so_withou
 
 // Pathing v2: Polestar guides by default with Shortest Path Forever installed; handing off is an option. While a
 // journey of Shortest Path Forever's own runs (one the player started there, or another addon's), Polestar steps
-// aside as it does when handing off, so the two never guide at once.
+// aside by default, just as it does when handing off.
 
 #[test]
 fn a_journey_the_player_starts_in_shortest_path_forever_polestar_steps_aside_until_it_ends_and_never_asks_in_combat() {
@@ -1213,11 +1217,11 @@ fn version_2_is_the_same_api_the_option_shows_the_stop_goes_and_polestar_steps_a
 		r#"
 		nav.setWaypoint(copy(FARLAND))
 		local c = spf.last()
-		emit({ shown = option().needs(), handedOff = N.HandedOff(), owner = c and c.owner or false, sent = sent(), subscribed = #spf.subs, arrow = arrowShown() })
+		emit({ shown = option().needs(), yieldShown = option("nav.spfYield").needs(), handedOff = N.HandedOff(), owner = c and c.owner or false, sent = sent(), subscribed = #spf.subs, arrow = arrowShown() })
 	"#,
 		Opts { spf: Some(&spf), ..Default::default() },
 	);
-	assert_eq!(out, json!({ "shown": true, "handedOff": true, "owner": "Polestar", "sent": 1, "subscribed": 1, "arrow": false }));
+	assert_eq!(out, json!({ "shown": true, "yieldShown": true, "handedOff": true, "owner": "Polestar", "sent": 1, "subscribed": 1, "arrow": false }));
 	let yielded = run(
 		r#"
 		nav.setWaypoint(copy(FARLAND))
@@ -1242,11 +1246,11 @@ fn a_future_version_counts_as_not_installed_nothing_is_sent_or_asked_and_polesta
 		spf.replace("ShortestPathForever")
 		stub.runTimers()
 		stub.advance(1.5)
-		emit({ shown = option().needs(), handedOff = N.HandedOff(), sent = sent(), cancels = spf.cancels(), subscribed = #spf.subs, asked = spf.reads, arrow = arrowShown() })
+		emit({ shown = option().needs(), yieldShown = option("nav.spfYield").needs(), handedOff = N.HandedOff(), sent = sent(), cancels = spf.cancels(), subscribed = #spf.subs, asked = spf.reads, arrow = arrowShown() })
 	"#,
 		Opts { spf: Some(&spf), ..Default::default() },
 	);
-	assert_eq!(out, json!({ "shown": false, "handedOff": false, "sent": 0, "cancels": 0, "subscribed": 0, "asked": 0, "arrow": true }));
+	assert_eq!(out, json!({ "shown": false, "yieldShown": false, "handedOff": false, "sent": 0, "cancels": 0, "subscribed": 0, "asked": 0, "arrow": true }));
 }
 
 // A journey of Polestar's left running in Shortest Path Forever from 0.2.4, which handed off by default (Ruling
@@ -1625,4 +1629,98 @@ fn d23_the_game_s_pin_is_left_to_its_guide_when_polestar_steps_aside_and_a_pin_s
 	);
 	assert_eq!(other["ours"], json!([true, 0]), "Polestar guides with its pin");
 	assert_eq!(other["other"], json!([true, 0]), "the pin set over it is not Polestar's to clear");
+}
+
+#[test]
+fn spf_yield_off_keeps_polestar_s_arrow_and_route_visible_during_shortest_path_forever_journeys() {
+	let out = at_docks(
+		r#"
+		nav.setWaypoint(copy(FARLAND))
+		local r = {}
+		spf.replace("ShortestPathForever")
+		stub.runTimers()
+		local s = surfaces()
+		local reads = spf.reads
+		Polestar.Set("nav.arrowAlpha", 0.7)
+		r.extraReads = spf.reads - reads
+		r.yieldOn = { N.HandedOff(), N.handoff.Yielding(), s.arrow, s.route, s.lines, s.journey }
+		Polestar.Set("nav.spfYield", false)
+		stub.runTimers()
+		s = surfaces()
+		r.yieldOff = { N.HandedOff(), N.handoff.Yielding(), s.arrow, s.route, s.lines, s.journey }
+		spf.arrive()
+		stub.runTimers()
+		spf.replace("ShortestPathForever")
+		stub.runTimers()
+		s = surfaces()
+		r.newJourney = { N.HandedOff(), N.handoff.Yielding(), s.arrow, s.route, s.lines, s.journey }
+		Polestar.Set("nav.spfYield", true)
+		stub.runTimers()
+		s = surfaces()
+		r.reEnabled = { N.HandedOff(), N.handoff.Yielding(), s.arrow, s.route, s.lines, s.journey }
+		emit(r)
+	"#,
+		Opts { saved: FRESH, ..Default::default() },
+	);
+	assert_eq!(out["extraReads"], 0, "an unrelated setting does not query the journey");
+	assert_eq!(out["yieldOn"], json!([true, true, false, 0, 0, false]), "default yields while SPF journey runs");
+	assert_eq!(out["yieldOff"], json!([false, false, true, 3, 3, true]), "turning nav.spfYield off brings Polestar guidance back");
+	assert_eq!(out["newJourney"], json!([false, false, true, 3, 3, true]), "a new SPF journey does not hide Polestar while nav.spfYield is off");
+	assert_eq!(out["reEnabled"], json!([true, true, false, 0, 0, false]), "turning nav.spfYield back on yields again");
+}
+
+#[test]
+fn spf_yield_off_still_leaves_an_active_corpse_run_to_shortest_path_forever() {
+	let out = run(
+		r#"
+		nav.setWaypoint(copy(FARLAND))
+		stub.dead = true
+		stub.fire("PLAYER_DEAD")
+		local r = { before = H.Yielding() }
+		spf.corpseRun(true)
+		stub.runTimers()
+		stub.fire("PLAYER_ALIVE") -- released, still a ghost
+		stub.advance(0.3)
+		r.ghost = { H.Yielding(), arrowShown() }
+		spf.replace("ShortestPathForever")
+		stub.runTimers()
+		stub.dead = false
+		stub.fire("PLAYER_UNGHOST")
+		spf.corpseRun(false)
+		stub.runTimers()
+		stub.advance(0.3)
+		r.alive = { H.Yielding(), arrowShown(), spf.owner, sent(), spf.cancels() }
+		emit(r)"#,
+		Opts { saved: "PolestarDB = { schema = 1, settings = { nav = { spfYield = false } } }", ..Default::default() },
+	);
+	assert_eq!(out["before"], false, "no active guidance yet");
+	assert_eq!(out["ghost"], json!([true, false]));
+	assert_eq!(out["alive"], json!([false, true, "ShortestPathForever", 0, 0]));
+}
+
+#[test]
+fn spf_yield_switch_keeps_its_value_during_handoff_and_waits_for_a_pending_cancel() {
+	let out = run(
+		r#"
+		local c = option("nav.spfYield")
+		local r = { fresh = { Polestar.Get(c.key), c.disabled() } }
+		nav.setWaypoint(copy(FARLAND))
+		Polestar.Set(c.key, false)
+		Polestar.Set("nav.spfHandoff", true)
+		r.handed = { c.disabled(), Polestar.Get(c.key), N.HandedOff(), spf.owner }
+		stub.inCombat = true
+		Polestar.Set("nav.spfHandoff", false)
+		r.pending = { c.disabled(), N.HandedOff(), spf.cancels() }
+		stub.inCombat = false
+		stub.fire("PLAYER_REGEN_ENABLED")
+		spf.replace("ShortestPathForever")
+		stub.runTimers()
+		r.after = { N.HandedOff(), spf.cancels(), Polestar.Get(c.key) }
+		emit(r)"#,
+		Opts { saved: FRESH, ..Default::default() },
+	);
+	assert_eq!(out["fresh"], json!([true, false]));
+	assert_eq!(out["handed"], json!([true, false, true, "Polestar"]));
+	assert_eq!(out["pending"], json!([false, true, 0]));
+	assert_eq!(out["after"], json!([false, 1, false]));
 }

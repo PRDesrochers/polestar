@@ -31,6 +31,8 @@
 //   [!]buff <spell>                           the character has that aura (a buff or a debuff)
 //   [!]equipped <item>                        the character wears the item
 //   [!]indoors                                the character is indoors (a cave, a mine, a building)
+//   [!]party [N]                              the character is in a party (up to five players, never a raid) of N or more
+//                                             players, the character among them (N 2-5; alone: none)
 //   [!]spec <spell>                           the character knows that profession specialisation, or knows
 //                                             none of its choice and picked it in the guide window (SPECS)
 //   [!]way <key>                              the player picked that way of the guide's choice (a `way` goal's
@@ -41,7 +43,7 @@ const { levelPoint } = require('../game/xp');
 const { readMoney } = require('./money');
 
 const INT_RE = /^\d+$/;
-const KINDS = ['level', 'money', 'onquest', 'complete', 'turnedin', 'available', 'has', 'upgrade', 'zone', 'subzone', 'bound', 'dungeon', 'done', 'skill', 'cooldown', 'group', 'knows', 'taxi', 'rep', 'buff', 'equipped', 'indoors', 'spec', 'way'];
+const KINDS = ['level', 'money', 'currency', 'pvprank', 'onquest', 'complete', 'turnedin', 'available', 'has', 'upgrade', 'zone', 'subzone', 'bound', 'dungeon', 'done', 'skill', 'cooldown', 'group', 'knows', 'taxi', 'rep', 'buff', 'equipped', 'indoors', 'spec', 'way', 'party'];
 // Profession specialisations, each a list of the spells a character learns one of, with the client's names
 // (SpellName, build 1.60.1.70532): the `spec` goal and predicate (docs/GUIDE_FORMAT.md, "Specialisations").
 const SPECS = [
@@ -74,11 +76,14 @@ function readStandingText(text) {
 }
 // A step label, as parse.js reads `label <name>`.
 const LABEL_RE = /^[A-Za-z0-9_-]+$/;
+// The least and the most players a `party` predicate may name: two make a party, five fill one.
+const PARTY_MIN = 2;
+const PARTY_MAX = 5;
 // A way of a guide's choice, as the `way` goal and predicate name it ("meat", "fish-auction").
 const WAY_RE = /^[a-z][a-z0-9-]*$/;
 const QUEST_ONE = new Set(['complete', 'turnedin', 'available', 'group']);
 const PLACE = new Set(['zone', 'subzone', 'bound']);
-const USAGE = `predicates: level<N, level>=N, money>=1s, [!]onquest <quest>, [!]complete <quest>, [!]turnedin <quest>, [!]available <quest>, [!]has <item> [xN], [!]upgrade <item>, [!]zone "<Name>", [!]subzone "<Name>", [!]bound "<Location>", [!]dungeon "<Name>", [!]done <label>, [!]skill <Profession> <N>, [!]cooldown item <item>, [!]cooldown spell <spell>, [!]group <quest>, [!]knows <spell>, [!]taxi "<Flight point>", [!]rep <Faction> <Standing>[+<points>], [!]buff <spell>, [!]equipped <item>, [!]indoors, [!]spec <spell>, [!]way <key>`;
+const USAGE = `predicates: level<N, level>=N, money>=1s, currency <id> >= <amount>, pvprank>=<rank>, [!]onquest <quest>, [!]complete <quest>, [!]turnedin <quest>, [!]available <quest>, [!]has <item> [xN], [!]upgrade <item>, [!]zone "<Name>", [!]subzone "<Name>", [!]bound "<Location>", [!]dungeon "<Name>", [!]done <label>, [!]skill <Profession> <N>, [!]cooldown item <item>, [!]cooldown spell <spell>, [!]group <quest>, [!]knows <spell>, [!]taxi "<Flight point>", [!]rep <Faction> <Standing>[+<points>], [!]buff <spell>, [!]equipped <item>, [!]indoors, [!]spec <spell>, [!]way <key>, [!]party [N]`;
 
 // A name written quoted or bare: `"Razor Hill"` or `Razor Hill`.
 function nameOf(text) {
@@ -108,6 +113,22 @@ function parseWhen(rest) {
 		if (n === null) return { error: `malformed amount "${mo[3]}" (expected copper or 1g50s / 7s / 25c)` };
 		return { value: { k: 'money', op: mo[2], n } };
 	}
+	const cu = /^(!?)currency\s+(\d+)\s*(<=|>=|<|>)\s*(\d+)$/i.exec(text);
+	if (cu) {
+		if (cu[1]) return { error: '`currency` takes no `!`: reverse the operator (`currency 1792 < 7000` for "below 7000")' };
+		const currency = Number(cu[2]);
+		const n = Number(cu[4]);
+		if (!Number.isSafeInteger(currency) || currency < 1 || currency > 0xffffffff) return { error: `currency id ${cu[2]} is out of range (1-4294967295)` };
+		if (!Number.isSafeInteger(n)) return { error: `malformed currency amount "${cu[4]}"` };
+		return { value: { k: 'currency', currency, op: cu[3], n } };
+	}
+	const rank = /^(!?)pvprank\s*(<=|>=|<|>)\s*(\d+)$/i.exec(text);
+	if (rank) {
+		if (rank[1]) return { error: '`pvprank` takes no `!`: reverse the operator (`pvprank<4` for "below rank 4")' };
+		const n = Number(rank[3]);
+		if (!Number.isInteger(n) || n < 0 || n > 14) return { error: `PvP rank ${rank[3]} is out of range (0-14)` };
+		return { value: { k: 'pvprank', op: rank[2], n } };
+	}
 	const m = /^(!?)([A-Za-z]+)\b\s*(.*)$/.exec(text);
 	const kind = m ? m[2].toLowerCase() : null;
 	if (!kind || !KINDS.includes(kind)) return { error: `unknown \`when\` predicate "${text.split(/\s+/)[0]}"`, hint: USAGE };
@@ -117,6 +138,8 @@ function parseWhen(rest) {
 	if (neg) value.neg = true;
 	if (kind === 'level') return { error: 'malformed `level` predicate (expected level<N, level<=N, level>N or level>=N)' };
 	if (kind === 'money') return { error: 'malformed `money` predicate (expected money<A, money<=A, money>A or money>=A, A as copper or 1g50s / 7s / 25c)' };
+	if (kind === 'currency') return { error: 'malformed `currency` predicate (expected currency <id> < <amount>, currency <id> <= <amount>, currency <id> > <amount> or currency <id> >= <amount>)' };
+	if (kind === 'pvprank') return { error: 'malformed `pvprank` predicate (expected pvprank<rank, pvprank<=rank, pvprank>rank or pvprank>=rank)' };
 	if (kind === 'onquest') {
 		const ids = args.split(/\s*,\s*|\s+/).filter(Boolean);
 		if (!ids.length || !ids.every((id) => INT_RE.test(id) && Number(id) > 0)) return { error: '`onquest` needs quest ids: onquest <quest>[,<quest>...]' };
@@ -180,6 +203,16 @@ function parseWhen(rest) {
 		if (args) return { error: '`indoors` takes nothing after it' };
 		return { value };
 	}
+	if (kind === 'party') {
+		// Nothing after it: any party. A size: a party of that many players or more.
+		if (args) {
+			if (!INT_RE.test(args)) return { error: '`party` takes nothing or the least size of the party: party [N]' };
+			const n = Number(args);
+			if (n < PARTY_MIN || n > PARTY_MAX) return { error: `malformed party size "${args}" (${PARTY_MIN} to ${PARTY_MAX} players)` };
+			value.n = n;
+		}
+		return { value };
+	}
 	if (kind === 'equipped') {
 		if (!INT_RE.test(args) || Number(args) <= 0) return { error: '`equipped` needs one item id: equipped <item>' };
 		value.item = Number(args);
@@ -222,4 +255,9 @@ function levelRange(p) {
 	return [p.n, 60];
 }
 
-module.exports = { STANDINGS, readStandingText, parseWhen, levelRange, PLACE, KINDS, SPECS, specList, WAY_RE };
+// Solo simulations may choose group quests, but never have a live party.
+function requiresParty(when) {
+	return (when || []).some((p) => p.k === 'party' && !p.neg);
+}
+
+module.exports = { requiresParty, STANDINGS, readStandingText, parseWhen, levelRange, PLACE, KINDS, SPECS, specList, WAY_RE };

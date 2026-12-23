@@ -21,6 +21,8 @@ function W.install()
  P.Nav={GetRouteGeometry=function() return W.route end,
   bridges={OwnsPin=function() return W.pin~=nil and not W.foreignPin end}}
  P.Compat={GetPlayerWorldPosition=function() return 0,W.px,W.py end,
+ IsOnTaxi=function() return W.taxi and true or false end,
+ IsIndoors=function() return W.indoors and true or false end,
  IsSecret=function(v) return W.secret~=nil and v==W.secret end,
  MapToWorld=function(map,x,y) if map==947 then return nil end return 0,y*4-200,200-x*4 end}
 end

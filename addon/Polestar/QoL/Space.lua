@@ -18,7 +18,7 @@
 --     layer reads, when they are installed). One whose merchant price the
 --     client has not loaded yet goes last.
 --   * while the live step has an open collect goal, the guide window's
---     banner says so and offers the same delete (Space.Banner).
+--     optional banner offers the same delete (qol.bagsBanner, on by default).
 --   * a spare bag comes first (qol.spareBag, off by default; #2369): when a
 --     bag that takes any item sits in the bags while a bag slot is empty, the
 --     button and the banner offer to equip it instead, on one press (nothing
@@ -32,7 +32,8 @@
 -- (QoL.Kept), and the item is offered again once the step is done.
 --
 -- Fires BAG_SPACE(quiet) when the free count, the spare bag, the cheapest junk
--- or the armed item changes (other addons may listen). quiet is true when only
+-- or the armed item changes, or the banner setting changes while low.
+-- Other addons may listen. quiet is true when only
 -- the free count changed while the bags were not low before and are not now:
 -- the bag button and the banner come only while low, so the guide window's
 -- layout skips (the buttons' step key reads the bags, so their refresh does not).
@@ -181,11 +182,12 @@ function Space.Armed()
 end
 
 -- Everything the signature holds but the free count.
-local function rest()
+local function rest(low)
 	local j, b = junk, spare
 	return (j and (j.bag .. "/" .. j.slot .. "/" .. j.id .. "/" .. j.count .. "/" .. j.value .. "/" .. (j.link or "")) or "-")
 		.. ":" .. (b and (b.bag .. "/" .. b.slot .. "/" .. b.id .. ">" .. b.into) or "-")
-		.. ":" .. (Space.Armed() and "armed" or "") .. ":" .. (Space.Low() and "low" or "") .. ":" .. (dismissed and "d" or "")
+		.. ":" .. (Space.Armed() and "armed" or "") .. ":" .. (low and "low" or "") .. ":" .. (dismissed and "d" or "")
+		.. ":" .. (low and QoL.On("bagsBanner") and "banner" or "")
 end
 
 local lastRest, lastLow
@@ -193,12 +195,13 @@ local lastRest, lastLow
 -- Reads the bags again; fires BAG_SPACE when something shown changed.
 function Space.Refresh()
 	free, total = Space.Count()
-	spare = Space.Low() and QoL.On("spareBag") and Space.SpareBag() or nil
+	local low = Space.Low()
+	spare = low and QoL.On("spareBag") and Space.SpareBag() or nil
 	pendingPrices = {}
-	junk = Space.Low() and Space.Cheapest(pendingPrices) or nil
+	junk = low and Space.Cheapest(pendingPrices) or nil
 	if spare or not Space.Armed() then armed = nil end
-	if not Space.Low() then dismissed = false end
-	local r, low = rest(), Space.Low()
+	if not low then dismissed = false end
+	local r = rest(low)
 	local s = free .. ":" .. total .. ":" .. r
 	if s ~= sig then
 		sig = s
@@ -277,11 +280,11 @@ local function collecting()
 	return false
 end
 
--- The guide window's banner: { free, spare, junk, armed } while the bags are low and
--- the live step collects something; nil otherwise or once dismissed (until
--- the bags have room again).
+-- The guide window's banner: { free, spare, junk, armed } while the bags are low,
+-- qol.bagsBanner is on and the live step collects something; nil otherwise or once
+-- dismissed (until the bags have room again).
 function Space.Banner()
-	if dismissed or not Space.Low() or not collecting() then return nil end
+	if dismissed or not Space.Low() or not QoL.On("bagsBanner") or not collecting() then return nil end
 	return { free = free, spare = spare, junk = junk, armed = Space.Armed() }
 end
 
@@ -304,7 +307,10 @@ QoL.OnStep(refreshSoon)
 -- Only the cheapest junk reads a price, and that is kept only while the bags are low.
 ns.On("MATERIALS_PRICES", function() if Space.Low() then refreshSoon() end end)
 ns.On("SETTING_CHANGED", function(path)
-	if path == "" or path == "qol" or path == "qol.bagSpace" or path == "qol.bagsLow" or path == "qol.spareBag" then refreshSoon() end
+	if path == "" or path == "qol" or path == "qol.bagSpace" or path == "qol.bagsLow"
+		or path == "qol.bagsBanner" or path == "qol.spareBag" then
+		refreshSoon()
+	end
 end)
 
 -- /polestar bags: the free slots and the cheapest junk, in chat.

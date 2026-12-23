@@ -1,0 +1,10 @@
+# Fixture: tests/packs-parity.test.js. Lint rejects it; the runtime refuses its compiled twin.
+guide parity/currency-currency
+title Parity currency-currency
+faction Alliance
+levels 1-10
+zone Elwynn Forest
+
+step S
+  level 2
+  currency x 7000 "Honor Points"

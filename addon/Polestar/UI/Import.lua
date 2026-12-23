@@ -86,8 +86,7 @@ end
 function IV.Check(value)
 	done = nil
 	local I = Import()
-	local trimmed = value and value:gsub("%s+", "") or ""
-	if not I or trimmed == "" then
+	if not I or not value or (#value <= I.PASTE_BYTES and not value:find("%S")) then
 		preview, refusal = nil, nil
 	else
 		preview, refusal = I.Preview(value)
@@ -138,11 +137,11 @@ local function pasteBox(parent)
 	e:SetAutoFocus(false)
 	e:SetMaxLetters(0)
 	e:SetMaxBytes(PASTE_BOX_BYTES)
-	local parts, count, at = {}, 0, nil
+	local parts, count, bytes, at = {}, 0, 0, nil
 	e:SetScript("OnChar", function(self, c)
 		local now = GetTime()
 		if now ~= at then
-			at, parts, count = now, {}, 0
+			at, parts, count, bytes = now, {}, 0, 0
 			self:SetScript("OnUpdate", ns.Safe(function(box)
 				box:SetScript("OnUpdate", nil)
 				if count < PASTE_MIN then
@@ -151,13 +150,17 @@ local function pasteBox(parent)
 				end
 				local pasted = table.concat(parts, "", 1, count)
 				parts, count = {}, 0
-				box:SetText(format("%s\226\128\166 (%d KB)", pasted:gsub("%s", ""):sub(1, 40), math.ceil(#pasted / 1024)))
+				box:SetText(format("%s\226\128\166 (%d KB)", pasted:gsub("%s", ""):sub(1, 40), math.ceil(bytes / 1024)))
 				box:ClearFocus()
 				IV.Check(pasted)
 			end))
 		end
-		count = count + 1
-		parts[count] = c
+		-- Keep the first byte over the limit so Decode refuses the entire paste.
+		if bytes <= Import().PASTE_BYTES then
+			count = count + 1
+			parts[count] = c
+		end
+		bytes = bytes + #c
 	end)
 	Theme.Font(e, "label")
 	W.Color(e, "text")

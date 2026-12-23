@@ -209,10 +209,9 @@ fn elite_tip(target: &str) -> String {
 	format!("in a Leveling guide put the goal in a step with `when group <quest>` (the player chooses it), not optional there, or make it `optional` in a step for everyone, with the tip \"{target} is elite: grouping up is advised.\"")
 }
 
-/// A step the route takes only for a player who chose the group way: a group quest (`when group <quest>`)
-/// or a dungeon run (`when dungeon "<Name>"`), as resolve.rs's opt-in steps.
+/// A step the solo route omits: a group quest, a dungeon or a party-only step.
 fn group_step(step: &V) -> bool {
-	step.get("when").items().iter().any(|p| matches!(p.get("k").as_str(), Some("group") | Some("dungeon")) && !p.get("neg").truthy())
+	step.get("when").items().iter().any(|p| matches!(p.get("k").as_str(), Some("group" | "dungeon" | "party")) && !p.get("neg").truthy())
 }
 
 /// A step that applies only while the player carries the goal's quest (`when onquest <quest>`, `when complete
@@ -1017,7 +1016,7 @@ fn hard_gates_of(step: &V) -> FxHashSet<String> {
 	step.get("when")
 		.items()
 		.into_iter()
-		.filter(|w| !w.get("neg").truthy() && matches!(w.get("k").as_str(), Some("rep" | "group" | "dungeon")))
+		.filter(|w| !w.get("neg").truthy() && matches!(w.get("k").as_str(), Some("rep" | "group" | "dungeon" | "party")))
 		.filter_map(|w| w.get("k").as_str().map(str::to_string))
 		.collect()
 }
@@ -1895,7 +1894,7 @@ pub fn validate_guides(guides: &[V], data: &Data, diag: &mut Diagnostics) {
 			}
 
 			// Mandatory solo accepts in leveling guides closed ONLY by an `optional` turn-in,
-			// a `when complete` turn-in backed by `optional`-only objectives, or a `when rep`/`group`/`dungeon`
+			// a `when complete` turn-in backed by `optional`-only objectives, or a `when rep`/`group`/`dungeon`/`party`
 			// gate the accept did not share: semi-orphans that stick in a normal follower's log.
 			let gc = g.get("category");
 			if (gc.truthy() && gc.as_str() != Some("Leveling")) || group_step(&a.step) {
@@ -1987,7 +1986,7 @@ pub fn validate_guides(guides: &[V], data: &Data, diag: &mut Diagnostics) {
 			let reason = if meets(&opt_only_chars, &semi_left) && has_when_complete_turnin {
 				"its only downstream turn-in is `when complete` backed by `optional`-only objectives"
 			} else {
-				"its only downstream turn-in is `optional` or behind a `when rep`/`group`/`dungeon` gate the accept does not share"
+				"its only downstream turn-in is `optional` or behind a `when rep`/`group`/`dungeon`/`party` gate the accept does not share"
 			};
 			house_rule_hint(
 				diag,

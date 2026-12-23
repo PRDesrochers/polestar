@@ -144,6 +144,17 @@ return {
 			stub.advance(2)
 			return lastStyle
 		end },
+		-- Arrow pointing straight at the end goal instead of a sideways bend in Walk.Aim (#6965).
+		["nav.arrowEndGoal"] = function()
+			target("Near camp", 9000, 14, 50)
+			local tC, tX, tY = N.GetTargetWorld()
+			local origAim = N.walk.Aim
+			N.walk.Aim = function() return tC, tX, tY + 400, 500 end
+			local _, dist, angle = N.Sample()
+			N.walk.Aim = origAim
+			target()
+			return math.floor((dist or 0) + 0.5) .. ":" .. math.floor((angle or 0) * 100 + 0.5)
+		end,
 		-- A druid's Teleport: Moonglade known: the routes may start with it.
 		["nav.teleports"] = { prepare = function() w.learnSpell(18960); stub.fire("SPELLS_CHANGED"); stub.advance(0.1) end, probe = function()
 			local out = {}

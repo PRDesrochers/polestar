@@ -26,6 +26,21 @@ return {
 	probes = {
 		-- A preset card (Large): the goal's pin bigger.
 		["Map pins:Presets"] = target,
+		["nav.worldPinLayer"] = { value = "below",
+			prepare = function()
+				stub.worldMapID = 1429
+				WorldMapFrame:Show()
+				Polestar.Nav.SetTarget(1429, 50, 50, "Goal")
+				stub.advance(0.2)
+			end,
+			probe = function()
+				stub.advance(0.1)
+				stub.runMapFrame(WorldMapFrame, 0)
+				for _, f in ipairs(P.GetWorldFrames("pins")) do
+					if f.data and f.data.layer and f.data.layer.name == "nav.target" then return f:GetFrameLevel() end
+				end
+				return false
+			end },
 		-- The gathering spawn markers (Nav/Nodes.lua): the kinds a gathering tab's step shows, none while off; a
 		-- Skinning step's beast stands in for the tab's wants.
 		["nav.gatherNodes"] = { probe = function()

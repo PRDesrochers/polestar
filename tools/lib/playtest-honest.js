@@ -46,6 +46,7 @@
 //   const findings = honestPlay(guides, data, (root) => [{ race: 'Orc', faction: 'Horde', cls: 'WARRIOR' }], { kb });
 //   // [{ rule, severity: 'fail'|'warn', guide, file, line, step, title, reason, repair }]
 
+const { requiresParty } = require('./dsl/when');
 const fs = require('node:fs');
 const path = require('node:path');
 const { Geo } = require('./planner/geo');
@@ -317,6 +318,7 @@ function whenHolds(w, when) {
 				break;
 			}
 			case 'group': ok = w.groups === 'do'; break; // playtest's answer at group quests (skip: the solo route)
+			case 'party': ok = false; break; // the playtest plays alone: no party (so `!party` holds)
 			case 'dungeon': ok = !!(w.chosen && w.chosen(p)); break; // the dungeons the player chose (none: the solo route)
 			case 'bound': ok = !p.name || w.bound == null || String(w.bound).toLowerCase() === String(p.name).toLowerCase(); break;
 			case 'taxi': { // a flight path learnt on the way (a getfp), by its node, else its name
@@ -775,7 +777,7 @@ function chains(guides, faction = null) {
 	const theirs = new Set(guides.filter((g) => !side(g)).map((g) => g.id));
 	const optionsOf = (g) => (g.nextChoices && g.nextChoices.length ? g.nextChoices : g.next ? [g.next] : []).filter((id) => !theirs.has(id));
 	const nextOf = (g) => {
-		const opts = optionsOf(g);
+		const opts = optionsOf(g).filter((id) => !requiresParty(g.nextWhen?.[id]));
 		return opts.find((id) => !(g.nextWhen && g.nextWhen[id])) || opts[0] || null;
 	};
 	// Roots: guides no option of another leads to (a catch-up guide is not one).

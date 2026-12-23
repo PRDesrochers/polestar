@@ -6,11 +6,8 @@
 --     player who logged off since (answers, updates, group requests). Hidden
 --     only for a name we whispered in the last WHISPER_TTL seconds, so a
 --     whisper the player typed still reports normally.
---   * The routine notices of the hidden finder channels (PSZ... and legacy
---     PSGroupFinder): we joined it, left it, or it changed (Channels.ROUTINE).
---     Nothing else about it is hidden here; as the game may not show a hidden
---     channel's notices at all, the finder handles slot-blocking notices
---     automatically and reports other notices itself (Channels.OnNotice).
+--   * Notices and membership changes on the hidden finder channels.
+--     Channels.OnNotice still handles joins and switches blocked channels.
 -- With /polestar finder debug on, nothing is hidden.
 
 local ns = select(2, ...).GroupFinder.Private
@@ -49,12 +46,12 @@ local function onSystem(_, _, text)
 	return quiet() and ChatFilter.IsOurNotFound(text)
 end
 
--- The channel's own notices that are only our traffic; every other kind is
--- left alone (and said by Channels.OnNotice).
-local function onChannelNotice(_, event, kind, ...)
+local function onChannelNotice(_, event, ...)
 	if not quiet() then return false end
-	if event ~= "CHAT_MSG_CHANNEL_NOTICE" or not ns.Channels.ROUTINE[kind] then return false end
-	return ns.Channels.Names(...)
+	if event == "CHAT_MSG_CHANNEL_LEAVE_PREVENTED" then
+		return ns.Channels.IsFinderChannel(...)
+	end
+	return ns.Channels.NoticeChannel(...) ~= nil
 end
 
 -- The Mainline client's ChatFrameUtil, else the older global (as Quests/PartyChat.lua).
@@ -63,6 +60,10 @@ if add then
 	add("CHAT_MSG_SYSTEM", onSystem)
 	add("CHAT_MSG_CHANNEL_NOTICE", onChannelNotice)
 	add("CHAT_MSG_CHANNEL_NOTICE_USER", onChannelNotice)
+	add("CHAT_MSG_CHANNEL_JOIN", onChannelNotice)
+	add("CHAT_MSG_CHANNEL_LEAVE", onChannelNotice)
+	add("CHAT_MSG_CHANNEL_LEAVE_PREVENTED", onChannelNotice)
+	add("CHAT_MSG_CHANNEL_LIST", onChannelNotice)
 end
 
 -- Tests.

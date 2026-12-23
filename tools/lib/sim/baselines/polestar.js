@@ -3,6 +3,7 @@
 // guides and turns a race's leveling routes (the default `next` chain and
 // every route choice) into normalized event sequences for the simulator.
 
+const { requiresParty } = require('../../dsl/when');
 const fs = require('node:fs');
 const path = require('node:path');
 const { compileProject } = require('../../dsl/project');
@@ -64,10 +65,11 @@ function groupPicker(groups) {
 // A step's `when dungeon` and `when group` predicates hold for the character:
 // a `when dungeon` step only for a chosen dungeon (ctx.chosen), `when !dungeon`
 // only for one not chosen; a `when group` step only for a group quest the
-// character does (ctx.grouped), `when !group` only for one it skips. Other
+// character does (ctx.grouped), `when !group` only for one it skips; a `when
+// party` step only for a character in a party, which the play's never is. Other
 // `when` predicates are the play's (not modelled here).
 function whenHolds(step, ctx) {
-	return !(step.when || []).some((p) => (p.k === 'dungeon' && ctx.chosen(p) === !!p.neg) || (p.k === 'group' && ctx.grouped(p.q) === !!p.neg));
+	return !requiresParty(step.when) && !(step.when || []).some((p) => (p.k === 'dungeon' && ctx.chosen(p) === !!p.neg) || (p.k === 'group' && ctx.grouped(p.q) === !!p.neg));
 }
 
 // A `level` goal's checkpoint: its level and the XP into it (`level 28.9` is 90%
@@ -168,6 +170,7 @@ function loadPolestarRoutes({ guidesDir, dataDir, data = null, faction = null, r
 	// A pack's chain may start at a guide for the whole faction; ours starts at the race's own guide.
 	const start = packGuides ? firstFor(leveling.filter((g) => packGuides.has(g.id)), rFile, { anyRace: true }) : firstFor(leveling, rFile);
 	if (!start) return null;
+	const offered = (g, id) => byId.has(id) && !requiresParty(g.nextWhen?.[id]);
 	const lead = [];
 	const packFrom = start.minLevel ?? 1;
 	if (packGuides && packFrom > 1) {
@@ -175,7 +178,7 @@ function loadPolestarRoutes({ guidesDir, dataDir, data = null, faction = null, r
 		for (let g = firstFor(leveling.filter((x) => !packGuides.has(x.id)), rFile); g; ) {
 			lead.push(g.id);
 			if ((g.maxLevel ?? g.minLevel ?? 0) >= packFrom) break;
-			const nx = [g.next, ...(g.nextChoices || [])].find((id) => id && ours(id));
+			const nx = [g.next, ...(g.nextChoices || [])].find((id) => id && ours(id) && offered(g, id));
 			g = nx ? byId.get(nx) : null;
 		}
 	}
@@ -183,12 +186,12 @@ function loadPolestarRoutes({ guidesDir, dataDir, data = null, faction = null, r
 
 	const options = (g) => {
 		const list = g.nextChoices && g.nextChoices.length ? g.nextChoices : g.next ? [g.next] : [];
-		return list.filter((id) => byId.has(id));
+		return list.filter((id) => offered(g, id));
 	};
 	// The guide's way on for this faction: its default `next` when that is one of ours, else its first option this
 	// faction follows (a leveling guide for both factions, such as forever/40-50/shendralas, lists each side's next
 	// guide; the addon goes on by the character's faction).
-	const nextOf = (g) => (g.next && byId.has(g.next) ? g.next : options(g)[0]);
+	const nextOf = (g) => (g.next && offered(g, g.next) ? g.next : options(g)[0]);
 
 	// Graph of everything reachable from the start guide.
 	const nodes = [];

@@ -277,7 +277,7 @@ GF.Part(function(GF)
 	-- then; it comes back when more are (this session).
 	GF.offRouteClosed = nil
 	GF.CONTENT = { "GetGuide", "GetTabs", "GetStepIndex", "GetLiveStep", "GetStepCount", "GetStepView", "StepNumber", "StepTotal",
-		"StepPasses", "GetProgress", "GetAlong", "GetWhileHereList", "LeftOutHere", "Pace", "XPStats", "RestParts", "Target" }
+		"StepPasses", "GetProgress", "GetAlong", "GetWhileHereList", "LeftOutHere", "SkippedEarlier", "Pace", "XPStats", "RestParts", "Target" }
 	local DERIVED = GF.live and {
 		Pace = function()
 			local Lv = ns.Levels
@@ -763,6 +763,23 @@ GF.Part(function(GF)
 			local right = string.format("%s%d/%d", p.label and (p.label .. "  ") or "", p.cur or 0, p.max)
 			if goal.standingName then right = right .. "  \226\128\186  " .. goal.standingName end
 			lines[#lines + 1] = { left = L["Reputation"], right = right }
+		elseif type(p) == "table" and p.kind == "pvprank" then
+			if type(p.rankPoints) == "number" then
+				local right = string.format(L["%d RP"], p.rankPoints)
+				if type(p.rankPointsThreshold) == "number" then
+					right = string.format(L["%d/%d RP (%d remaining)"], p.rankPoints, p.rankPointsThreshold, p.rankPointsRemaining or 0)
+				end
+				lines[#lines + 1] = { left = L["Rank Points"], right = right }
+			end
+			if type(p.totalRankPoints) == "number" then
+				lines[#lines + 1] = { left = L["Total Rank Points"], right = tostring(p.totalRankPoints) }
+			end
+			if type(p.weeklyRankCeiling) == "number" then
+				lines[#lines + 1] = { left = L["Weekly rank ceiling"], right = tostring(p.weeklyRankCeiling) }
+			end
+			if type(p.weeklyCapped) == "boolean" then
+				lines[#lines + 1] = { left = L["Weekly cap"], right = p.weeklyCapped and L["Reached"] or L["Not reached"] }
+			end
 		else
 			local text = UI.GoalProgress(goal)
 			if text then lines[#lines + 1] = { left = L["Progress"], right = text } end
@@ -795,6 +812,7 @@ GF.Part(function(GF)
 				lines[#lines + 1] = { L["Right-click to tick it done"], ar, ag, ab }
 			end
 		end
+		if goal.unavailable ~= "skipped" then GF.MapTip(lines, goal) end
 		if goal.optional and goal.status ~= "done" then
 			lines[#lines + 1] = goal.dismissed and L["Skipped. Undo brings it back."] or L["Optional: not needed for the route. Skip it if you pass on it."]
 		end
@@ -829,10 +847,7 @@ GF.Part(function(GF)
 	-- `p`: a goal's or group's place from the step view, its height `z` included.
 	local function pointAt(p, label)
 		local nav = ns.Nav
-		if p and p.x and p.map and nav and nav.SetTarget then
-			nav.SetTarget(p.map, p.x, p.y, label, p.f, nil, p.z)
-			GF.UpdateTargets()
-		end
+		if nav and nav.PointAtGoal and nav.PointAtGoal(p, label) then GF.UpdateTargets() end
 	end
 
 	---------------------------------------------------------------------------
@@ -854,21 +869,39 @@ GF.Part(function(GF)
 		if E.SkipGoal and goal.optional then E.SkipGoal(view.index, goal.index) end
 	end
 
-	-- A quest's line, right-clicked: tick this goal done (or untick it), open
-	-- the game's quest log at its quest (ns.QuestLogMenuItem), or skip the whole
-	-- quest and what follows from it (Engine.SkipQuest), or bring a skipped
-	-- quest back; last, its link in chat (ns.QuestLinkMenuItem: a gamepad's
-	-- shift-click, #2545).
+	function GF.MapTip(lines, place)
+		local M = ns.Maps
+		if M and M.CanShowGuidePoint and M.CanShowGuidePoint(place) then
+			lines[#lines + 1] = { L["Right-click to show on map"], Theme.Accent() }
+		end
+	end
+
+	function GF.MapMenuItem(place, label)
+		local M = ns.Maps
+		return M and M.GuidePointMenuItem and M.GuidePointMenuItem(place, label)
+	end
+
+	-- Right-click a goal to tick it or inspect its location. Quest rows can
+	-- also open the quest log, skip the quest or link it in chat on gamepad.
+	-- Right-clicking an explicitly skipped quest still brings it back.
 	local function rowMenu(row)
 		local E, goal = Engine(), row.psGoal
-		if not (E and goal and goal.quest and E.SkipQuest) then return false end
-		if goal.unavailable == "skipped" then
+		if not (E and goal) then return false end
+		local quest = goal.quest and E.SkipQuest
+		if quest and goal.unavailable == "skipped" then
 			E.SkipQuest(goal.quest, false)
 			return true
 		end
+		local map = GF.MapMenuItem(goal, goal.text or goal.subject)
+		if not (quest or map) then return false end
 		local items = {}
 		if goal.tickable and goal.status ~= "done" or goal.ticked then
 			items[#items + 1] = { text = goal.ticked and L["Untick"] or L["Tick it done"], icon = "check", onClick = function() toggleGoal(row) end }
+		end
+		if map then items[#items + 1] = map end
+		if not quest then
+			W.ShowMenu(row, items)
+			return true
 		end
 		local show = ns.QuestLogMenuItem and ns.QuestLogMenuItem(goal.quest)
 		if show then items[#items + 1] = show end
@@ -895,18 +928,22 @@ GF.Part(function(GF)
 		return true
 	end
 
+	local function useGuideTarget()
+		if ns.Nav and ns.Nav.ReleaseTarget then ns.Nav.ReleaseTarget() end
+		GF.UpdateTargets()
+	end
+
 	-- A goal of the step the guide is on: the Engine leads the arrow there
 	-- (its spawn areas and spots too, which a click on the arrow moves on
 	-- through) and drops any point picked by hand; a goal whose quest is not
 	-- taken yet leaves the arrow on the accept and says so (#1385). False for a
 	-- goal anywhere else.
 	function GF.AimGoal(goal)
-		local E, nav = Engine(), ns.Nav
+		local E = Engine()
 		if not (goal and goal.index and view and E and E.AimGoal and E.GetStepIndex and E.GetStepIndex() == view.index) then return false end
 		local aimed, why, title = E.AimGoal(view.index, goal.index)
 		if not (aimed or why == "accept") then return false end
-		if nav and nav.ReleaseTarget then nav.ReleaseTarget() end
-		GF.UpdateTargets()
+		useGuideTarget()
 		if why == "accept" then
 			local message = string.format(L["Take %s first"], ns.Quoted(title) or "")
 			if UIErrorsFrame and UIErrorsFrame.AddMessage then
@@ -1054,11 +1091,7 @@ GF.Part(function(GF)
 			elseif E.CycleSpot then
 				E.CycleSpot(view.index, goal.index)
 			end
-			local nav = ns.Nav
-			if nav and nav.ReleaseTarget and E.GetStepIndex and E.GetStepIndex() == view.index then
-				nav.ReleaseTarget()
-				GF.UpdateTargets()
-			end
+			if E.GetStepIndex and E.GetStepIndex() == view.index then useGuideTarget() end
 		end, 11)
 		r.Alt.psOnEnter = function(b)
 			local goal = r.psGoal
@@ -1084,11 +1117,11 @@ GF.Part(function(GF)
 	-- The group finder's "players on this quest" (Quests/GroupFinder.lua, RowWanted): while it is loaded and on,
 	-- on an open kill, collect or complete goal of a quest; it opens its panel and searches. Made the first time a
 	-- row wants it: nothing of it is built while the finder is off.
-	local function finderButton(r)
+	function GF.FinderButton(r)
 		if r.psFinder then return r.psFinder end
 		r.psFinder = W.IconButton(r, "icon-group", 20, nil, function()
-			local G, goal = ns.GroupFinder, r.psGoal
-			if G and goal and goal.quest then G.FindFor(goal.quest) end
+			local G, goal = ns.GroupFinder, r.psGoal or r.psView
+			if G and goal and tonumber(goal.quest) then G.FindFor(tonumber(goal.quest)) end
 		end, 11)
 		r.psFinder.psOnEnter = function(b)
 			W.Tooltip(b, "ANCHOR_TOP", L["Find players on this quest"], { L["Opens the group finder and searches for players on this quest."] })
@@ -1303,7 +1336,7 @@ GF.Part(function(GF)
 		end
 		r.Alt:SetShown((alts or spots) and not done and not skipped and true or false)
 		if ns.GroupFinder ~= nil and ns.GroupFinder.RowWanted(goal) then
-			finderButton(r):Show()
+			GF.FinderButton(r):Show()
 		elseif r.psFinder then
 			r.psFinder:Hide()
 		end
@@ -1946,6 +1979,11 @@ GF.Part(function(GF)
 				UI.DungeonToast.GrindOpen(self.psDungeon.key)
 				return
 			end
+			-- "Skipped earlier" (#86): click takes the quest back into the route.
+			if self.psEarlier then
+				ns.Engine.TakeEarlier(self.psEarlier.quest)
+				return
+			end
 			-- "Left out here" (#2634): a quest's fix, or the setting off.
 			local item, fix = self.psOutItem, self.psOutFix
 			if item then
@@ -1954,7 +1992,7 @@ GF.Part(function(GF)
 				return
 			end
 			if fix then
-				ns.Set("behavior.skipGrey", false)
+				ns.Set(fix == "chainOnly" and "behavior.chainOnly" or "behavior.skipGrey", false)
 				return
 			end
 			if self.psRoom then
@@ -2000,6 +2038,9 @@ GF.Part(function(GF)
 				elseif item.fix and item.fix.kind == "unskip" then
 					tips[2] = { L["Unskip it"], Theme.Accent() }
 				end
+			elseif self.psEarlier then
+				tips[1] = L["You were further on in this guide when you started, so the route passed it."]
+				tips[2] = { L["Click to take it back into the route, × to dismiss it"], Theme.Accent() }
 			elseif self.psOutFix then
 				tips[1] = L["Brings back the quests it leaves out. Settings, Automation turns it on again."]
 			elseif self.psRoom then
@@ -2064,9 +2105,16 @@ GF.Part(function(GF)
 			l.Close = CreateFrame("Button", nil, l)
 			l.Close:SetSize(ICON + 6, lh)
 			l.Close:SetPoint("CENTER", l.Icon, "CENTER", 0, 0)
-			l.Close:SetScript("OnClick", ns.Hook("click GuideFrame l.Close", function() GF.DismissOffRoute() end))
+			l.Close:SetScript("OnClick", ns.Hook("click GuideFrame l.Close", function(self)
+				local early = self:GetParent().psEarlier
+				if early then ns.Engine.DismissEarlier(early.quest) else GF.DismissOffRoute() end
+			end))
 			l.Close:SetScript("OnEnter", function(self)
 				W.Color(l.Icon, "text")
+				if l.psEarlier then
+					W.Tooltip(self, "ANCHOR_TOP", L["Dismiss"], { L["Leaves it out of the route and off this list."] })
+					return
+				end
 				W.Tooltip(self, "ANCHOR_TOP", L["Close"], { L["Hides this line until more quests are off your route."] })
 			end)
 			l.Close:SetScript("OnLeave", function(self)
@@ -2220,13 +2268,29 @@ GF.Part(function(GF)
 	---------------------------------------------------------------------------
 
 	-- A group's place: its own position, else its first located goal.
-	local function groupPlace(group)
-		if group.map and group.x then return group end
+	local function groupPlace(group, step)
+		if not group then return nil end
+		if group.map and group.x and group.y then return group end
 		for _, gi in ipairs(group.goals or {}) do
-			local g = view.goals[gi]
-			if g and g.map and g.x and g.status ~= "na" then return g end
+			local g = step.goals[gi]
+			if g and g.map and g.x and g.y and g.status ~= "na" then return g end
 		end
 		return nil
+	end
+
+	function GF.StepMapMenuItem(step)
+		if not step then return nil end
+		local groups = step.groups or {}
+		local place = groupPlace(groups[step.focus or 1], step)
+		if not place then
+			for _, g in ipairs(step.goals or {}) do
+				if g.map and g.x and g.y and g.status ~= "na" then
+					place = g
+					break
+				end
+			end
+		end
+		return GF.MapMenuItem(place, step.title)
 	end
 
 	-- A person speaks, an object is used, a field group is a place.
@@ -2283,8 +2347,8 @@ GF.Part(function(GF)
 		person.Name:SetText(name .. (mark and (" " .. UI.StepMarkGlyph(mark)) or ""))
 		person.psMark, person.psMarkWhy = mark, reason
 		W.Color(person.Name, kind == "here" and "text" or (kind == "object" and "object" or "npc"))
-		local place = groupPlace(group)
-		local where = place and UI.PlaceName(place) or nil
+		local place = groupPlace(group, view)
+		local where = place and UI.PlaceName(place, view) or nil
 		if spellWhere then where = where and (spellWhere .. " \194\183 " .. where) or spellWhere end
 		-- A planner's step for several quests (Free mode's stop) says how many.
 		if view.quests and kind == "here" then
@@ -2309,6 +2373,7 @@ GF.Part(function(GF)
 			lines[#lines + 1] = { left = L["Location"], right = UI.PlaceLocation(self.psPlace) or "" }
 			local r, g, b = Theme.Accent()
 			lines[#lines + 1] = { L["Click to point the arrow here"], r, g, b }
+			GF.MapTip(lines, self.psPlace)
 		end
 		if view and view.title and view.title ~= self.psLabel then lines[#lines + 1] = view.title end
 		if self.psMark then
@@ -2386,6 +2451,7 @@ GF.Part(function(GF)
 		local r = upRows[i]
 		if r then return r end
 		r = CreateFrame("Button", nil, upnext)
+		r:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 		r:SetHeight(UP_ROW)
 		W.Hover(r)
 		r.Num = GF.SizeAs(T(r, "number", "textMuted"), "up")
@@ -2397,9 +2463,15 @@ GF.Part(function(GF)
 		r.Text = GF.SizeAs(T(r, "label", "textDim"), "up")
 		r.Text:SetWordWrap(true)
 		r.Text:SetMaxLines(2)
-		r:SetScript("OnClick", ns.Hook("click GuideFrame r", function(self)
+		r:SetScript("OnClick", ns.Hook("click GuideFrame r", function(self, button)
 			local E = Engine()
-			if E and E.Goto and self.psIndex then E.Goto(self.psIndex) end
+			if not (E and self.psIndex) then return end
+			if button == "RightButton" then
+				local map = E.GetStepView and GF.StepMapMenuItem(E.GetStepView(self.psIndex, true, true))
+				if map then W.ShowMenu(self, { map }) end
+			elseif E.Goto then
+				E.Goto(self.psIndex)
+			end
 		end))
 		r:SetScript("OnEnter", function(self)
 			W.Tooltip(self, tooltipAnchor(), self.psSummary or "", { { L["Click to jump to this step"], Theme.Accent() } })
@@ -2478,7 +2550,7 @@ GF.Part(function(GF)
 			local q = self.psBehind
 			if q and E then
 				if button ~= "RightButton" then
-					if E.AimBehind then E.AimBehind(q) end
+					if E.AimBehind and E.AimBehind(q) then useGuideTarget() end
 					return
 				end
 				W.ShowMenu(self, {
@@ -2489,14 +2561,20 @@ GF.Part(function(GF)
 			end
 			-- A pinned quest's row unpins it on a right-click (#644).
 			if button == "RightButton" then
-				if self.psPin and E and E.PinQuest then E.PinQuest(self.psPin, false) end
+				if self.psPin and E and E.PinQuest then
+					E.PinQuest(self.psPin, false)
+				elseif self.psAlongPlace then
+					local map = GF.MapMenuItem(self.psAlongPlace, self.psAlongPlace.text or self.psTitle)
+					if map then W.ShowMenu(self, { map }) end
+				end
 				return
 			end
-			if E and E.AimAlong and self.psStep then E.AimAlong(self.psStep, self.psGoal) end
+			if E and E.AimAlong and self.psStep and E.AimAlong(self.psStep, self.psGoal) then useGuideTarget() end
 		end))
 		r:SetScript("OnEnter", function(self)
 			local lines = {}
 			if self.psPlace then lines[#lines + 1] = { L["Click to point the arrow here"], Theme.Accent() } end
+			if self.psAlongPlace then GF.MapTip(lines, self.psAlongPlace) end
 			if self.psPin then lines[#lines + 1] = { L["Pinned by you. Right-click to unpin."], Theme.Color("textDim") } end
 			if self.psBehind then
 				lines[#lines + 1] = { L["You carry this quest; the update moved what is left of it before your place in the guide."], Theme.Color("textDim") }
@@ -2738,7 +2816,7 @@ GF.Part(function(GF)
 			glyph = "icon-freemode"
 			empty.Title:SetText(L["No quests to lead to"])
 			local back = ns.Free.ReturnTitle()
-			empty.Text:SetText(L["Pick up quests and Free mode leads you to them."] .. "\n"
+			empty.Text:SetText(ns.Free.EmptyText() .. "\n"
 				.. (back and string.format(L["Takes you back to %s"], "|c" .. Theme.Hex("text") .. back .. "|r") or L["Leaves you with no guide open: pick one under Guides."]))
 			W.SetButtonText(empty.Primary, L["Turn off Free mode"])
 			empty.Primary.psAction = function() ns.Free.Stop() end
@@ -2878,6 +2956,12 @@ GF.Part(function(GF)
 			string.format(L["%s · %d/%d"], band, k, of), plain
 	end
 
+	local function paintStepSkip(E, guide, index)
+		local skipped = guide and index and E.IsStepSkipped and E.IsStepSkipped(index)
+		local enabled = guide and index and (not skipped or (E.IsReplayingStep and E.IsReplayingStep(index)))
+		GF.PaintSkip(guide ~= nil, enabled and true or false)
+	end
+
 	-- Unskip all, asked first: "Unskip all N steps?" (Engine.UnskipAll on yes).
 	function GF.AskUnskipAll()
 		local E = Engine()
@@ -2917,7 +3001,7 @@ GF.Part(function(GF)
 		end
 		W.SetIconState(nav.Prev, false, guide ~= nil)
 		W.SetIconState(nav.Next, false, guide ~= nil and index ~= nil)
-		GF.PaintSkip(guide ~= nil, guide ~= nil and index ~= nil)
+		paintStepSkip(E, guide, index)
 		nav.Report:SetShown(guide ~= nil and GF.On("reportButton"))
 		local SL = UI.StepList
 		nav.AllSteps:SetShown(guide ~= nil and SL ~= nil and GF.On("allStepsButton"))
@@ -3150,6 +3234,7 @@ GF.Part(function(GF)
 		for i = 1, #alongRows do
 			local r = alongRows[i]
 			r:Hide()
+			r.psAlongPlace = nil
 			if r.Close then r.Close:Hide() end
 			r.psPadLabel, r.psPadXLabel, r.psPadX = nil, nil, nil
 		end
@@ -3242,6 +3327,7 @@ GF.Part(function(GF)
 				local r = alongRow(n)
 				r.psStep, r.psGoal, r.psTitle, r.psPin, r.psBehind, r.psQuest = e.step, gv.index, s.title or UI.GoalLine(gv), e.pin, nil, gv.quest
 				r.psPlace, r.psCarried, r.psFacts = e.place, nil, nil
+				r.psAlongPlace = e.place and not e.pin and gv or nil
 				r.Icon:SetTexture(Theme.VerbIcon(gv.t))
 				UI.SetCounted(r.Text, UI.GoalLine(gv))
 				r:Show()
@@ -3419,7 +3505,7 @@ GF.Part(function(GF)
 	local function paintLine(l, key, icon, iconColor, text, list, title, open)
 		l.psKey, l.psGoals, l.psTitle, l.psDungeon = key, list, title, nil
 		l.psTarget, l.psWing, l.psSearchGoal = nil, nil, nil
-		l.psOut, l.psOutItem, l.psOutFix, l.psRoom, l.psInfo, l.psNear, l.psBack = nil, nil, nil, nil, nil, nil, nil
+		l.psOut, l.psOutItem, l.psOutFix, l.psRoom, l.psInfo, l.psNear, l.psBack, l.psEarlier = nil, nil, nil, nil, nil, nil, nil, nil
 		if l.Close then l.Close:Hide() end
 		l.Icon:SetTexture((icon == "check" or icon == "icon-dungeon" or icon == "skip" or icon == "cross") and Theme.Media(icon) or Theme.VerbIcon(icon))
 		W.Color(l.Icon, iconColor)
@@ -3576,7 +3662,7 @@ GF.Part(function(GF)
 			area.n = area.n + 1
 			area.items[area.n], r.psAt = r, area.n
 			if target then
-				local name = goal.party and goal.party.name
+				local name = goal.party and (goal.party.runName or goal.party.name)
 				local side = type(wing) == "string" and ns.Dungeons.WingLabel(wing)
 				if name and side then name = string.format(L["%s (%s)"], name, side) end
 				local label = name and string.format(L["Find a group for %s"], name) or L["Find a group in WoW"]
@@ -3886,7 +3972,7 @@ GF.Part(function(GF)
 			local l = addLine("leftOut", "skip", "textMuted", string.format(L["%d left out here"], #outList), nil, L["Left out here"], open)
 			l.psOut = outList
 			if open then
-				local grey = false
+				local grey, chainOnly = false, false
 				for k, o in ipairs(outList) do
 					local kind = o.fix and o.fix.kind
 					local action = kind == "chain" and L["Guide me"] or kind == "unskip" and L["Unskip it"]
@@ -3897,11 +3983,35 @@ GF.Part(function(GF)
 					il.Chevron:SetTexture(Theme.Media("chevron-right"))
 					il.Chevron:SetShown(not not action)
 					grey = grey or kind == "skipGrey"
+					chainOnly = chainOnly or kind == "chainOnly"
 				end
 				if grey then
 					local fl = addLine("leftOutFix", "skip", "accent", "|c" .. Theme.Hex("accent") .. L["Turn off Skip grey quests"] .. "|r", nil, L["Skip grey quests"], false)
-					fl.psOutFix = true
+					fl.psOutFix = "skipGrey"
 					fl.Chevron:SetTexture(Theme.Media("chevron-right"))
+				end
+				-- Prerequisites (Engine Own.chainOnlyIn): the whole guide back.
+				if chainOnly then
+					local fl = addLine("leftOutChainFix", "skip", "accent", "|c" .. Theme.Hex("accent") .. L["Turn off Prerequisites"] .. "|r", nil, L["Prerequisites"], false)
+					fl.psOutFix = "chainOnly"
+					fl.Chevron:SetTexture(Theme.Media("chevron-right"))
+				end
+			end
+		end
+		-- Skipped earlier (#86, Engine.SkippedEarlier): the quests placement passed
+		-- behind the player's progress, one dim line, opened a line each: a click
+		-- takes it back into the route, the × dismisses it.
+		local earlier = GF.live and GF.On("leftOut") and E.SkippedEarlier and E.SkippedEarlier() or nil
+		if earlier and #earlier > 0 then
+			local open = model.open.earlier
+			local label = #earlier == 1 and L["1 quest you skipped earlier"] or string.format(L["%d quests you skipped earlier"], #earlier)
+			addLine("earlier", "skip", "textMuted", label, nil, L["Skipped earlier"], open)
+			if open then
+				for k, o in ipairs(earlier) do
+					local il = addLine("earlier" .. k, "cross", "textMuted", o.title, nil, o.title, false)
+					il.psEarlier = o
+					il.Chevron:SetTexture(Theme.Media("chevron-right"))
+					if il.Close then il.Close:Show() end
 				end
 			end
 		end
@@ -4076,8 +4186,9 @@ GF.Part(function(GF)
 		strip.psHasTabs = tl ~= nil
 		strip.psTabN = tl and #tl or 0
 		local guide = E and E.GetGuide and E.GetGuide()
-		local list = G and G.List and G.List()
 		if not guide then
+			-- Only this page reads the guide list.
+			local list = G and G.List and G.List()
 			navigatorFor(nil)
 			view, shownIndex, shownGuide, shownFocus = nil, nil, nil, nil
 			setEmpty((list and #list > 0) and "noguide" or "noguides")
@@ -4087,12 +4198,6 @@ GF.Part(function(GF)
 		end
 		local index = GF.catchUpIndex or (E.GetStepIndex and E.GetStepIndex())
 		navigatorFor(guide, index)
-		-- The undo goes once the step is no longer skipped (undone elsewhere).
-		local k = GF.notices.stepSkip
-		if k and k.guideId == guide.id then
-			local sv = E.GetStepView(k.step, true)
-			if not (sv and sv.skipped) then GF.notices.stepSkip = nil end
-		end
 		local v = index and E.GetStepView(index, true)
 		if not v then
 			view, shownIndex, shownGuide, shownFocus = nil, nil, guide.id, nil
@@ -4118,7 +4223,6 @@ GF.Part(function(GF)
 		local stepChanged = shownGuide ~= guide.id or shownIndex ~= index
 		if stepChanged then tipOpen = ns.Get("ui.notesOpen") and true or false end
 		view = v
-		if v.skipped then GF.PaintSkip(true, false) end
 		state = "steps"
 		local _, f0 = UI.StepGroups(v)
 		local focusChanged = stepChanged or shownFocus ~= f0
@@ -4181,6 +4285,7 @@ GF.Part(function(GF)
 		local groups, focus = UI.StepGroups(v)
 		if focus ~= shownFocus then return GF.Render() end
 		view = v
+		paintStepSkip(E, E.GetGuide(), index)
 		fillCard(true)
 		fillAfter(E, index, groups, focus)
 		fillAlong(E)
@@ -4570,7 +4675,7 @@ GF.Part(function(GF)
 
 		-- The focus header: who (or what) the goals below belong to.
 		person = CreateFrame("Button", nil, card)
-		person:RegisterForClicks("LeftButtonUp")
+		person:RegisterForClicks("LeftButtonUp", "RightButtonUp")
 		-- Ordinary texture: the name-target overlay forwards enter/leave, which
 		-- cannot activate a native HIGHLIGHT on the header underneath it.
 		person.Hover = person:CreateTexture(nil, "BACKGROUND")
@@ -4622,7 +4727,13 @@ GF.Part(function(GF)
 		-- first open goal as a click on that goal's line does, so the arrow keeps
 		-- moving on through the goal's spots (#1653: a point picked by hand there
 		-- held the arrow on one spot); anywhere else, a plain point.
-		person:SetScript("OnClick", ns.Hook("click GuideFrame person", function(self)
+		person:SetScript("OnClick", ns.Hook("click GuideFrame person", function(self, button)
+			if button == "RightButton" then
+				local map = GF.MapMenuItem(self.psPlace, self.psLabel)
+				if map then W.ShowMenu(self, { map }) end
+				return
+			end
+			if button == "MiddleButton" then return end
 			local group, goal = self.psGroup, nil
 			for _, gi in ipairs(group and view and group.goals or {}) do
 				local g = view.goals[gi]
@@ -4974,7 +5085,7 @@ GF.Part(function(GF)
 				local entries = {}
 				if state ~= "steps" or not view then return entries end
 				if person:IsShown() and focusGroup and focusGroup.kind == "npc" then
-					entries[#entries + 1] = { owner = person, region = person.Name,
+					entries[#entries + 1] = { owner = person, region = person.Name, right = true,
 						goal = { t = "talk", npc = focusGroup.npc, npcName = focusGroup.name } }
 				end
 				local E = Engine()

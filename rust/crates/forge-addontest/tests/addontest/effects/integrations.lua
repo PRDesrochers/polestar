@@ -34,7 +34,8 @@ local function fakeQuestie()
 	row.label = row:CreateFontString()
 	row.label:SetFont("font", 12); row.label:SetHeight(12); row.label:SetWidth(250)
 	local pool = { AddQuestLine = function() end, UpdateQuestTitleLines = function(fn) if row.mode == "quest" then fn(row) end end,
-		GetCurrentLine = function() return row end, GetQuestTitleLine = function(q) row.mode = "quest"; row.Quest = q; return row end }
+		GetCurrentLine = function() return row end, GetLine = function(i) return i == 1 and row or nil end, GetNextLine = function() return row end,
+		GetQuestTitleLine = function(q) row.mode, row.onClickMode, row.Quest = "quest", "quest", q; return row end }
 	local tracker = { Update = function()
 		local line = pool.GetQuestTitleLine({ Id = 3 })
 		line.label:SetHeight(12); line.label:SetText("Ready quest"); line.label:SetWidth(250); line:SetHeight(line.label:GetHeight() + 4)
@@ -114,6 +115,26 @@ return {
 			stub.advance(0.3)
 			return { handed = N.HandedOff(), journey = spf.owner or false, arrow = N.arrow.frame and N.arrow.frame:IsShown() or false }
 		end },
+		["nav.spfYield"] = {
+			prepare = function() spf.owner = "ShortestPathForever" end,
+			probe = function()
+				stub.advance(1.5)
+				return { handed = N.HandedOff(), yielding = N.handoff.Yielding(), arrow = N.arrow.frame and N.arrow.frame:IsShown() or false }
+			end,
+			cleanup = function() spf.owner = nil; stub.advance(1.5) end,
+		},
 		["routePlan.questie"] = function() return row.label:GetText() end,
+		-- A left click on Questie's row for quest 3 (the turn-in at step 2): the guide goes to that step, or stays put.
+		-- Back at step 1 after each read.
+		["routePlan.questieClick"] = { value = "left", probe = function()
+			local E = Polestar.Engine
+			Polestar.QuestieClick.Connect()
+			E.Goto(1)
+			row.mode, row.onClickMode, row.Quest = "quest", "quest", { Id = 3 }
+			stub.mouseClick(row, {}, "LeftButton")
+			local step = E.GetStepIndex()
+			E.Goto(1)
+			return step
+		end },
 	},
 }

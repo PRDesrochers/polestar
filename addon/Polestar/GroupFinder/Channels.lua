@@ -64,10 +64,9 @@ local prefixReady = false
 local waitingLogin, loginDeadline, loginToken = false, 0, 0
 local zoneToken = 0
 local lastRepair = -math.huge
--- All fallback slots for this zone+day are unavailable (locked): said once,
+-- All fallback slots for this zone+day are unavailable (locked),
 -- cleared when a channel works or the zone/day moves on.
 local locked = false
-local lockSaid = -math.huge
 local badSlots = {} -- lower(channelName) -> expireTime
 
 ---------------------------------------------------------------------------
@@ -294,10 +293,10 @@ local function full()
 	return count >= channelLimit()
 end
 
-local function sayFull()
+local function recordFull()
 	local limit = channelLimit()
 	Channels.SetStatus("CHANNEL", "skip", L["all %d chat channels are full"]:format(limit))
-	ns.Print(L["The group finder could not join its channel %s: all %d chat channels are full. Leave one custom channel, then try Find a group or Test again."], Channels.NAME, limit)
+	ns.Debug("Finder channel %s unavailable: all %d chat channels are full.", Channels.NAME, limit)
 end
 
 local function hideChannel(name)
@@ -353,19 +352,23 @@ function Channels.Broken()
 	return not Channels.Joining()
 end
 
--- Says the channel is locked, once per SAID_EVERY (the lock and the click that ran into it).
-function Channels.SayLocked()
-	local now = ns.Now()
-	if now - lockSaid < SAID_EVERY then return end
-	lockSaid = now
-	ns.Print(L["The game does not allow the group finder's channel %s for this character, so searches can't go out. Polestar can't lift this; whisper replies still work."], Channels.NAME)
+-- Only a failed Find calls this. Test has its own report, and background
+-- joins (including opening the panel and automatic repairs) stay quiet.
+function Channels.SaySearchFailure()
+	if locked then
+		ns.Print(L["The game does not allow the group finder's channel %s for this character, so searches can't go out. Polestar can't lift this; whisper replies still work."], Channels.NAME)
+	elseif full() then
+		ns.Print(L["The group finder could not join its channel %s: all %d chat channels are full. Leave one custom channel, then try Find a group or Test again."], Channels.NAME, channelLimit())
+	else
+		ns.Print(L["The finder's channel cannot send right now. Try /polestar finder test."])
+	end
 end
 
 local function lock()
 	Channels.SetStatus("CHANNEL", "fail", "NotAllowed")
 	if locked then return end
 	locked = true
-	Channels.SayLocked()
+	ns.Debug("Finder channel %s unavailable: all slots blocked.", Channels.NAME)
 end
 
 -- Marks `badName` unavailable for BAD_TTL, leaves it, and advances to the
@@ -374,7 +377,7 @@ end
 local function stepToNextSlot(badName, reason)
 	if type(badName) ~= "string" or isLegacyName(badName) then return false end
 	if full() then
-		sayFull()
+		recordFull()
 		resumeRequests()
 		return false
 	end
@@ -424,8 +427,7 @@ local function rejoin(targetName)
 end
 
 -- Joins the current zone+day channel (and leaves any stale finder channel).
--- `force`: true for explicit user actions (Search, Test, opening the panel),
--- bypassing the capital-city idle skip.
+-- `force` bypasses the capital-city idle skip for requests and repairs.
 function Channels.Join(force)
 	waitingLogin = false
 	if not ns.Get("enabled") then return end
@@ -462,7 +464,7 @@ function Channels.Join(force)
 		return
 	end
 	if full() then
-		sayFull()
+		recordFull()
 		resumeRequests()
 		return
 	end
@@ -488,12 +490,12 @@ function Channels.Join(force)
 			locked = false
 			hideChannel(target)
 		elseif full() then
-			sayFull()
+			recordFull()
 		elseif Channels.IsDisabled(target) then
 			stepToNextSlot(target, "disabled")
 			return
 		elseif not locked then
-			ns.Print(L["The group finder could not join its channel %s. If a line above says why (a password, a ban), the finder can't search until that is lifted."], target)
+			ns.Debug("Could not join finder channel %s.", target)
 		end
 		resumeRequests()
 	end)
@@ -534,7 +536,7 @@ end
 ---------------------------------------------------------------------------
 
 -- Our own join, leave and change: only our traffic (ChatFilter.lua hides them).
-Channels.ROUTINE = { YOU_JOINED = true, YOU_LEFT = true, YOU_CHANGED = true }
+local ROUTINE = { YOU_JOINED = true, YOU_LEFT = true, YOU_CHANGED = true }
 
 -- Notices indicating this specific channel slot is restricted/griefed: step
 -- automatically to the next fallback slot instead of failing the finder.
@@ -546,20 +548,11 @@ local FAILOVER_NOTICE = {
 	PASSWORD_CHANGED = true,
 }
 
-local function findNoticeChannel(...)
-	for i = 1, select("#", ...) do
-		local v = select(i, ...)
-		if type(v) == "string" and Channels.IsFinderChannel(v) then
-			return stripChannelPrefix(v)
-		end
-	end
-	return nil
-end
-
--- True when a notice's arguments name any finder channel ("5. PSZ1434k7p",
--- "PSZ1434k7p", or legacy "PSGroupFinder").
-function Channels.Names(...)
-	return findNoticeChannel(...) ~= nil
+-- Only the channel name and base name (arguments 4 and 9) identify the
+-- channel. Player names can look like channel names or be hidden by the game.
+function Channels.NoticeChannel(_, _, _, name, _, _, _, _, base)
+	if Channels.IsFinderChannel(name) then return stripChannelPrefix(name) end
+	if Channels.IsFinderChannel(base) then return stripChannelPrefix(base) end
 end
 
 local NOTICE = {
@@ -584,8 +577,8 @@ end
 -- to the next fallback slot so a troll cannot lock everyone out.
 function Channels.OnNotice(event, kind, who, ...)
 	if not ns.Get("enabled") or type(kind) ~= "string" then return end
-	local chan = findNoticeChannel(who, ...)
-	if Channels.ROUTINE[kind] then
+	local chan = Channels.NoticeChannel(kind, who, ...)
+	if ROUTINE[kind] then
 		-- A heavy login just finished joining a default zone channel (General/Trade):
 		-- if our login join was waiting so we don't steal /1, join shortly after (#6447).
 		-- Forever's client says YOU_CHANGED for a join.
@@ -616,16 +609,17 @@ function Channels.OnNotice(event, kind, who, ...)
 		return
 	end
 	if kind == "CHANNELS_FULL" then
-		sayFull()
+		recordFull()
 		return
 	end
+	if not ns.Get("debug") then return end
 	local player = event == "CHAT_MSG_CHANNEL_NOTICE_USER" and type(who) == "string" and who ~= "" and who or nil
 	local key, now = kind .. "|" .. (player or ""), ns.Now()
 	if said[key] and now - said[key] < SAID_EVERY then return end
 	said[key] = now
 	local what = NOTICE[kind] or kind:lower():gsub("_", " ")
 	if player then what = what .. " (" .. player .. ")" end
-	ns.Print(L["The group finder's channel %s: %s."], chan, what)
+	ns.Debug(L["The group finder's channel %s: %s."], chan, what)
 end
 ns.RegisterEvent("CHAT_MSG_CHANNEL_NOTICE", Channels.OnNotice)
 ns.RegisterEvent("CHAT_MSG_CHANNEL_NOTICE_USER", Channels.OnNotice)
@@ -836,7 +830,6 @@ ns.RegisterEvent("PLAYER_CONTROL_GAINED", scheduleZoneSync)
 function Channels.ResetForTest()
 	wipe(badSlots)
 	locked = false
-	lockSaid = -math.huge
 	lastRepair = -math.huge
 	joining = nil
 	probing = false

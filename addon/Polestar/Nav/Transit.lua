@@ -513,19 +513,42 @@ local function fitEpoch(route, samples)
 			offsets[#offsets + 1] = { offset = (sample.now - p) % period, now = sample.now }
 		end
 	end
-	local best, support = nil, 0
-	for _, center in ipairs(offsets) do
-		local members, sum, first, last = 0, 0, huge, -huge
-		for _, other in ipairs(offsets) do
-			local delta = (other.offset - center.offset + period / 2) % period - period / 2
-			if delta <= agree / 2 and delta >= -agree / 2 then
-				members, sum = members + 1, sum + delta
-				if other.now < first then first = other.now end
-				if other.now > last then last = other.now end
-			end
+	-- Offsets counted in circular bins at least agree / 8 wide: the offsets within agree / 2 of a centre lie in its bin
+	-- or the 5 on either side, so those 11 bins bound its members. A centre whose bound cannot beat the best support
+	-- (members > support is what counts) is not scored. With 11 bins or fewer the bound is every offset.
+	-- Widen the bins for sparse rides so the table never exceeds the number
+	-- of observations. A wider bin can only make the bound more generous.
+	local total, bins = #offsets, min(#offsets, floor(period / (agree / 8)))
+	local count, binOf
+	if bins > 11 then
+		count, binOf = {}, {}
+		for b = 1, bins do count[b] = 0 end
+		for i = 1, total do
+			local b = floor(offsets[i].offset * bins / period) % bins + 1
+			binOf[i] = b
+			count[b] = count[b] + 1
 		end
-		if members > support and last - first >= (fit.span or 30000) then
-			best, support = (center.offset + sum / members) % period, members
+	end
+	local best, support = nil, 0
+	for i, center in ipairs(offsets) do
+		local bound = total
+		if count then
+			bound = 0
+			for d = -5, 5 do bound = bound + count[(binOf[i] - 1 + d) % bins + 1] end
+		end
+		if bound > support then
+			local members, sum, first, last = 0, 0, huge, -huge
+			for _, other in ipairs(offsets) do
+				local delta = (other.offset - center.offset + period / 2) % period - period / 2
+				if delta <= agree / 2 and delta >= -agree / 2 then
+					members, sum = members + 1, sum + delta
+					if other.now < first then first = other.now end
+					if other.now > last then last = other.now end
+				end
+			end
+			if members > support and last - first >= (fit.span or 30000) then
+				best, support = (center.offset + sum / members) % period, members
+			end
 		end
 	end
 	if support < (fit.samples or 10) then return nil, support end

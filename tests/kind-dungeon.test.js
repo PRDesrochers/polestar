@@ -216,8 +216,7 @@ emit({ loot = m and #m.loot or 0, quests = m and #m.quests or -1, tracker = show
 	assert.deepEqual(starts, { loot: 1, quests: 0, tracker: true, questsPart: false });
 });
 
-test('the tracker shows inside while the guide window waits out the dungeon, docks into the window when it is shown, and hides on leaving', () => {
-	const out = run(`
+const TRACKER_RUN = `
 w.onQuest(914, { { text = "Gem of Cobrahn: 0/1", type = "item", required = 1 }, { text = "Gem of Anacondra: 0/1", type = "item", required = 1 } }, "Leaders of the Fang")
 Polestar.RegisterPack({ addon = "Polestar_Test", id = "test", format = 1, title = "Test", author = "Test", version = "1", license = "MIT" })
 Polestar.RegisterGuide({ id = "test/barrens", pack = "test", title = "The Barrens", minLevel = 17, maxLevel = 21,
@@ -225,6 +224,11 @@ Polestar.RegisterGuide({ id = "test/barrens", pack = "test", title = "The Barren
 Polestar.Engine.SetGuide("test/barrens")
 Polestar.Set("ui.shown", true)
 Polestar.Set("ui.instance", "hide")
+`;
+
+test('the tracker shows inside while the guide window waits out the dungeon, docks into the window when it is shown, and hides on leaving', () => {
+	const out = run(`
+${TRACKER_RUN}
 enter()
 stub.advance(0.5)
 local T = _G.PolestarDungeonTracker
@@ -242,6 +246,30 @@ emit({ tracker = T:IsShown() })
 	assert.deepEqual(out[0], { tracker: true, window: false });
 	assert.deepEqual(out[1], { tracker: false, window: true, docked: true });
 	assert.deepEqual(out[2], { tracker: false });
+});
+
+test('turning off Hide with guide during a run can show the floating tracker for the first time', () => {
+	const out = run(`
+${TRACKER_RUN}
+Polestar.Set("trackers.hideWithGuide", true)
+enter()
+local function check()
+	stub.advance(0.5)
+	emit(PolestarDungeonTracker and PolestarDungeonTracker:IsShown() or false)
+end
+check()
+Polestar.Set("trackers.hideWithGuide", false)
+check()
+Polestar.SetLiteMode(true)
+check()
+Polestar.SetLiteMode(false)
+check()
+Polestar.Set("trackers.hideWithGuide", true)
+check()
+Polestar.UI.GuideFrame.ToggleInside()
+check()
+emit(Polestar.UI.GuideFrame.RegionShown("tracker") or false)`);
+	assert.deepEqual(out, [false, true, false, true, false, false, true]);
 });
 
 test('inside, the guide window hidden: a quest here used with an item in the bags puts it on the quest item button', () => {

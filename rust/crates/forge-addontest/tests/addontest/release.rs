@@ -16,6 +16,9 @@ fn addons() -> PathBuf {
 fn the_release_addons_load_together_log_in_and_find_their_guides_and_data() {
 	let dir = addons();
 	let product = forge_release::addons::release_addons(&dir).unwrap();
+	for name in ["Polestar_Lookup", forge_release::addons::MOVERS] {
+		assert!(product.names.iter().any(|n| n == name) && dir.join(name).join(format!("{name}.toc")).is_file(), "missing {name} in the release");
+	}
 	let recorder = dir.join("Polestar_Recorder/Polestar_Recorder.toc").exists();
 	let mut names = product.names.clone();
 	if dir.join("Polestar_Arcade/Polestar_Arcade.toc").exists() {

@@ -147,8 +147,7 @@ pub struct RuntimeTile {
 	pub sg_polys: Vec<u16>, // 0-based poly indices
 	/// Border edges per cardinal side `0..4` (`side / 2`): `(poly0, edge, lo, hi, z0, z1, asc)`.
 	pub borders: [Vec<(u16, u8, u8, u8, f64, f64, bool)>; 4],
-	/// Precomputed wall-hugging flag matching `LocalAStar.lua::isWallHuggingPoly` (touches a solid
-	/// unlinked non-border wall edge AND has at least one internal linked neighbor).
+	/// Precomputed wall or slide rim flag matching `LocalAStar.lua::isWallHuggingPoly`.
 	pub poly_wall_hugging: Vec<bool>,
 }
 
@@ -189,6 +188,8 @@ impl RuntimeTile {
 
 				if p.nbrs[e] != 0 {
 					has_internal = true;
+					// Keep the rim penalty even when a slide links the far side.
+					has_wall |= tile.polys[p.nbrs[e] as usize - 1].area_code == area_code::RUTSCH;
 				} else {
 					let vb_i = p.verts[(e + 1) % n] as usize;
 					if let Some((side, lo, hi)) = border_edge_side(vv, tile.verts[vb_i]) {
@@ -2736,6 +2737,9 @@ mod tests {
 			prune_continent(&mut mesh, &[PruneSeed::RawPoly { tx: 0, ty: 0, raw_idx: 0 }], &[], PruneTier::V5).kept_polys
 		};
 		assert_eq!(kept(slide_tile(1, 16, false)), 1);
+		let mut capital = slide_tile(1, 16, true);
+		capital.polys[1].attr = attr::CITY;
+		assert_eq!(kept(capital), 1); // outdoor ledge between city decks
 		let mut tall = slide_tile(1, 75, true);
 		for v in &mut tall.verts[4..] {
 			v.gz += 40;
@@ -2857,7 +2861,7 @@ mod tests {
 				rid += 1;
 			}
 		}
-		let wr = router_from_tile(wt);
+		let wr = router_from_tile(wt.clone());
 		let tk = tile_key(0, 0);
 		let rtile = &wr.continents[&1].tiles[&tk];
 		// Center cell (row 1, col 1) has internal neighbors on all 4 sides -> NOT wall-hugging.
@@ -2875,5 +2879,13 @@ mod tests {
 		let w_fast_wall = wr.continents[&1].poly_weight(rtile, wall_pi, p_w, &SearchOpts { style: Style::Fastest, ..Default::default() }, p_w, None);
 		assert!((w_bal_wall / w_bal_center - 1.10).abs() < 1e-6, "Balanced must apply 1.10x wall avoidance");
 		assert!((w_fast_wall - w_fast_center).abs() < 1e-6, "Fastest must not apply wall avoidance");
+
+		// The centre lane now runs along a cliff. Routing beside the
+		// descent must retain the same penalty as an unlinked edge.
+		wt.polys[3].area = crate::cost::wrng_area::RUTSCH;
+		let rim = router_from_tile(wt);
+		let tile = &rim.continents[&1].tiles[&tk];
+		let center = tile.poly_centroids.iter().position(|&p| p == p_c).unwrap();
+		assert!(tile.poly_wall_hugging[center]);
 	}
 }

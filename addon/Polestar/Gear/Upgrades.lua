@@ -5,7 +5,7 @@
 --   Gear.RouteUpgrades(all) -> list, meta
 --       list[i] = {
 --           kind ("quest" | "dungeon"), item, link, name, slot, slotName,
---           delta, pct, flbis, empty, minLevel, score,
+--           delta, pct, flbis, empty, minLevel, unknownLevel, score,
 --           quest, questTitle, dungeon, dungeonName, boss,
 --           guideId, guideTitle, chapter, step, stepNumber, otherTab, activeGuide,
 --       }
@@ -154,6 +154,7 @@ function Gear.RouteUpgrades(all)
 			flbis = r.flbis,
 			empty = r.empty,
 			minLevel = r.minLevel,
+			unknownLevel = r.unknownLevel,
 			score = r.score,
 			quest = info.quest,
 			questTitle = info.questTitle,

@@ -152,7 +152,7 @@ local NOT_DISENCHANTED = { INVTYPE_BODY = true, INVTYPE_TABARD = true }
 function QoL.DisenchantKind(itemID)
 	local C = ns.Compat
 	local classID, _, equipLoc = C.ItemKind(itemID)
-	if classID ~= 2 and classID ~= 4 then return nil end
+	if C.IsSecret(classID) or (classID ~= 2 and classID ~= 4) then return nil end
 	if NOT_DISENCHANTED[equipLoc] then return nil end
 	return classID
 end
@@ -160,11 +160,14 @@ end
 -- The line for this character, or nil.
 function QoL.DisenchantLine(itemID, link)
 	local C = ns.Compat
-	if not (itemID and C and C.GetSkillRank and C.GetSkillRank(ENCHANTING)) then return nil end
+	if not (C and C.GetSkillRank and C.Readable(itemID)) then return nil end
+	-- The item's kind and quality first: most tooltips are for items no Enchanter breaks, and the skill
+	-- lookup can walk every skill line.
 	local classID = QoL.DisenchantKind(itemID)
 	if not classID then return nil end
-	local quality = C.GetItemQuality(itemID)
+	local quality = C.Readable(C.GetItemQuality(itemID))
 	if quality ~= 2 and quality ~= 3 then return nil end
+	if not C.GetSkillRank(ENCHANTING) then return nil end
 	return QoL.DisenchantText(classID, quality, C.ItemLevel(link or itemID))
 end
 

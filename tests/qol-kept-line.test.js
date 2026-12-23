@@ -51,6 +51,17 @@ test('tooltip block: active guide with step, upcoming guides, unknown item, merc
 	assert.notDeepEqual(out[5].header.slice(1), out[1].header.slice(1), 'the warning colour differs from the accent');
 });
 
+test('tooltip block: guides left out are counted, and an unfinished scan says so', () => {
+	const out = runAddon({ stubs: ['stub_qol.lua'], addons: [FILES], login: true, script: `
+		stub.qol.engine.itemGuides = { [1] = { { guide = { title = "Solo" } }, more = 3 }, [2] = { more = 0, scanning = true } }
+		for id = 1, 2 do
+			local t = {}
+			for i, l in ipairs(Polestar.QoL.KeptLines(id).lines) do t[i] = l[1] end
+			emit(t)
+		end` }).emitted;
+	assert.deepEqual(out, [['Solo', '+3'], ['Searching all guides...']]);
+});
+
 test('item tooltip wraps a long guide title and step (#5276)', () => {
 	const [line] = runAddon({ stubs: ['stub_qol.lua'], addons: [FILES], login: true, script: `
 		local guide = { title = "Western Plaguelands, Burning Steppes, Blasted Lands & Azshara", minLevel = 50, maxLevel = 51,
@@ -75,4 +86,22 @@ test('QoL.Kept stays the active guide only: an item of a later guide is listed, 
 		emit({ kept = QoL.Kept(555) or false, lines = #QoL.KeptLines(555).lines })
 	` }).emitted;
 	assert.deepEqual(out[0], { kept: false, lines: 1 });
+});
+
+test('disabled guide lines, secret items and Lite mode cannot start a tooltip scan', () => {
+	const [out] = runAddon({ stubs: ['stub_world.lua'], addons: ['Polestar'], login: true, script: `
+		local P = Polestar
+		local original = issecretvalue
+		issecretvalue = function(v) return v == 814 or (original and original(v)) end
+		P.Hooks.OnItemTooltip(GameTooltip, { id = 814 })
+		local hidden = P.Engine.ItemGuidesPending()
+		P.Set("qol.questTooltips", false)
+		P.Hooks.OnItemTooltip(GameTooltip, { id = 815 })
+		local off = P.Engine.ItemGuidesPending()
+		P.Set("qol.questTooltips", true)
+		P.SetLiteMode(true)
+		P.Hooks.OnItemTooltip(GameTooltip, { id = 815 })
+		emit({ hidden, off, P.Engine.ItemGuidesPending() })
+	` }).emitted;
+	assert.deepEqual(out, [false, false, false]);
 });

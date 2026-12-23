@@ -223,6 +223,14 @@ function Buttons.Shown()
 	return not QoL.On("hideButtonsWithGuide") and not ns.Hidden() and not ns.PauseHides("window")
 end
 
+-- Whether the low-bag-space delete-junk button shows now: as Buttons.Shown(),
+-- plus inside dungeons when qol.bagInDungeons is on (#4290).
+function Buttons.BagShown()
+	if Buttons.Shown() then return true end
+	return ns.GuideAwayInDungeon() and QoL.On("bagInDungeons") and ns.Get("ui.shown") ~= false
+		and not ns.Hidden() and not ns.PauseHides("window")
+end
+
 -- The holder's spot (it sits where the quest item button does) and each
 -- kind's slot above (+) or below (-) it in a column; in a row, left (+) or
 -- right (-) of it (Buttons.Offsets). The bag button's own spot, by default
@@ -1518,16 +1526,17 @@ end
 -- Infer a usable item from the bags only while its quest has work left.
 -- Items the quest asks to bring back are excluded, like the Field Testing Kit
 -- that Tanaris Field Sampling hands over for testing the Untested Samples.
-local function offerable(questID, id)
-	if not (id and Client.ItemCount(id) > 0 and Client.ItemSpell(id)) then return false end
+local function offerable(questID, id, hasSpell)
+	if not id or (ns.Compat.Readable(Client.ItemCount(id)) or 0) <= 0 then return false end
+	if not (hasSpell or ns.Compat.Readable(Client.ItemSpell(id))) then return false end
 	if ns.Compat.IsQuestReadyForTurnIn(questID) then return false end
 	local QDB = ns.QuestDB
 	if questID and QDB and QDB.IsLoaded and QDB.IsLoaded() and QDB.Asks and QDB.Asks(questID, id) then return false end
 	return true
 end
 
--- The open quests of the current step (reused).
-local openQuests, openCount = {}, 0
+-- The open quests of the current step and the items they hand over (reused).
+local openQuests, handed = {}, {}
 
 -- First usable item in the bags that one of the step's open quests handed
 -- over or needs (Bethor's Potion, Thule Ravenclaw's reward, is none of them;
@@ -1535,16 +1544,28 @@ local openQuests, openCount = {}, 0
 -- Polestar.QuestDB, which knows what each quest hands over. Any item class:
 -- Seeping Corruption's empty vials, out of the box it hands over, are
 -- consumables (#4109).
-local function bagQuestItem()
+local function bagQuestItem(openCount)
 	local QDB = ns.QuestDB
 	if openCount == 0 or not (QDB and QDB.IsLoaded and QDB.IsLoaded() and QDB.HandsOver) then return nil end
+	-- HandsOver reads this same field. Without access to the records, ask it about every usable item.
+	local record, F, Each = QDB.QuestRecord, QDB.F, QDB.Each
+	local filter = record and F and F.ITEMS and Each
+	if filter then
+		for k in pairs(handed) do handed[k] = nil end
+		for i = 1, openCount do
+			local r = record(openQuests[i])
+			if r then
+				for _, id in Each(r[F.ITEMS]) do handed[id] = true end
+			end
+		end
+		if not next(handed) then return nil end
+	end
 	for bag = 0, Client.NumBags() do
 		for slot = 1, Client.NumSlots(bag) do
-			local info = Client.SlotInfo(bag, slot)
-			local id = info and info.itemID
-			if id and Client.ItemSpell(id) then
+			local id = Client.SlotID(bag, slot)
+			if id and (not filter or handed[id]) and ns.Compat.Readable(Client.ItemSpell(id)) then
 				for i = 1, openCount do
-					if QDB.HandsOver(openQuests[i], id) and offerable(openQuests[i], id) then return id end
+					if QDB.HandsOver(openQuests[i], id) and offerable(openQuests[i], id, true) then return id end
 				end
 			end
 		end
@@ -1580,7 +1601,7 @@ function Buttons.ChooseQuestItem(view, raw)
 			if item and Client.ItemCount(item) > 0 and ns.Compat.IsItemEquipped(item) ~= true then return item end
 		end
 	end
-	openCount = 0
+	local openCount = 0
 	for g = 1, #goals do
 		local gv = goals[g]
 		if gv.quest and QoL.Open(gv) and gv.t ~= "accept" then
@@ -1590,7 +1611,7 @@ function Buttons.ChooseQuestItem(view, raw)
 			if offerable(gv.quest, item) then return item end
 		end
 	end
-	local bag = bagQuestItem()
+	local bag = bagQuestItem(openCount)
 	if bag then return bag end
 	local E = ns.Engine
 	local here = E and E.GetWhileHere and E.GetWhileHere()
@@ -2015,7 +2036,7 @@ local function addGoalNames(gv, rg, qdb)
 	local way = rg.gather or gv.gather
 	if qdb and not (type(way) == "table" and way.skill) then
 		-- With no sources of its own, the droppers near the player first
-		-- (TL.nearOrder); a goal with them keeps their order (#1616).
+		-- (TL.nearOrder); a goal with sources keeps them in the listed order (#1616).
 		if gv.quest and rg.oi and qdb.GetObjectiveMobs then
 			local mobs, meta = qdb.GetObjectiveMobs(gv.quest, rg.oi)
 			addDroppers(mobs, rg, meta, not src and TL.nearOrder(qdb, tonumber(gv.quest) and tonumber(rg.oi) and gv.quest * 100 + rg.oi, mobs, meta))
@@ -4777,7 +4798,7 @@ local bagTooltip
 
 local function applyBag(b)
 	local Space = QoL.Space
-	local low = Buttons.Shown() and Space and Space.Low()
+	local low = Buttons.BagShown() and Space and Space.Low()
 	local s = low and Space.Spare()
 	local j = low and not s and Space.Junk()
 	b.spare, b.junk = s or nil, j or nil

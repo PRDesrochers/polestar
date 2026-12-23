@@ -99,3 +99,18 @@ test('polestar: every path through the route choices, and the graph', () => {
 		],
 	);
 });
+
+test('the solo simulator skips a party step and a party-only route choice', (t) => {
+	const fs = require('node:fs');
+	const dir = fs.mkdtempSync(path.join(require('node:os').tmpdir(), 'polestar-party-'));
+	t.after(() => fs.rmSync(dir, { recursive: true, force: true }));
+	fs.cpSync(GUIDES, dir, { recursive: true });
+	const start = path.join(dir, 'forever/horde/orc/01-start.guide');
+	const text = fs.readFileSync(start, 'utf8')
+		.replace('02-north, forever/horde/02-south', '02-north when party 3\nnext forever/horde/02-south when !party')
+		.replace('step First', 'step First\n  when party');
+	fs.writeFileSync(start, text);
+	const route = routes({ guidesDir: dir }).default;
+	assert.deepEqual(route.guides.map((g) => g.title), ['Start', 'South', 'End']);
+	assert.deepEqual(ids(route, 'accept'), [90020, 90030]);
+});

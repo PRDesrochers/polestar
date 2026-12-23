@@ -334,7 +334,7 @@ local function strip(c, x, y, width)
 	parts.Rule:Show()
 	y = y + 20
 	if #route == 0 then
-		parts.Strip:SetText(L["Pick up quests and Free mode leads you to them."])
+		parts.Strip:SetText(Free.EmptyText())
 		c.shown.empty = true
 	else
 		local first = route[1]

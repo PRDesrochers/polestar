@@ -723,6 +723,11 @@ pub fn build_macro_graph(mesh: &WrngContinent, overlays: &ContinentOverlays, off
 				let base = tile_base[&ti];
 				let mut half: FxHashMap<(u16, u16), u32> = FxHashMap::with_capacity_and_hasher(t.polys.len() * 4, Default::default());
 				for (pi, p) in t.polys.iter().enumerate() {
+					// A descent does not make two walks interchangeable. Keep
+					// their border portals separate in the undirected pass.
+					if p.area == wrng_area::RUTSCH {
+						continue;
+					}
 					let nv = p.verts.len();
 					for e in 0..nv {
 						let va = p.verts[e];
@@ -736,6 +741,9 @@ pub fn build_macro_graph(mesh: &WrngContinent, overlays: &ContinentOverlays, off
 					}
 				}
 				for bl in &cross_links[ti] {
+					if t.polys[bl.src_poly as usize].area == wrng_area::RUTSCH || mesh.tiles[bl.dst_ti].polys[bl.dst_poly as usize].area == wrng_area::RUTSCH {
+						continue;
+					}
 					if let Some(&dbase) = tile_base.get(&bl.dst_ti) {
 						union(&mut parent, base + bl.src_poly as u32, dbase + bl.dst_poly as u32);
 					}

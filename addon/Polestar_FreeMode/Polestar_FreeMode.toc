@@ -31,6 +31,7 @@
 Route.lua
 Handins.lua
 Order.lua
+Wish.lua
 Free.lua
 Hero.lua
 About.lua

@@ -7,7 +7,7 @@ const { runAddon } = require('./helpers/lua');
 
 const LEG = { pts: [[0, 0, 10], [100, -100, 20], [100, -500, 20], [0, -600, 10]], cls: [0, 5, 0], floor: [0, 2, 0], tail: 0, strip: [10, 10.25, 10.5, 10.75] };
 const encoded = B.encodeLeg(LEG);
-function run(script) {
+function run(script, leg = encoded) {
 	return runAddon({
 		stubs: ['stub_nav.lua'],
 		before: `fake = { calls = {} }
@@ -26,7 +26,7 @@ Polestar_NavEngine = {
 		script: `
 local N, nav = Polestar.Nav, stub.nav
 local W = N.walk
-local guide = { id = "t/g", legs = { [1] = ${JSON.stringify(encoded)}, [2] = ${JSON.stringify(encoded)} } }
+local guide = { id = "t/g", legs = { [1] = ${JSON.stringify(leg)}, [2] = ${JSON.stringify(leg)} } }
 Polestar.Engine.GetGuide = function() return guide end
 nav.engine.views[1] = { goals = { { map = 9000, x = 80, y = 50 } } }
 nav.engine.views[2] = nav.engine.views[1]
@@ -206,4 +206,39 @@ r.otherGoal = W.WorldTrail() == nil
 emit(r)`);
 	assert.deepEqual(r, { stable: true, moved: true, matched: true, retained: true,
 		clear: true, cancelled: true, otherGoal: true });
+});
+
+test('end goal changes the arrow but keeps the map and ground trail on the same bend (#6965)', () => {
+	const [before, direct, restored] = run(`
+start()
+local function sample()
+ local state, d, a, dx, dy, measured = N.Sample()
+ local path, cursor = W.WorldTrail()
+ local _, x, y = W.LastAim()
+ local geo = N.GetRouteGeometry()
+ emit({ state=state, d=d, dx=dx, dy=dy, measured=not not measured,
+  route={ pts=geo.legs[1].pts, generation=path.generation, along=cursor.along, x=x, y=y, calls=#fake.calls } })
+end
+sample()
+Polestar.Set("nav.arrowEndGoal", true)
+sample()
+Polestar.Set("nav.arrowEndGoal", false)
+sample()`, B.encodeLeg({ ...LEG, cls: [0, 0, 0] }));
+	assert.equal(before.measured, true);
+	assert.equal(before.state, 'travel');
+	assert.notEqual(before.dx, direct.dx);
+	assert.equal(direct.dx, -50);
+	assert.equal(direct.dy, -560);
+	assert.equal(direct.measured, false);
+	assert.deepEqual(direct.route, before.route);
+	assert.deepEqual(restored, before);
+});
+
+test('end goal preserves the turn into a covered passage (#6965)', () => {
+	const [before, after] = run(`
+start()
+emit({ N.Sample() })
+Polestar.Set("nav.arrowEndGoal", true)
+emit({ N.Sample() })`);
+	assert.deepEqual(after, before);
 });

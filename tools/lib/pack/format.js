@@ -25,7 +25,7 @@ const MATERIALS_FORMAT = 10;
 // Format 11, read by Polestar 0.4.1: a goal's `either` (one of a set in its step). An older Polestar would wait for
 // every goal of the set, so a pack that uses it is written in a format of its own.
 const EITHER_FORMAT = 11;
-const NEEDS = { 1: '0.1.0', 2: '0.2.4', 3: '0.2.5', 4: '0.2.6', 5: '0.3.0', 6: '0.3.0', 7: '0.3.0', 10: '0.4.0', 11: '0.4.1', 12: '0.4.4', 13: '0.4.5' };
+const NEEDS = { 1: '0.1.0', 2: '0.2.4', 3: '0.2.5', 4: '0.2.6', 5: '0.3.0', 6: '0.3.0', 7: '0.3.0', 10: '0.4.0', 11: '0.4.1', 12: '0.4.4', 13: '0.4.5', 14: '0.5.2' };
 // Format 11 also: the `buff` goal, a `rep` goal's `points` and the `rep` and `buff` when predicates. An
 // older Polestar refuses the pack as too new instead of refusing each guide with "unknown verb"
 // or "bad when", or counting a `rep` goal done at the start of its standing.
@@ -46,6 +46,13 @@ const SPEC_FORMAT = 12;
 // Format 13, read by Polestar 0.4.5: the `way` goal and when predicate (a guide's choice of ways the player picks).
 // An older Polestar refuses the pack as too new instead of refusing each guide with "unknown verb" or "bad when".
 const WAY_FORMAT = 13;
+// Format 14, read by Polestar 0.5.2: the `party` when predicate (the character is in a party, of a size or more). An
+// older Polestar refuses the pack as too new instead of refusing each guide with "bad when".
+const PARTY_FORMAT = 14;
+// Named loops also require format 14.
+const ROUTE_LOOP_FORMAT = 14;
+// Format 14: spendable currency and current PvP-rank goals and predicates.
+const CURRENCY_PVPRANK_FORMAT = 14;
 
 // A step with `label` or `along` (an older Polestar would stop at an along step).
 const usesAlong = (s) => s.label !== undefined || s.along !== undefined;
@@ -101,12 +108,22 @@ const isSpec = (p) => !!p && p.k === 'spec';
 const usesSpec = (g) => (g.steps || []).some((s) =>
 	(s.goals || []).some((goal) => goal.t === 'spec') || (s.when || []).some(isSpec) || (s.skipto || []).some((k) => isSpec(k.when))) ||
 	Object.values(g.nextWhen || {}).some((list) => (list || []).some(isSpec));
+// A `party` predicate, on a step, a `skipto` or a `next` option, needs format 14 (PARTY_FORMAT).
+const isParty = (p) => !!p && p.k === 'party';
+const usesParty = (g) => (g.steps || []).some((s) => (s.when || []).some(isParty) || (s.skipto || []).some((k) => isParty(k.when))) ||
+	Object.values(g.nextWhen || {}).some((list) => (list || []).some(isParty));
 // A `way` goal, or a `way` predicate on a step or a `skipto`, needs format 13 (WAY_FORMAT).
 const isWay = (p) => !!p && p.k === 'way';
 const usesWay = (g) => (g.steps || []).some((s) =>
 	(s.goals || []).some((goal) => goal.t === 'way') || (s.when || []).some(isWay) || (s.skipto || []).some((k) => isWay(k.when)));
+const isCurrencyPvprank = (p) => !!p && (p.k === 'currency' || p.k === 'pvprank');
+const usesCurrencyPvprank = (g) => (g.steps || []).some((s) =>
+	(s.goals || []).some((goal) => goal.t === 'currency' || goal.t === 'pvprank') ||
+	(s.when || []).some(isCurrencyPvprank) || (s.skipto || []).some((k) => isCurrencyPvprank(k.when))) ||
+	Object.values(g.nextWhen || {}).some((list) => (list || []).some(isCurrencyPvprank));
 
-// The format a pack's compiled guides need: format 13 (WAY_FORMAT) when a guide uses a `way` goal or predicate,
+// The format a pack's compiled guides need: format 14 for named loops, party conditions, currency or PvP rank,
+// format 13 (WAY_FORMAT) when a guide uses a `way` goal or predicate,
 // format 12 (SPEC_FORMAT) when a guide uses a `spec` goal or predicate,
 // format 11 (EITHER_FORMAT, UPTO_FORMAT, BUFF_REP_FORMAT,
 // DEPOSIT_EQUIP_FORMAT) when a goal is one of an `either` set or has `upto`, or a guide uses a `buff`, `deposit` or
@@ -119,6 +136,9 @@ const usesWay = (g) => (g.steps || []).some((s) =>
 // option has `when` (`nextWhen`), else FORMAT. A pack with baked legs is
 // LEGS_FORMAT (project.js buildPackFiles).
 function formatFor(guides) {
+	if ((guides || []).some((g) => (g.steps || []).some((s) => s.loop))) return ROUTE_LOOP_FORMAT;
+	if ((guides || []).some(usesParty)) return PARTY_FORMAT;
+	if ((guides || []).some(usesCurrencyPvprank)) return CURRENCY_PVPRANK_FORMAT;
 	if ((guides || []).some(usesWay)) return WAY_FORMAT;
 	if ((guides || []).some(usesGotoNearest)) return GOTO_NEAREST_FORMAT;
 	if ((guides || []).some(usesSpec)) return SPEC_FORMAT;
@@ -191,4 +211,4 @@ function placeholderLicense(license) {
 	return `Licensed under ${license}: ${LICENSE_PLACEHOLDER}.\n`;
 }
 
-module.exports = { FORMAT, WHEN_FORMAT, MONEY_TASK_FORMAT, LEGS_FORMAT, TAXI_FORMAT, MATERIALS_FORMAT, EITHER_FORMAT, BUFF_REP_FORMAT, DEPOSIT_EQUIP_FORMAT, UPTO_FORMAT, GOTO_NEAREST_FORMAT, SPEC_FORMAT, WAY_FORMAT, NEEDS, formatFor, PACK_ID_RE, FOLDER_RE, RESERVED_IDS, OWN_EXTRAS, GENERATED_MARKER, LEGACY_GENERATED_MARKER, isGenerated, TOC_MARKER, TOC_TITLE_PREFIX, LEGACY_TOC_TITLE_PREFIX, LICENSE_PLACEHOLDER, ownsGuideId, defaultFolder, placeholderLicense };
+module.exports = { FORMAT, WHEN_FORMAT, MONEY_TASK_FORMAT, LEGS_FORMAT, TAXI_FORMAT, MATERIALS_FORMAT, EITHER_FORMAT, BUFF_REP_FORMAT, DEPOSIT_EQUIP_FORMAT, UPTO_FORMAT, GOTO_NEAREST_FORMAT, SPEC_FORMAT, WAY_FORMAT, PARTY_FORMAT, ROUTE_LOOP_FORMAT, CURRENCY_PVPRANK_FORMAT, NEEDS, formatFor, PACK_ID_RE, FOLDER_RE, RESERVED_IDS, OWN_EXTRAS, GENERATED_MARKER, LEGACY_GENERATED_MARKER, isGenerated, TOC_MARKER, TOC_TITLE_PREFIX, LEGACY_TOC_TITLE_PREFIX, LICENSE_PLACEHOLDER, ownsGuideId, defaultFolder, placeholderLicense };

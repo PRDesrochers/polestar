@@ -127,19 +127,28 @@ function nearestHeight(data, list, point) {
 }
 
 // The height at point of the nearest spawn of any of list within `yards`.
-function nearestWithin(data, list, point, yards) {
+function nearestWithin(data, list, point, yards, camp) {
 	if (!list.length) return undefined;
 	const p = data.spawnz && worldPoint(data, point);
 	if (!p) return undefined;
-	let best = null;
+	const nearby = [];
 	for (const { kind, id } of list) {
 		for (const [map, x, y, z] of (data.spawnz[kind] || {})[id] || []) {
 			if (map !== p.c) continue;
 			const d = Math.hypot(x - p.wx, y - p.wy);
-			if (d <= yards && (!best || d < best.d)) best = { d, z };
+			if (d <= yards) nearby.push({ d, z });
 		}
 	}
-	return best ? best.z : undefined;
+	nearby.sort((a, b) => a.d - b.d);
+	// A lone spawn above or below a collect camp can be closest in 2D (#5717).
+	// Require at least four spawns together and disjoint arrival ranges (±8 yd).
+	if (camp === nearby.length && camp >= 5) {
+		const rest = nearby.slice(1).map((p) => p.z);
+		const low = Math.min(...rest), high = Math.max(...rest);
+		const FLOOR_GAP = 8; // Nav.lua
+		if (high - low <= FLOOR_GAP && (nearby[0].z > high + 2 * FLOOR_GAP || nearby[0].z < low - 2 * FLOOR_GAP)) return nearby[1].z;
+	}
+	return nearby[0]?.z;
 }
 
 // Yards from its one spawn with a height within which the points of an NPC
@@ -201,8 +210,8 @@ function spotHeight(data, goal, spot) {
 	const list = entities(data, goal);
 	if (!list.length) return undefined;
 	const point = { map: goal.map, x: spot.x, y: spot.y, f: goal.f };
-	let z = nearestHeight(data, list, point);
-	if (z === undefined && typeof spot.r === 'number' && spot.r > HEIGHT_YARDS) z = nearestWithin(data, list, point, spot.r);
+	const radius = Math.max(HEIGHT_YARDS, spot.r || 0);
+	const z = nearestWithin(data, list, point, radius, goal.t === 'collect' ? spot.n : undefined);
 	if (z !== undefined) return z;
 	// A spot no spawn gives a height takes a goal-heights.json record's at it (#5204: the Fleshflay Raveners, with no
 	// spawn heights, over the furbolgs' cave in Mount Hyjal), before the one creature's walk.

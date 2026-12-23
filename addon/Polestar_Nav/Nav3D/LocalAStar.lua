@@ -230,8 +230,8 @@ local function hazardMultiplier(ctx, tile, cx, cy, cz)
 	return best
 end
 
--- Zero-alloc check: true iff `pid` touches a solid unlinked non-border wall edge AND
--- has at least 1 internal linked neighbor (prefers street/corridor centers over wall-hugging).
+-- Prefer the centre of a walk over a wall or the rim of a slide.
+-- An unlinked edge on a tile boundary alone does not count as a wall.
 local function isWallHuggingPoly(tile, pid)
 	local pv = tile.p[pid]
 	local nv = (pv % 8) + 3
@@ -241,6 +241,8 @@ local function isWallHuggingPoly(tile, pid)
 	for e = 0, nv - 1 do
 		local ck = c[coff + e + 1]
 		if ck >= 65536 then
+			-- A one-way slide is still a cliff edge for a walk along the rim.
+			if tile.p[floor(ck / 65536)] % 32 >= 24 then return true end
 			hasInternal = true
 		else
 			local vA = ck % 65536

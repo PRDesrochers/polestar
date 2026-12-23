@@ -126,6 +126,22 @@ return {
 			ns.UI.Hide()
 			return shown
 		end },
+		-- A While you're here suggestion clicked (the arrow leads to it) for an elite, on quest 7, the live step
+		-- having no quest worth a group: near it the panel opens, and Find a group searches that quest.
+		["groupFinder.pickedSuggestion"] = { with = with({ ["groupFinder.openNear"] = true }), probe = function()
+			local E = Polestar.Engine
+			local step, aimed = ns.PolestarStepQuests, E.AimedWhileHere
+			ns.PolestarStepQuests = function() return {} end
+			E.AimedWhileHere = function() return { quest = 7 }, { group = { kind = "elite" } } end
+			ns.UI.Hide()
+			ns.Nearby.Reset()
+			ns.Nearby.Check()
+			local out = { open = ns.UI.IsShown() and true or false, step = false }
+			for _, q in ipairs(ns.Quests.Relevant()) do if q.id == 7 and q.step then out.step = true end end
+			ns.UI.Hide()
+			ns.PolestarStepQuests, E.AimedWhileHere = step, aimed
+			return out
+		end },
 		["groupFinder.autoRetry"] = { with = ON, probe = function()
 			ns.Matcher.Clear()
 			stub.advance(11)

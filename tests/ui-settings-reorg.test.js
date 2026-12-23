@@ -94,6 +94,8 @@ const HOMES = {
 	'maps.minimapButton': ['guidewindow', 'Show and hide'],
 	'ui.launcher': ['guidewindow', 'Show and hide'],
 	'nav.worldPins': ['map'],
+	'nav.worldPinLayer': ['map'],
+	'nav.worldRoute': ['routelines'],
 	'nav.minimapRoute': ['map'],
 	'nav.routeLines': ['guide'],
 	'nav.journeySteps': ['guide'],
@@ -129,6 +131,7 @@ const REFS = [
 	'buttons > Action buttons > Text: qol.targetPlate',
 	'buttons > Launcher & minimap > Floating & minimap: maps.minimapButton',
 	'mappins > Pins > Target pin: nav.worldPins',
+	'map > Guide & quests > Guide: nav.worldRoute',
 	'routelines > Route > Route lines: nav.routeLines',
 	'routelines > Route > Route lines: nav.lineStyle',
 	'trackers > Travel > Flight timer: maps.flightTimer',
@@ -529,4 +532,40 @@ test('a dependency line: a parent that is on shows none; a grandparent that is o
 	assert.equal(soundKitLine({ 'rares.enabled': true, 'rares.alerts': false, 'rares.sound': true }), 'rares.alerts');
 	assert.equal(soundKitLine({ 'rares.enabled': true, 'rares.alerts': true, 'rares.sound': false }), 'rares.sound');
 	assert.equal(soundKitLine({ 'rares.enabled': false, 'rares.alerts': true, 'rares.sound': true }), 'rares.enabled');
+});
+
+test('both world route switches work without pins and old shared profiles keep the route hidden (#6772)', () => {
+	const [ok] = runAddon({
+		stubs: ['stub_world.lua', 'stub_ui.lua', 'stub_encoding.lua'],
+		addons: [{ name: 'Polestar', files: ALL }],
+		script: `Polestar.UI.LoadOptions()
+			uistub.install()
+			stub.login()
+			local O, P = Polestar.UI.Options, Polestar.Profiles
+			local old = assert(P.Import(P.Pack('{"format":1,"settings":{"nav.worldPins":false}}')))
+			assert(old.settings["nav.worldRoute"] == false)
+			local route, hide
+			for _, p in ipairs(O.Kit.pages) do
+				if p.key == "map" then
+					for _, t in ipairs(p.tabs) do
+						for _, s in ipairs(t.sections) do
+							for _, c in ipairs(s.controls) do
+								if c.key == "nav.worldRoute" then route = c end
+								if c.key == "nav.hidePinsWithGuide" then hide = c end
+							end
+						end
+					end
+				end
+			end
+			local home = O.HomeOf(route)
+			Polestar.Set("nav.worldPins", false)
+			Polestar.Set("nav.minimapPins", false)
+			assert(not route.disabled() and not home.disabled() and not hide.disabled())
+			Polestar.Set("nav.worldRoute", false)
+			assert(not route.disabled() and not home.disabled() and hide.disabled())
+			Polestar.Set("nav.routeLines", false)
+			assert(route.disabled() and home.disabled())
+			emit(true)`,
+	}).emitted;
+	assert.equal(ok, true);
 });

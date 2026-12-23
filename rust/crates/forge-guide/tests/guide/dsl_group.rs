@@ -87,6 +87,8 @@ fn the_guide_is_flagged_group_when_a_goal_of_its_route_needs_a_group_not_for_an_
 #[test]
 fn the_guide_flag_leaves_out_opt_in_group_steps_their_quests_later_goals_and_a_dungeon_quest_s_turn_in() {
 	let flag = |body: &[&str]| groups(&guide(body)).0.get("group");
+	assert!(flag(&["step S", "  when party 3", "  kill 95003"]).is_undef());
+	assert_eq!(flag(&["step S", "  when !party", "  kill 95003"]), V::Bool(true));
 	// Behind `when group` or `when dungeon`: opt-in.
 	assert!(flag(&["step S", "  when group 7", "  kill 95003"]).is_undef());
 	assert!(flag(&["step S", "  when dungeon \"Hollow Deeps\"", "  accept 9600"]).is_undef());

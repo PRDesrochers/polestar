@@ -2078,7 +2078,7 @@ do
 					title = "{area:381}",
 					note = "The Venture Co. Overseers and Enforcers at the mine in the north-east corner of the zone drop the {item:5097}.",
 					goals = {
-						{ t = "collect", quest = 896, title = "Miner's Fortune", item = 5097, itemName = "Cats Eye Emerald", count = 1, oi = 1, map = 1413, x = 59.63, y = 3.78, z = 92.1, f = "e", spotsPacked = "60,3.5,97.3,70,14,,19;61.5,4,91.8,72,7;61.4,5.3,112,33,5;62.1,3.7,91.8,22,4;62,5.4,92,39,4", lvl = 18, fromNpcs = { { npc = 3286, npcName = "Venture Co. Overseer" }, { npc = 9336, npcName = "Boss Copperplug" }, { npc = 3283, npcName = "Venture Co. Enforcer" } } },
+						{ t = "collect", quest = 896, title = "Miner's Fortune", item = 5097, itemName = "Cats Eye Emerald", count = 1, oi = 1, map = 1413, x = 59.63, y = 3.78, z = 92.1, f = "e", spotsPacked = "60,3.5,97.3,70,14,,19;61.5,4,91.8,72,7;61.4,5.3,89.8,33,5;62.1,3.7,91.8,22,4;62,5.4,92,39,4", lvl = 18, fromNpcs = { { npc = 3286, npcName = "Venture Co. Overseer" }, { npc = 9336, npcName = "Boss Copperplug" }, { npc = 3283, npcName = "Venture Co. Enforcer" } } },
 					},
 				},
 				{

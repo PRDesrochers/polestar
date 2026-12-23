@@ -627,3 +627,10 @@ test('adjacent one-quest transport visits do not double-count their shared trans
 		assert.equal('_entry_idx' in ex, false, 'internal leg indices must not leak into serialized examples');
 	}
 });
+
+test('the solo walk stops at a party-only hand-off', () => {
+	const party = [{ k: 'party', n: 3 }];
+	assert.equal(whenOk(party, 30), false);
+	assert.equal(whenOk([{ k: 'party', neg: true }], 30), true);
+	assert.equal(new Router('g').nextOf({ next: 'x/a', nextWhen: { 'x/a': party } }, 30), null);
+});

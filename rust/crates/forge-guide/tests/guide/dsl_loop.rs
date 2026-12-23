@@ -272,3 +272,17 @@ fn common_and_verified_droppers_exclude_camps_four_levels_above_the_route() {
 		assert!(goal["spots"].as_array().is_none_or(|spots| spots.iter().all(|s| s["x"].as_f64().unwrap() < 60.0)));
 	}
 }
+
+#[test]
+fn a_labeled_loop_rejects_unknown_forward_and_overlapping_ranges() {
+	let cases: &[(&[&str], &str)] = &[
+		(&["step A", "  goto 33.6,28", "  loop later keep", "step B", "  label later", "  goto 30.4,29.7"], "earlier step"),
+		(&["step A", "  goto 33.6,28", "  loop missing reset"], "earlier step"),
+		(&["step A", "  goto 33.6,28", "  loop missing other"], "reset or keep"),
+		(&["step A", "  label a", "  goto 33.6,28", "step B", "  goto 30.4,29.7", "  loop a reset", "step C", "  goto 29.9,32.8", "  loop a keep"], "cannot overlap"),
+	];
+	for (lines, expected) in cases {
+		let out = errors(lines);
+		assert!(out.contains(expected), "{out}");
+	}
+}

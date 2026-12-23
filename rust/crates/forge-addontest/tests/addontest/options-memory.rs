@@ -13,11 +13,12 @@
 //! Login: the settings overhaul (0.3.8) kept the settings out of it. LOGIN_BASE, the core at login on 0.3.7
 //! final, is printed beside the figure: what the core has grown by since. What the overhaul put out of the
 //! login, into Polestar_Options: the window, its pages and previews, the settings-only widgets (UI/Controls.lua),
-//! every module's rows (<Module>/Options.lua there), Unlock mode (UI/Movers.lua; core keeps its door), the profile
+//! every module's rows (<Module>/Options.lua there), the frame registry (UI/Movers.lua), the profile
 //! strings (Core/ProfileStrings.lua) and the skin picker's cards and presets (Theme/SkinPicker.lua); the Skin
 //! API's checks went to their own load-on-demand part, loaded only when another addon brought a skin (back in the
 //! core since 0.4.3, #3507: 62 KiB); our own skins and the Atlas layout are one folder of their own,
-//! Polestar_Skins, never loaded with it.
+//! Polestar_Skins, never loaded with it. The Lookup window is its own load-on-demand addon too (Polestar_Lookup,
+//! loaded the first time Lookup opens): not loaded at login either.
 
 use forge_addontest::{emitted, Addon, RunAddon};
 use serde_json::Value;
@@ -77,11 +78,12 @@ stub.advance(1)
 fn after_login_nothing_of_the_settings_window_is_loaded_and_the_first_show_options_loads_it_once() {
 	let out = run(r#"
 local UI = Polestar.UI
+assert(not C_AddOns.IsAddOnLoaded("Polestar_Movers") and count("Polestar_Movers") == 0)
 local login = {
 	options = UI.Options ~= nil, frame = _G.PolestarOptions ~= nil, profiles = UI.Profiles ~= nil,
 	toastsPreview = UI.Toasts.Preview ~= nil, loaded = C_AddOns.IsAddOnLoaded("Polestar_Options"),
 	asked = stub.addonsLoaded.Polestar_Options == true,
-	-- The settings-only widgets, Unlock mode and the profile strings are the settings' addon's too.
+	-- The settings-only widgets, frame registry and the profile strings are the settings' addon's too.
 	swatch = Polestar.Widgets.Swatch ~= nil, cards = Polestar.Widgets.Cards ~= nil, movers = _G.PolestarMovers ~= nil,
 	moversWaiting = type(Polestar.Movers.pending) == "table", strings = Polestar.Profiles.pendingPositions == nil,
 	-- What core keeps: the opener, the size's default, the Blizzard category, the toasts' and trackers' looks.
@@ -96,6 +98,8 @@ Polestar.Fire("TOGGLE_OPTIONS")
 local hidden = not PolestarOptions:IsShown()
 Polestar.Fire("TOGGLE_OPTIONS")
 Polestar.Fire("SHOW_OPTIONS", "about")
+assert(not C_AddOns.IsAddOnLoaded("Polestar_Movers") and count("Polestar_Movers") == 0)
+assert(not C_AddOns.IsAddOnLoaded("Polestar_Lookup") and count("Polestar_Lookup") == 0)
 emit({ login = login, first = first, hidden = hidden, again = PolestarOptions:IsShown(), loads = count("Polestar_Options"),
 	page = UI.Options.page.key, all = #loads })"#);
 	assert_eq!(
@@ -185,6 +189,32 @@ emit({ core = base, loaded = loaded, opened = opened, peak = peak, shown = Poles
 	assert!(over.is_empty(), "over budget: {}", over.join(", "));
 }
 
+// The Lookup window (Polestar_Lookup, load on demand like the settings) is paid for when Lookup first opens, not at
+// login: printed beside the core at login (loaded, then opened at an empty search). No budget of its own yet: budgets
+// are set at a release's code freeze (docs/CI.md, "Memory budgets").
+#[test]
+fn the_lookup_windows_memory_is_paid_only_after_it_opens() {
+	let out = run(r#"
+local base = full()
+local door = Polestar.UI.ShowLookup
+assert(Polestar.Data.Pack("Polestar_Lookup"))
+local loaded = full() - base
+Polestar.UI.ShowLookup()
+stub.advance(0.5)
+local opened = full() - base
+assert(count("Polestar_Movers") == 0 and count("Polestar_Options") == 0)
+emit({ core = base, loaded = loaded, opened = opened, replaced = Polestar.UI.ShowLookup ~= door,
+	shown = PolestarPicker:IsShown() and Polestar.UI.Picker.Section() == "Lookup", loads = count("Polestar_Lookup") })"#);
+	assert_eq!(out["shown"], true);
+	assert_eq!(out["replaced"], true, "the window's UI.ShowLookup takes the core's place");
+	assert_eq!(out["loads"], 1);
+	for k in ["loaded", "opened"] {
+		eprintln!("Polestar_Lookup {k}: {:.0} KiB (core at login {:.0})", n(&out[k]), n(&out["core"]));
+	}
+	// A real cost moved out of the login (the window's code is not a few lines).
+	assert!(n(&out["loaded"]) > 50.0, "the window's addon holds the window: {}", out["loaded"]);
+}
+
 // A search keeps, for each query word it met (up to 64, across keystrokes and searches), how the word matches each
 // word of the settings: one byte a settings word, not a table entry. Before (next 12fdad37df) that was about 130
 // KiB a query word, synonyms included: "bigger pins", then "arrow", "bigger pins" again and "how do I hide the
@@ -226,12 +256,15 @@ emit({ k1 = k1, k2 = k2, k3 = k3, k4 = k4, same = first == again and first ~= ""
 fn at_login_the_core_holds_none_of_the_settings_window_and_stays_within_its_budget() {
 	// Three fresh runs, the median core figure, as in the budget test above.
 	let script = r#"
-emit({ core = full(), loaded = C_AddOns.IsAddOnLoaded("Polestar_Options"), loads = count("Polestar_Options") })"#;
+emit({ core = full(), loaded = C_AddOns.IsAddOnLoaded("Polestar_Options"), loads = count("Polestar_Options"),
+	lookupLoaded = C_AddOns.IsAddOnLoaded("Polestar_Lookup"), lookupLoads = count("Polestar_Lookup") })"#;
 	let mut cores = vec![];
 	for _ in 0..3 {
 		let out = run(script);
 		assert_eq!(out["loaded"], false, "the settings' addon is not loaded at login");
 		assert_eq!(out["loads"], 0);
+		assert_eq!(out["lookupLoaded"], false);
+		assert_eq!(out["lookupLoads"], 0);
 		cores.push(n(&out["core"]));
 	}
 	cores.sort_by(|a, b| a.partial_cmp(b).unwrap());

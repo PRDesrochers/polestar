@@ -501,3 +501,31 @@ fn a_vendor_beside_other_work_never_holds_the_step() {
 	)];
 	assert_eq!(played(&guides, "WARRIOR"), ["t/v 1:1 accept", "t/v 1:2 accept", "t/v 2:1 turnin", "t/v 3:1 vendor", "t/v 4:2 turnin"]);
 }
+
+#[test]
+fn solo_replay_uses_party_conditions_on_steps_jumps_and_next_options() {
+	let a = compiled(
+		r#"{ "id": "t/a", "nextChoices": ["t/b", "t/c"], "nextWhen": { "t/b": [{ "k": "party" }], "t/c": [{ "k": "party", "neg": true }] }, "steps": [
+		{ "when": [{ "k": "party", "n": 3 }], "goals": [{ "t": "accept", "quest": 1 }] },
+		{ "when": [{ "k": "party", "neg": true }], "goals": [{ "t": "accept", "quest": 2 }] },
+		{ "skipto": [{ "to": "end", "when": { "k": "party", "neg": true } }], "goals": [{ "t": "accept", "quest": 3 }] },
+		{ "label": "end", "goals": [{ "t": "turnin", "quest": 2 }] }
+	] }"#,
+	);
+	let b = compiled(r#"{ "id": "t/b", "steps": [{ "goals": [{ "t": "accept", "quest": 20 }] }] }"#);
+	let c = compiled(r#"{ "id": "t/c", "steps": [{ "goals": [{ "t": "accept", "quest": 30 }] }] }"#);
+	assert_eq!(played(&[a, b, c], "WARRIOR"), ["t/a 2:1 accept", "t/a 4:1 turnin", "t/c 1:1 accept"]);
+}
+
+#[test]
+fn currency_and_rank_unlock_a_purchase_and_ownership_finishes_the_linked_goal() {
+	let guide = compiled(
+		r#"{ "id": "t/pvp", "steps": [
+			{ "when": [{ "k": "currency", "currency": 1792, "op": "<", "n": 1 }], "goals": [{ "t": "task" }] },
+			{ "goals": [{ "t": "currency", "currency": 1792, "amount": 500 }, { "t": "pvprank", "pvpRank": 2 }] },
+			{ "when": [{ "k": "currency", "currency": 1792, "op": ">=", "n": 500 }, { "k": "pvprank", "op": ">=", "n": 2 }], "goals": [{ "t": "buy", "item": 123, "count": 1 }] },
+			{ "goals": [{ "t": "currency", "currency": 1792, "amount": 800, "forItem": 123 }, { "t": "task" }] }
+		] }"#,
+	);
+	assert_eq!(played(&[guide], "WARRIOR"), ["t/pvp 2:1 currency", "t/pvp 2:2 pvprank", "t/pvp 3:1 buy", "t/pvp 4:2 task"]);
+}

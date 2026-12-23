@@ -1,5 +1,7 @@
 {
 	"about": "In-game checks for tools/wow-api.js, kept when it runs again: a game function or widget method the API documentation and the UI code don't show. \"probe <what was seen>\": the client has it. \"absent <what was seen>\": it doesn't (strict mode, tests/lua/wow_stub.lua, reports a call of the stub's version).",
-	"functions": {},
+	"functions": {
+		"GetTrainerServiceItemLink": "probe at an Engineering trainer (2026-12): a recipe's row gave its item link ([Handful of Copper Bolts]), a rank's row (Apprentice Engineer) gave nil"
+	},
 	"methods": {}
 }

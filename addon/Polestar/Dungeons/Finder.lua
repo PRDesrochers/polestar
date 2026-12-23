@@ -4,6 +4,7 @@ local D = select(2, ...).Dungeons
 -- Only split maps need a wing translation. Forever GroupFinderActivity.csv
 -- (1.60.1.70450). Check each ID against the live map and level filters too.
 local wingOf = {
+	[812] = "lower", [837] = "upper", -- Blackrock Spire, Forever 1.60.1.70888
 	[805] = "graveyard", [827] = "armory", [828] = "cathedral", [829] = "library",
 	[816] = "live", [1603] = "undead",
 	[813] = "east", [814] = "west", [815] = "north",

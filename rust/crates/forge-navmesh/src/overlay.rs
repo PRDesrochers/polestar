@@ -519,6 +519,10 @@ pub fn apply_overlays(mesh: &mut WrngContinent, inputs: &OverlayInputs) -> Resul
 						// 4. Base class precedence matching Costs.lua.
 						let base = if p.area == wrng_area::WASSER {
 							attr::WATER
+						} else if p.area == wrng_area::RUTSCH && is_city && !is_indoor {
+							// Mark outdoor capital slopes for pruning. The terrain
+							// between stacked streets is not a ramp between them.
+							attr::CITY
 						} else if matches!(p.area, wrng_area::HANG | wrng_area::RUTSCH) {
 							attr::STEEP
 						} else if is_city_wmo {

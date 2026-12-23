@@ -456,3 +456,24 @@ fn the_preview_paints_the_route_with_the_maps_painters_and_runs_no_onupdate_whil
 	assert_eq!(out["hidden"], true, "no OnUpdate once hidden");
 	assert_eq!(out["dirtyWhileHidden"], true, "repainted on show, not while hidden");
 }
+
+#[test]
+fn world_route_lines_stay_visible_when_world_pins_are_off_6772() {
+	let out = painted(
+		r#"
+		local r = { both = worldPin() ~= nil }
+		Polestar.Set("nav.worldPins", false); stub.advance(0.5)
+		r.pinsOff = worldPin() ~= nil
+		r.strokes = R.GetStrokes("world").n > 0
+		Polestar.Set("nav.worldRoute", false); stub.advance(0.5)
+		r.routeOff = worldPin() ~= nil
+		Polestar.Set("nav.worldPins", true); Polestar.Set("nav.worldRoute", true); stub.advance(0.5)
+		r.restored = worldPin() ~= nil
+		emit(r)"#,
+	);
+	assert_eq!(out["both"], true);
+	assert_eq!(out["pinsOff"], true, "hiding world guide pins leaves world route lines visible");
+	assert_eq!(out["strokes"], true);
+	assert_eq!(out["routeOff"], false, "worldRoute switch still hides world route lines");
+	assert_eq!(out["restored"], true);
+}

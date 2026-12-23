@@ -3687,6 +3687,8 @@ local function plan(target, held)
 	end
 	-- Handed to Shortest Path Forever (Nav/Handoff.lua): it plans the way; no route here.
 	if not (target and ns.Get("nav.travel") and not Nav.HandedOff() and #taxiList + #transports + #portals + #inns + pathCount + #crossEnds + #chains > 0) then return nil end
+	-- A detour to the exact corpse point would take precedence over arrival in Nav.Sample (#3013).
+	if target.heldInReach then return nil end
 	if Nav.IsBattlegroundMap and Nav.IsBattlegroundMap(target.map) then return nil end
 	local tc, twx, twy, tz = Nav.GetTargetWorld()
 	local C = ns.Compat
@@ -5801,7 +5803,7 @@ function board.check(leg, d, pc)
 	end
 end
 
-function Travel.Aim(pc, px, py)
+function Travel.Aim(pc, px, py, inside, fresh)
 	if not Travel.Active() then return nil end
 	-- Into or out of a place only portals reach other than by the route's own ride there: plan again from where it put them.
 	if Travel.Placed(pc, px, py) and not (legs[ci] and legs[ci].place ~= nil) then dirty = true end
@@ -5880,7 +5882,7 @@ function Travel.Aim(pc, px, py)
 						end
 					end
 					-- A piece aims no further than its chokepoint's spot on the path (leg.stop, Walk.Stops).
-					local wc, wx, wy, left, unmapped = W.Aim(pc, px, py, gc, gx, gy, handmade, gz, P and leg.stop, checked)
+					local wc, wx, wy, left, unmapped = W.Aim(pc, px, py, gc, gx, gy, handmade, gz, P and leg.stop, checked, inside, fresh)
 					-- The walk still to come: straight to the leg's end meanwhile, but for a checked detour (a corpse on
 					-- enemy ground, a priced crossing), whose straight way is the one it goes round.
 					if unmapped == "routing" then
@@ -5931,10 +5933,13 @@ function Travel.Aim(pc, px, py)
 			if not (z and from.z and to.z) then
 				local dLift = yards(pc, px, py, from.c, from.wx, from.wy)
 				local W = Nav.walk
-				if dLift > 8 and W and W.Track then W.Track(pc, px, py) end
+				-- Carry the filtered height (false for no usable reading) through
+				-- both deck checks, even when the lift has no published heights.
+				local pz = map == pc and z or false
+				if dLift > 8 and W and W.Track then W.Track(pc, px, py, inside, fresh, pz) end
 				departed = dLift > TK.LIFT_LEAVE
 				if departed and from.z and to.z then
-					local fz = W and W.TrackedFloor and W.TrackedFloor(pc, px, py)
+					local fz = W and W.TrackedFloor and W.TrackedFloor(pc, px, py, pz)
 					if fz and math.abs(fz - from.z) <= FLOOR_DZ and math.abs(fz - from.z) < math.abs(fz - to.z) then
 						dirty = true
 						return "instruction", from.c, from.wx, from.wy
@@ -5947,7 +5952,7 @@ function Travel.Aim(pc, px, py)
 					falling = not ok or C.Readable(value) ~= false
 				end
 				if map == pc and map == to.c and not falling
-					and not (C.IsOnTaxi and C.IsOnTaxi()) and not (C.IsSwimming and C.IsSwimming())
+					and (fresh or not (C.IsOnTaxi and C.IsOnTaxi())) and not (C.IsSwimming and C.IsSwimming())
 					and math.abs(z - to.z) < math.abs(z - from.z) then
 					local d = yards(map, x, y, to.c, to.wx, to.wy)
 					if d <= 8 and math.abs(z - to.z) <= TK.DECK_DZ then leg.landingSeen = true end

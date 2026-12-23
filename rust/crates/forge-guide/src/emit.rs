@@ -77,12 +77,12 @@ pub const GUIDE_KEYS: [&str; 33] = [
 /// `image` follows note, so a step without one is emitted as before; so does `section`. `via` (a leveling step of
 /// places only, a hidden hint on the way to the next step: resolve.rs, mark_vias) and `keep` (one kept as a step, its
 /// kind) come after `skipto`, so a step with neither is emitted as before.
-pub const STEP_KEYS: [&str; 12] = ["title", "note", "image", "label", "only", "when", "along", "skipto", "via", "keep", "section", "goals"];
+pub const STEP_KEYS: [&str; 13] = ["title", "note", "image", "label", "only", "when", "along", "skipto", "loop", "via", "keep", "section", "goals"];
 /// A step's picture: its path in the pack's addon folder (no extension) and its size in pixels.
 pub const IMAGE_KEYS: [&str; 3] = ["file", "w", "h"];
 /// A step's `when` predicates and a `next` option's (`nextWhen`, format 4), in this key order (`node`, a
 /// `taxi` predicate's flight master, sits where no other predicate has a value).
-pub const WHEN_KEYS: [&str; 24] = [
+pub const WHEN_KEYS: [&str; 25] = [
 	"k",
 	"neg",
 	"op",
@@ -90,6 +90,7 @@ pub const WHEN_KEYS: [&str; 24] = [
 	"frac",
 	"q",
 	"item",
+	"currency",
 	"spell",
 	"name",
 	"label",
@@ -112,7 +113,7 @@ pub const WHEN_KEYS: [&str; 24] = [
 // where no other goal has a value, so adding them left older output unchanged.
 // `z` (heights.js) follows y, `node` and `area` (places.js) precede map: a
 // goal without them is emitted as before.
-pub const GOAL_KEYS: [&str; 99] = [
+pub const GOAL_KEYS: [&str; 104] = [
 	"t",
 	"class",
 	// `train class`: its step's zone (uiMapID), whose trainers the Engine ranks first (#1357).
@@ -130,6 +131,12 @@ pub const GOAL_KEYS: [&str; 99] = [
 	"standing",
 	// Points inside a `rep` goal's standing (format 11).
 	"points",
+	// Spendable currency and current PvP rank (format 14).
+	"currency",
+	"amount",
+	"currencyName",
+	"forItem",
+	"pvpRank",
 	"achievement",
 	"achievementName",
 	"criteria",
@@ -659,6 +666,7 @@ fn step_lines(steps: &V, ind: &str, shared: &Shared) -> Vec<String> {
 				"image" => out.push(format!("{ind}\t\timage = {},", inline(&sv, &Keys::Fixed(&IMAGE_KEYS), 2))),
 				"when" => out.push(format!("{ind}\t\twhen = {},", list(&sv, Some(&WHEN_KEYS), 2))),
 				// `skipto` (format 5): each jump's label, then its one predicate.
+				"loop" => out.push(format!("{ind}\t\tloop = {},", inline(&sv, &Keys::Fixed(&["to", "mode"]), 2))),
 				"skipto" => {
 					let jumps: Vec<String> = sv.items().iter().map(|k| format!("{{ to = {}, when = {} }}", lua_str_v(&k.get("to")), inline(&k.get("when"), &Keys::Fixed(&WHEN_KEYS), 2))).collect();
 					out.push(format!("{ind}\t\tskipto = {{ {} }},", jumps.join(", ")));
@@ -853,6 +861,7 @@ pub fn guide_data(guide: &V) -> V {
 							"only" => s.set("only", data_inline(&sv, &Keys::Fixed(&ONLY_KEYS), 2)),
 							"image" => s.set("image", data_inline(&sv, &Keys::Fixed(&IMAGE_KEYS), 2)),
 							"when" => s.set("when", data_list(&sv, Some(&WHEN_KEYS), 2)),
+							"loop" => s.set("loop", data_inline(&sv, &Keys::Fixed(&["to", "mode"]), 2)),
 							"skipto" => s.set(
 								"skipto",
 								V::from(sv.items().iter().map(|k| V::Obj(crate::obj! { "to" => k.get("to"), "when" => data_inline(&k.get("when"), &Keys::Fixed(&WHEN_KEYS), 2) })).collect::<Vec<_>>()),

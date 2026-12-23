@@ -701,3 +701,183 @@ fn horde_hunter_in_stranglethorn_vale_routes_to_kragg_not_orgrimmar_6115() {
 	assert_eq!(out["nearby"], 1404, "{out}");
 	assert_eq!(out["nearbyName"], "Kragg", "{out}");
 }
+
+// #5694: standing in a capital city that already has an eligible class trainer (e.g. a level-26 Alliance Mage in
+// Stormwind with a background leveling tab whose future training stop is Ironforge) prefers the local Stormwind
+// trainer instead of deferring to the distant future stop. When the current step itself trains the player (steps == 1),
+// or when the current capital has no trainer for the character's class (e.g. a Druid in Ironforge), the guide's own
+// stop still wins.
+#[test]
+fn in_a_capital_with_a_local_class_trainer_training_advice_prefers_it_over_a_distant_future_stop_5694() {
+	let pre = r#"
+local w = stub.world
+w.addMap(1453, { name = "Stormwind City", c = 0, left = 1380.971, right = 36.701, top = -8278.851, bottom = -9175.205 })
+w.addMap(1455, { name = "Ironforge", c = 0, left = -713.591, right = -1504.216, top = -4569.241, bottom = -5096.846 })
+w.race, w.raceName, w.faction, w.class = "Human", "Human", "Alliance", "MAGE"
+w.level = 26
+w.moveTo(1453, 64.2, 66.7)
+Polestar.RegisterGuide({ id = "test/if-later", pack = "test", title = "Ashenvale", faction = "Alliance", minLevel = 20, maxLevel = 30, steps = {
+	{ title = "Step 1", goals = { { t = "goto", map = 1440, x = 40, y = 40 } } },
+	{ title = "Step 2", goals = { { t = "goto", map = 1440, x = 42, y = 40 } } },
+	{ title = "Ironforge", goals = { { t = "train", class = true, candidates = { { npc = 5144, npcName = "Bink", map = 1455, x = 27.25, y = 8.3, faction = "A", classes = { "MAGE" } } } } } },
+	{ goals = { { t = "level", level = 30 } } },
+} })
+Polestar.RegisterGuide({ id = "test/if-now", pack = "test", title = "Ironforge now", faction = "Alliance", minLevel = 20, maxLevel = 30, steps = {
+	{ title = "Ironforge", goals = { { t = "train", class = true, candidates = { { npc = 5144, npcName = "Bink", map = 1455, x = 27.25, y = 8.3, faction = "A", classes = { "MAGE" } } } } } },
+	{ goals = { { t = "level", level = 30 } } },
+} })
+Polestar.RegisterGuide({ id = "test/deadmines", pack = "test", title = "Deadmines: Pick up quests", category = "Lookup", faction = "Alliance", minLevel = 1, maxLevel = 60, steps = {
+	{ goals = { { t = "goto", map = 1453, x = 64, y = 66 } } },
+} })
+"#;
+	let tabs = r#"PolestarCharDB = { schema = 1, classTrainLevel = 24, tabs = { "test/if-later", "test/deadmines" }, activeTab = 2 }"#;
+	let out = run(
+		Some(tabs),
+		pre,
+		r#"
+		stub.advance(0.5)
+		local E, w = Polestar.Engine, stub.world
+		local sw = E.TrainingAdvice()
+		-- When the current step itself is the training stop (steps == 1), the guide's step still wins.
+		E.SetGuide("test/if-now")
+		stub.advance(0.1)
+		local now = E.TrainingAdvice()
+		emit({
+			swGuide = sw.guide or false,
+			swSteps = sw.steps,
+			swTitle = sw.title,
+			swNpc = sw.trainer and sw.trainer.npc or false,
+			swMap = sw.trainer and sw.trainer.map or false,
+			nowGuide = now.guide or false,
+			nowSteps = now.steps,
+		})
+	"#,
+	);
+	assert_eq!(out["swGuide"], false, "Stormwind Mage uses local trainer, not background Ironforge stop: {out}");
+	assert_eq!(out["swNpc"], 5497, "Jennea Cannon in Stormwind: {out}");
+	assert_eq!(out["swMap"], 1453, "{out}");
+	assert_eq!(out["swSteps"], 3, "{out}");
+	assert_eq!(out["swTitle"], "Ironforge", "{out}");
+	assert_eq!(out["nowGuide"], true, "current training step still wins: {out}");
+	assert_eq!(out["nowSteps"], 1, "{out}");
+	// In Ironforge as an Alliance Druid (no Druid trainer in Ironforge), the future Darnassus stop still wins.
+	let druid_pre = r#"
+local w = stub.world
+w.addMap(1455, { name = "Ironforge", c = 0, left = -713.591, right = -1504.216, top = -4569.241, bottom = -5096.846 })
+w.race, w.raceName, w.faction, w.class = "NightElf", "Night Elf", "Alliance", "DRUID"
+w.level = 26
+w.moveTo(1455, 50, 50)
+Polestar.RegisterGuide({ id = "test/darn-later", pack = "test", title = "Darnassus later", faction = "Alliance", minLevel = 20, maxLevel = 30, steps = {
+	{ title = "Step 1", goals = { { t = "goto", map = 1440, x = 40, y = 40 } } },
+	{ title = "Ironforge", goals = { { t = "train", class = true, zone = 1455, candidates = {
+		{ npc = 5144, npcName = "Bink", map = 1455, x = 27.25, y = 8.3, faction = "A", classes = { "MAGE" } },
+		{ npc = 4217, npcName = "Mathrengyl Bearwalker", map = 1457, x = 35.37, y = 8.4, faction = "A", classes = { "DRUID" } },
+	} } } },
+	{ title = "Darnassus", goals = { { t = "train", class = true, zone = 1457, candidates = { { npc = 4217, npcName = "Mathrengyl Bearwalker", map = 1457, x = 35.37, y = 8.4, faction = "A", classes = { "DRUID" } } } } } },
+	{ goals = { { t = "level", level = 30 } } },
+} })
+"#;
+	let druid = run(Some(&on_guide("test/darn-later", 24)), druid_pre, ADVICE);
+	assert_eq!(druid["guide"], true, "Ironforge has no Druid trainer, so Darnassus stop wins: {druid}");
+	assert_eq!(druid["steps"], 3, "{druid}");
+	assert_eq!(druid["title"], "Darnassus", "{druid}");
+}
+
+// Both factions visit every capital. An enemy, missing or different class
+// trainer must never replace the guide's advice, even on the right map.
+#[test]
+fn local_training_in_each_capital_matches_forevers_class_and_faction_5694() {
+	for (class, alliance, horde, cities) in [
+		("WARRIOR", "Human", "Orc", vec![1453, 1454, 1455, 1456, 1457, 1458]),
+		("PALADIN", "Human", "Scourge", vec![1453, 1455, 1456, 1458]),
+		("HUNTER", "Human", "Orc", vec![1453, 1454, 1455, 1456, 1457]),
+		("ROGUE", "Human", "Orc", vec![1453, 1454, 1455, 1457, 1458]),
+		("PRIEST", "Human", "Scourge", vec![1453, 1454, 1455, 1456, 1457, 1458]),
+		("SHAMAN", "Dwarf", "Orc", vec![1454, 1455, 1456]),
+		("MAGE", "Human", "Orc", vec![1453, 1454, 1455, 1456, 1458]),
+		("WARLOCK", "Human", "Orc", vec![1453, 1454, 1455, 1458]),
+		("DRUID", "NightElf", "Tauren", vec![1453, 1456, 1457]),
+	] {
+		for (side, race, friendly) in [("Alliance", alliance, [1453, 1455, 1457]), ("Horde", horde, [1454, 1456, 1458])] {
+			let out = run(
+				None,
+				&format!(
+					r#"local w = stub.world
+					w.race, w.faction, w.class, w.level = "{race}", "{side}", "{class}", 26"#
+				),
+				r#"
+				local E = Polestar.Engine
+				E.GuideTrainStop = function() return 5, "Later" end
+				Polestar.TravelCost = function() error("repaint planned a trip") end
+				local result = {}
+				for map = 1453, 1458 do
+					stub.world.moveTo(map, 50, 50)
+					local a = E.TrainingAdvice()
+					if a.trainer then
+						assert(a.trainer.map == map and E.IsClassTrainer(a.trainer.npc))
+						result[#result + 1] = map
+					else
+						assert(a.guide and a.title == "Later")
+					end
+				end
+				emit(result)"#,
+			);
+			let expected: Vec<_> = friendly.into_iter().filter(|map| cities.contains(map)).collect();
+			assert_eq!(out, json!(expected), "{side} {class}");
+		}
+	}
+}
+
+#[test]
+fn nearby_training_tracks_level_distance_and_the_active_guides_four_step_hold_5694() {
+	let out = run(
+		None,
+		r#"local w = stub.world
+		w.addMap(1429, { name = "Elwynn Forest", c = 0, left = 1535.417, right = -1935.417, top = -7939.583, bottom = -10254.166 })
+		w.race, w.faction, w.class, w.level = "Human", "Alliance", "MAGE", 6
+		w.moveTo(1429, 49.66, 39.4)"#,
+		r#"
+		local E, w = Polestar.Engine, stub.world
+		local steps = 5
+		E.GuideTrainStop = function() return steps, "Later" end
+		local function pick()
+			local a = E.TrainingAdvice()
+			return a.trainer and a.trainer.npc or false
+		end
+		local result = { starter = pick() }
+		w.setLevel(7)
+		stub.advance(0.5)
+		result.outgrown = pick()
+		w.moveTo(1429, 46.25, 66.19) -- 104 yards from Goldshire's trainer
+		result.far = pick()
+		w.moveTo(1429, 46.05, 66.19) -- 97 yards, same map
+		result.near = pick()
+		steps = 4
+		result.soon = pick()
+		steps = 5
+		w.onTaxi = true
+		result.flying = pick()
+		w.onTaxi, w.inInstance = false, true
+		result.instance = pick()
+		emit(result)"#,
+	);
+	assert_eq!(out, json!({"starter":198, "outgrown":false, "far":false, "near":328, "soon":false, "flying":false, "instance":false}));
+}
+
+#[test]
+fn neutral_trainer_is_local_for_both_sides_only_within_a_short_walk_5694() {
+	for (race, side) in [("Human", "Alliance"), ("Orc", "Horde")] {
+		let out = run(
+			None,
+			&format!(r#"stub.world.race, stub.world.faction, stub.world.class = "{race}", "{side}", "WARLOCK""#),
+			r#"
+			local E = Polestar.Engine
+			E.GuideTrainStop = function() return 40, "Later" end
+			local far = E.TrainingAdvice()
+			stub.world.moveTo(1413, 62.63, 35.5)
+			local near = E.TrainingAdvice()
+			emit({ far = far.guide, near = near.trainer and near.trainer.npc })"#,
+		);
+		assert_eq!(out, json!({"far":true, "near":6251}), "{side}");
+	}
+}

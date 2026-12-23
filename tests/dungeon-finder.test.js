@@ -70,3 +70,17 @@ test('the browser stays untouched when unavailable, busy or restricted', () => {
 `);
 	assert.deepEqual([before, after], [0, 0]);
 });
+
+test('#5541: the lower spire run selects only its own activity on the shared map', () => {
+	const [searches] = run(`
+	available = { 812, 837 }
+	maps[812], maps[837] = 229, 229
+	D.Browse(229, "lower")
+	D.Browse(229, "upper")
+	D.Browse(229)
+	available = { 837 }
+	D.Browse(229, "lower")
+	emit(searches)
+`);
+	assert.deepEqual(searches, [[812], [837], [812, 837]]);
+});

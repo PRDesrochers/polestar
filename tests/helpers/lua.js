@@ -34,9 +34,10 @@ const ROOT = path.join(__dirname, '..', '..');
 const ADDONS = process.env.POLESTAR_ADDON_DIR ? path.resolve(process.env.POLESTAR_ADDON_DIR) : path.join(ROOT, 'addon');
 const STUBS = path.join(ROOT, 'tests', 'lua');
 // Polestar's load-on-demand addons runAddon loads when the addon asks (C_AddOns.LoadAddOn): the quest-log
-// modes (Polestar_FreeMode: Free mode, the hand-in planner), settings window (Polestar_Options), our skins and layouts (Polestar_Skins), Freedoom Arcade (Polestar_Arcade: the
-// first Play) and the ground trail (Polestar_GroundTrail: when it is turned on or its introduction opens).
-const LOAD_ON_DEMAND = ['Polestar_FreeMode', 'Polestar_Options', 'Polestar_Skins', 'Polestar_Arcade', 'Polestar_GroundTrail'];
+// modes (Polestar_FreeMode: Free mode, the hand-in planner), settings and Lookup windows (Polestar_Options, Polestar_Lookup),
+// frame editor (Polestar_Movers), our skins and layouts (Polestar_Skins), Freedoom Arcade (Polestar_Arcade:
+// the first Play) and the ground trail (Polestar_GroundTrail: when it is turned on or its introduction opens).
+const LOAD_ON_DEMAND = ['Polestar_FreeMode', 'Polestar_Options', 'Polestar_Lookup', 'Polestar_Movers', 'Polestar_Skins', 'Polestar_Arcade', 'Polestar_GroundTrail'];
 
 function norm(p) {
 	return p.replace(/\\/g, '/');
@@ -114,7 +115,8 @@ function buildProgram(opts) {
   return ns
 end`);
 	// The settings window (Polestar_Options, load on demand: UI/OptionsLoader.lua asks for it the first time
-	// the settings open), our skins and layouts (Polestar_Skins: Theme/SkinApi.lua, when one of them is wanted)
+	// the settings open), the Lookup window (Polestar_Lookup: UI/Lookup.lua, the first time Lookup opens), our
+	// skins and layouts (Polestar_Skins: Theme/SkinApi.lua, when one of them is wanted)
 	// and Freedoom Arcade, loaded from their TOC when asked, as the client loads them (forge-addontest's run.rs
 	// does the same; a test's own stub.packs entry, stub_packs.lua, wins).
 	const lod = LOAD_ON_DEMAND.filter((n) => !(opts.addons || []).some((e) => (typeof e === 'string' ? e : e.name) === n) && fs.existsSync(path.join(ADDONS, n, `${n}.toc`)));

@@ -1,0 +1,31 @@
+## Interface: 16001
+## Title: Polestar Move Frames
+## Notes: Position Polestar frames. Loaded on demand.
+## Title-deDE: Polestar: Fenster verschieben
+## Notes-deDE: Positioniert die Fenster von Polestar. Wird bei Bedarf geladen.
+## Title-esES: Polestar: mover marcos
+## Notes-esES: Permite mover los marcos de Polestar. Se carga bajo demanda.
+## Title-esMX: Polestar: mover marcos
+## Notes-esMX: Permite mover los marcos de Polestar. Se carga bajo demanda.
+## Title-frFR: Polestar : déplacer les cadres
+## Notes-frFR: Permet de déplacer les cadres de Polestar. Chargé à la demande.
+## Title-koKR: Polestar 프레임 이동
+## Notes-koKR: Polestar 프레임의 위치를 조정합니다. 필요할 때 불러옵니다.
+## Title-ptBR: Polestar: mover quadros
+## Notes-ptBR: Permite mover os quadros do Polestar. Carregado sob demanda.
+## Title-ruRU: Polestar: перемещение окон
+## Notes-ruRU: Позволяет перемещать окна Polestar. Загружается по запросу.
+## Title-zhCN: Polestar 框体移动
+## Notes-zhCN: 调整 Polestar 框体位置。按需加载。
+## Title-zhTW: Polestar 框架移動
+## Notes-zhTW: 調整 Polestar 框架位置。按需載入。
+## Author: Polestar
+## Version: 0.5.1
+## Category: Polestar
+## Group: Polestar
+## LoadOnDemand: 1
+## Dependencies: Polestar, Polestar_Options
+## X-License: GPL-3.0-only
+## X-Website: https://github.com/Polestar-Guides/polestar
+
+Editor.lua

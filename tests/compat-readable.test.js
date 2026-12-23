@@ -85,3 +85,16 @@ emit(calls)
 	}).emitted;
 	assert.equal(out, 0);
 });
+
+test('secret quest answers cannot mark an item handed in or supply its title', () => {
+	const [out] = runAddon({ stubs: ['stub_world.lua'], addons: ['Polestar'], login: true, script: `
+		local secret = {}
+		issecretvalue = function(value) return value == secret end
+		C_QuestLog.IsQuestFlaggedCompleted = function() return secret end
+		C_QuestLog.IsOnQuest = function() return secret end
+		C_QuestLog.GetTitleForQuestID = function() return secret end
+		local C = Polestar.Compat
+		emit({ C.IsQuestCompleted(103), C.IsOnQuest(103), C.GetQuestTitle(103) == nil })
+	` }).emitted;
+	assert.deepEqual(out, [false, false, true]);
+});

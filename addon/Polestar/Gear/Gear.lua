@@ -16,7 +16,7 @@
 --   Gear.CompareToEquipped(link) -> result | nil
 --       result = { score, old, new, delta, pct (nil for an empty slot), slot,
 --                  usable, reason ("class"|"armor"|"weapon"|"skill"|"dualwield"|
---                  "profession"|nil), minLevel, equipped, empty, flbis,
+--                  "profession"|nil), minLevel, unknownLevel, equipped, empty, flbis,
 --                  twoHand, pending }
 --       Returns nil when ForeverLevelingBiS v2 is not active. Results are
 --       cached per link and must be treated as read-only.
@@ -315,7 +315,7 @@ local function buildInfo(link)
 	return {
 		id = id, link = link, inv = inv, quality = (rec and rec.quality) or quality,
 		-- The client's required level wins whenever it answers, including 0.
-		req = minLevel or (rec and rec.req) or 0,
+		req = minLevel or (rec and rec.req),
 		class = (rec and rec.class) or class, subclass = (rec and rec.subclass) or subclass,
 		allow = rec and rec.allow or 0, unique = rec and rec.unique or false,
 		skill = rec and rec.skill, skillRank = rec and rec.skillRank,
@@ -685,6 +685,8 @@ local function compare(link)
 	if not info then return nil end
 	local usable, reason, minLevel = usability(info)
 	local r = { usable = usable, reason = reason, minLevel = minLevel, equipped = false }
+	-- A proficiency floor alone cannot confirm the item is wearable.
+	if info.req == nil then r.unknownLevel = true end
 	if not usable then return r end
 	refreshEquipped()
 	local inv = info.inv

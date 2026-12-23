@@ -304,3 +304,81 @@ for move,kind in ipairs({"lift","drop_high","drop","drop_high","jump"}) do
 end
 emit(true)`),true);
 });
+
+test('world route actions follow the line with pins hidden and leave the minimap alone (#6772)', () => {
+	assert.equal(run(scene + `
+local icon, small = w.markers[1].icon, m.markers[1].icon
+Polestar.Set("nav.worldPins",false)
+assert(w:IsShown() and w.markerCount==2 and icon:IsShown())
+Polestar.Set("nav.worldRoute",false)
+assert(not w:IsShown() and w.markerCount==0 and not icon:IsShown())
+assert(m.markerCount==2 and small:IsShown() and R.GetStrokes("minimap").n>0)
+Polestar.Set("nav.minimapPins",false)
+Polestar.Set("nav.worldRoute",true)
+assert(w:IsShown() and w.markerCount==2 and icon:IsShown())
+assert(not m:IsShown() and not small:IsShown())
+Polestar.Set("nav.hidePinsWithGuide",true)
+Polestar.Set("ui.shown",false)
+assert(not w:IsShown() and not icon:IsShown())
+Polestar.Set("ui.shown",true)
+assert(w:IsShown() and icon:IsShown())
+Polestar.Set("nav.routeLines",false)
+assert(not w:IsShown() and not icon:IsShown())
+emit(true)`), true);
+});
+
+test('hidden world pins keep routes hidden on upgrade, including inactive profiles, only once (#6772)', () => {
+	const settings = saved => runAddon({
+		stubs: ['stub_nav.lua'],
+		addons: [{ name: 'Polestar', files: ['Core/Init.lua', 'Core/Profiles.lua', 'Nav/Nav.xml', 'Maps/RouteStrokes.lua', 'Maps/RouteSparkle.lua', 'Maps/RouteLines.lua'] }],
+		saved: { Polestar: 'PolestarDB = ' + saved },
+		login: true,
+		script: `
+local r = { Polestar.Get("nav.worldPins"), Polestar.Get("nav.worldRoute"), Polestar.Get("nav.worldPinLayer") }
+for _, name in ipairs({"Hidden","Pins","Both"}) do
+ if Polestar.Profiles.Exists(name) then
+  assert(Polestar.Profiles.Switch(name))
+  r[#r+1] = Polestar.Get("nav.worldRoute")
+ end
+end
+assert(#Polestar.Errors()==0)
+emit(r)`,
+	}).emitted[0];
+	assert.deepEqual(settings('{}'), [true, true, 'above']);
+	assert.deepEqual(settings(`{settings={nav={worldPins=false}}, profiles={
+		Hidden={nav={worldPins=false,worldRoute=true}}, Pins={nav={worldRoute=false}}, Both={nav={worldPins=true}}
+	}}`), [false, false, 'above', false, false, true]);
+	assert.deepEqual(settings('{settings={nav={worldPins=false,worldRoute=true}},migrations={worldRouteIndependent=true}}'), [false, true, 'above']);
+});
+
+test('lower pins stay between the stitched route and quest icons even with many priorities (#6772)', () => {
+	assert.equal(run(scene + `
+OpenMapAPI = {
+ IsStitched = function() return true end,
+ CanvasFromWorldPos = function(c,x,y) return 0.5-y/2000,0.5-x/2000 end,
+ ArtTopLevel = function() return 2082 end,
+}
+local pins = {}
+for i=1,8 do pins[i] = {map=9000,x=50,y=50,priority=i} end
+Polestar.Pins.SetLayer("test",pins)
+Polestar.Set("nav.worldPinLayer","below")
+R.Refresh()
+stub.advance(0.2)
+local levels = {}
+for _,f in ipairs(nav.pins()) do
+ if f.data.layer.name=="test" then levels[f.data.pin.priority]=f:GetFrameLevel() end
+end
+assert(w:GetFrameLevel()>2082 and w.markerCount>0)
+assert(levels[1]>w:GetFrameLevel() and levels[8]<2088, "above route, below quest icons")
+assert(levels[8]>levels[7], "highest priority stays on top")
+for _,style in ipairs({"line","dots","sparkle"}) do
+ Polestar.Set("nav.lineStyle",style)
+ Polestar.Set("nav.worldRoute",false)
+ stub.advance(0.2)
+ assert(not w:IsShown() and w.markerCount==0 and not w.markers[1].icon:IsShown(),style)
+ Polestar.Set("nav.worldRoute",true)
+ stub.advance(0.2)
+ assert(w:IsShown() and w.markerCount>0 and w.markers[1].icon:IsShown(),style)
+end
+emit(true)`), true);
+});

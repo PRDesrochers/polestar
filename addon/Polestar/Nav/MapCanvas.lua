@@ -183,6 +183,35 @@ function View:Level(levelType)
 	return level or self.canvas:GetFrameLevel() + 1
 end
 
+-- OpenMap (OpenMapAPI, its docs/api.md v2) stitches the world into one map
+-- on the world map's canvas; while it does, a world point's place on the
+-- canvas is its CanvasFromWorldPos (fractions of the canvas, and past them
+-- where the view shows beyond it), and its art reaches ArtTopLevel. Only read.
+function View:Stitched()
+	if self.map ~= WorldMapFrame then return nil end
+	local O = _G.OpenMapAPI
+	if type(O) ~= "table" or type(O.CanvasFromWorldPos) ~= "function" or type(O.IsStitched) ~= "function" then return nil end
+	local ok, stitched = pcall(O.IsStitched)
+	return ok and stitched and O or nil
+end
+
+-- Areas and route lines share a level below pins. On a stitched map
+-- OpenMap raises Questie's normal icons to at least art top + 6. With
+-- lower pins selected, reserve +1 for the route and +2 through +5 for
+-- pins, even if the map moved its quest blob level above that range.
+function View:OverlayLevel(O)
+	local level = self:Level("PIN_FRAME_LEVEL_QUEST_BLOB")
+	if O and type(O.ArtTopLevel) == "function" then
+		local ok, top = pcall(O.ArtTopLevel)
+		if ok and type(top) == "number" then
+			if ns.Get("nav.worldPinLayer") == "below" then return top + 1, 3 end
+			if top + 1 > level then level = top + 1 end
+		end
+	end
+	-- On the regular map pins fit between quest blobs and quest icons.
+	return level, 4
+end
+
 function View:PinScale(startScale, endScale)
 	return (startScale + (endScale - startScale) * (self.zoom or 0)) * (self.pinScale or 1) / (self.scale or 1)
 end

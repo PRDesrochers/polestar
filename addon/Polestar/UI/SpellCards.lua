@@ -187,7 +187,13 @@ ns.On("HEADS_UP_HIDDEN", function()
 		for _, kind in ipairs({ "levelUp", "oldRanks" }) do
 			local n = waiting[kind]
 			if n then
-				SC.Show(kind, n)
+				local S = Q() and Q().Spells
+				if kind == "oldRanks" and S and S.RecheckQueuedRanks then
+					waiting.oldRanks = nil
+					S.RecheckQueuedRanks()
+				else
+					SC.Show(kind, n)
+				end
 				return
 			end
 		end

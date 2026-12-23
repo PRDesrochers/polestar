@@ -183,7 +183,6 @@ Lookup.RegisterPlanner("free", function()
 end)
 
 ns.RegisterCommand("free", function(arg)
-	local ok, why = Free.Load()
-	if not ok then return Free.Say(why) end
-	Free.Command(arg)
+	if ns.LiteMode() and not Free.Build then return end
+	via("Command", arg)
 end, L["Free mode: follow your own quests (on, off, balanced, nearest, xp, rewards)"])

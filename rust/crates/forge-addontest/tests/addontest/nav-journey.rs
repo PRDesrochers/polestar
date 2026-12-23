@@ -372,6 +372,253 @@ fn follow_blizzard_moves_the_target_once_per_change_and_returns_to_the_current_g
 }
 
 #[test]
+fn follow_blizzard_retries_an_unreadable_change_on_landing_without_reviving_a_displaced_pin() {
+	let out = run_with_pin(
+		r#"
+		nav.setWaypoint({ map = 9000, x = 50, y = 50, label = "Guide step" })
+		local read = C_Map.GetUserWaypoint
+		local function fly(x)
+			nav.taxi = true
+			stub.fire("PLAYER_CONTROL_LOST")
+			C_Map.GetUserWaypoint = function() error("restricted") end
+			if x then update(9000, x, 0.75) else update() end
+			emit(label())
+		end
+		local function land(event)
+			nav.taxi = false
+			C_Map.GetUserWaypoint = read
+			stub.fire(event or "PLAYER_CONTROL_GAINED")
+			stub.runTimers()
+			emit(label())
+		end
+		update(9000, 0.25, 0.75)
+		fly(0.35)
+		land()
+		fly(nil)
+		nav.setWaypoint({ map = 9000, x = 40, y = 60, label = "New step" })
+		land("PLAYER_ENTERING_WORLD")
+		fly(0.45)
+		N.ReleaseTarget() -- a guide choice while the native read is still pending
+		land()
+		assert(#Polestar.Errors() == 0)
+	"#,
+	);
+	assert_eq!(&out[0..2], &[json!("Testshire 25, 75"), json!("Testshire 35, 75")], "a replacement is read on landing");
+	assert_eq!(&out[2..4], &[json!("Testshire 35, 75"), json!("New step")], "a removal returns to the latest step");
+	assert_eq!(&out[4..6], &[json!("New step"), json!("New step")], "a guide choice wins over a delayed read");
+}
+
+#[test]
+fn follow_blizzard_guide_choice_replaces_the_native_pin_and_later_ctrl_click_works() {
+	for wui in [false, true] {
+		let script = r#"
+		local clears = 0
+		function C_Map.SetUserWaypoint(p)
+			pin = p
+			stub.fire("USER_WAYPOINT_UPDATED")
+		end
+		function C_Map.ClearUserWaypoint()
+			clears = clears + 1
+			pin = nil
+			stub.fire("USER_WAYPOINT_UPDATED")
+		end
+		if WUI then
+			local flag
+			WaypointUIAPI = { Navigation = {
+				NewUserNavigation = function(p)
+					C_Map.SetUserWaypoint({ uiMapID = p.mapID, position = CreateVector2D(p.x / 100, p.y / 100) })
+					flag = p.flags
+				end,
+				IsUserNavigationFlagged = function(f) return f == flag end,
+				ClearUserNavigation = function() flag = nil; C_Map.ClearUserWaypoint() end,
+			} }
+		end
+		nav.place(0, 0)
+		Polestar.Set("nav.blizzardWaypoint", true)
+		nav.setWaypoint({ map = 9000, x = 70, y = 50, label = "Guide step" })
+		stub.runTimers()
+		update(9000, 0.25, 0.75)
+		nav.setWaypoint({ map = 9000, x = 60, y = 50, label = "Chosen goal" })
+		-- An ordinary Engine waypoint update must leave the override alone.
+		emit({ label(), clears, pin.position.x })
+		N.ReleaseTarget()
+		stub.runTimers()
+		emit({ label(), N.IsOverride(), clears, N.bridges.OwnsPin(), pin.position.x })
+		-- Ctrl-clicking the same spot again after returning to the guide works.
+		update(9000, 0.25, 0.75)
+		emit({ label(), N.IsOverride() })
+		-- Changing step clears the followed pin and lets the new step publish its own.
+		nav.changeStep(2, { map = 9000, x = 70, y = 50, label = "Next step" })
+		stub.runTimers()
+		emit({ label(), N.IsOverride(), clears, N.bridges.OwnsPin(), pin.position.x })
+		-- Clearing the waypoint also clears the followed native pin.
+		update(9000, 0.25, 0.75)
+		N.ClearTarget()
+		stub.runTimers()
+		emit({ label(), clears, pin == nil })
+	"#;
+		let out = run_with_pin(&format!("local WUI = {wui}\n{script}"));
+		assert_eq!(out[0], json!(["Testshire 25, 75", 0, 0.25]));
+		assert_eq!(out[1], json!(["Chosen goal", false, 1, true, 0.6]));
+		assert_eq!(out[2], json!(["Testshire 25, 75", true]));
+		assert_eq!(out[3], json!(["Next step", false, 2, true, 0.7]));
+		assert_eq!(out[4], json!([false, 3, true]));
+	}
+}
+
+#[test]
+fn follow_blizzard_guide_choice_keeps_a_replacement_and_handles_missing_clear_api() {
+	let out = run_with_pin(
+		r#"
+		local clears = 0
+		function C_Map.ClearUserWaypoint()
+			clears = clears + 1
+			pin = nil
+			stub.fire("USER_WAYPOINT_UPDATED")
+		end
+		Polestar.Set("nav.blizzardWaypoint", false)
+		Polestar.Set("nav.worldTrail", false)
+		Polestar.Set("nav.gameMarker", false)
+		nav.setWaypoint({ map = 9000, x = 50, y = 50, label = "Guide step" })
+		update(9000, 0.25, 0.75)
+		-- Another addon places a newer pin before the deferred read.
+		pin = { uiMapID = 9000, position = { x = 0.35, y = 0.65 } }
+		stub.fire("USER_WAYPOINT_UPDATED")
+		N.ReleaseTarget()
+		stub.runTimers()
+		emit({ label(), clears, pin.position.x })
+		update(9000, 0.4, 0.6)
+		local clear = C_Map.ClearUserWaypoint
+		C_Map.ClearUserWaypoint = nil
+		N.ReleaseTarget()
+		stub.runTimers()
+		emit({ label(), clears, pin.position.x })
+		C_Map.ClearUserWaypoint = function() error("restricted") end
+		update(9000, 0.45, 0.6)
+		N.ReleaseTarget()
+		stub.runTimers()
+		emit({ label(), clears, pin.position.x, #Polestar.Errors() })
+		C_Map.ClearUserWaypoint = clear
+		update(9000, 0.5, 0.6)
+		N.BackToGuide()
+		stub.runTimers()
+		emit({ label(), clears, pin == nil })
+		-- A fresh Ctrl-click at the same spot is not swallowed by a stale event.
+		update(9000, 0.5, 0.6)
+		emit(label())
+	"#,
+	);
+	assert_eq!(out[0], json!(["Guide step", 0, 0.35]));
+	assert_eq!(out[1], json!(["Guide step", 0, 0.4]));
+	assert_eq!(out[2], json!(["Guide step", 0, 0.45, 0]));
+	assert_eq!(out[3], json!(["Guide step", 1, true]));
+	assert_eq!(out[4], "Testshire 50, 60");
+}
+
+#[test]
+fn follow_blizzard_a_queued_pin_cannot_take_back_the_arrow_from_a_guide_choice() {
+	let out = run_with_pin(
+		r#"
+		function C_Map.ClearUserWaypoint() pin = nil; stub.fire("USER_WAYPOINT_UPDATED") end
+		nav.setWaypoint({ map = 9000, x = 50, y = 50, label = "Guide step" })
+		local function choose(x)
+			pin = { uiMapID = 9000, position = { x = x, y = 0.75 } }
+			stub.fire("USER_WAYPOINT_UPDATED")
+			N.ReleaseTarget()
+			stub.runTimers()
+			emit({ label(), pin and pin.position.x or false })
+		end
+		-- No override yet when the goal is clicked.
+		choose(0.35)
+		update(9000, 0.25, 0.75)
+		emit(label())
+		-- A nearby replacement is still a different native pin.
+		choose(0.25005)
+		-- An automatic step expires a Shift-click, but is no new guide choice.
+		Polestar.Engine.AutomaticStepChange = function() return true end
+		J.PlanTo(9000, 50, 60, "Picked")
+		pin = { uiMapID = 9000, position = { x = 0.4, y = 0.6 } }
+		stub.fire("USER_WAYPOINT_UPDATED")
+		nav.changeStep(2, { map = 9000, x = 70, y = 50, label = "Next step" })
+		stub.runTimers()
+		emit(label())
+		update()
+		emit(label())
+	"#,
+	);
+	assert_eq!(out[0], json!(["Guide step", 0.35]), "{out:?}");
+	assert_eq!(out[1], "Testshire 25, 75");
+	assert_eq!(out[2], json!(["Guide step", 0.25005]), "{out:?}");
+	assert_eq!(out[3], "Testshire 40, 60");
+	assert_eq!(out[4], "Next step");
+}
+
+#[test]
+fn follow_blizzard_disabling_follow_does_not_replace_the_players_pin_with_the_guide() {
+	let out = run_with_pin(
+		r#"
+		function C_Map.SetUserWaypoint(p) pin = p; stub.fire("USER_WAYPOINT_UPDATED") end
+		function C_Map.ClearUserWaypoint() pin = nil; stub.fire("USER_WAYPOINT_UPDATED") end
+		Polestar.Set("nav.blizzardWaypoint", true)
+		nav.setWaypoint({ map = 9000, x = 70, y = 50, label = "Guide step" })
+		update(9000, 0.25, 0.75)
+		Polestar.Set("nav.followBlizzard", false)
+		stub.runTimers()
+		N.Reapply()
+		emit({ label(), pin.position.x, N.bridges.OwnsPin() })
+		update()
+		N.Reapply()
+		emit({ pin.position.x, N.bridges.OwnsPin() })
+	"#,
+	);
+	assert_eq!(out[0], json!(["Guide step", 0.25, false]));
+	assert_eq!(out[1], json!([0.7, true]));
+}
+
+#[test]
+fn follow_blizzard_does_not_clear_a_secret_pin_or_revive_it_after_combat() {
+	let out = run_with_pin(
+		r#"
+		local clears, secret = 0, nil
+		function issecretvalue(v) return secret ~= nil and v == secret end
+		function C_Map.ClearUserWaypoint() clears = clears + 1; pin = nil end
+		nav.setWaypoint({ map = 9000, x = 70, y = 50, label = "Guide step" })
+		update(9000, 0.25, 0.75)
+		N.Hold(9000, 40, 50, "Your corpse", nil, 12)
+		secret = pin.position
+		stub.fire("USER_WAYPOINT_UPDATED")
+		stub.runTimers()
+		N.ReleaseTarget()
+		emit({ label(), N.GetTarget().z, clears, pin ~= nil })
+		secret = nil
+		stub.fire("PLAYER_REGEN_ENABLED")
+		stub.runTimers()
+		N.Unhold()
+		emit({ label(), clears, #Polestar.Errors() })
+	"#,
+	);
+	assert_eq!(out[0], json!(["Your corpse", 12, 0, true]));
+	assert_eq!(out[1], json!(["Guide step", 0, 0]));
+}
+
+#[test]
+fn follow_blizzard_guide_choice_does_not_clear_a_pin_after_another_target_takes_over() {
+	let out = run_with_pin(
+		r#"
+		local clears = 0
+		function C_Map.ClearUserWaypoint() clears = clears + 1; pin = nil end
+		nav.setWaypoint({ map = 9000, x = 50, y = 50, label = "Guide step" })
+		update(9000, 0.25, 0.75)
+		API.Navigate("Helper", 9000, 0.5, 0.6, "Other addon")
+		N.ReleaseTarget()
+		stub.runTimers()
+		emit({ label(), clears, pin.position.x })
+	"#,
+	);
+	assert_eq!(out[0], json!(["Guide step", 0, 0.25]));
+}
+
+#[test]
 fn follow_blizzard_late_events_leave_a_new_pick_or_another_addons_target_alone_even_at_the_same_spot() {
 	let out = run_with_pin(
 		r#"
@@ -474,6 +721,8 @@ fn follow_blizzard_never_imports_a_bridge_write_or_overwrites_a_replacement() {
 		local writes, clears, flag = 0, 0
 		function C_Map.SetUserWaypoint(p)
 			writes = writes + 1
+			-- The client can round the fraction we sent.
+			p.position = CreateVector2D(p.position.x + 1e-8, p.position.y)
 			pin = p
 			stub.fire("USER_WAYPOINT_UPDATED") -- synchronous, before the bridge can record ownership
 		end
@@ -497,8 +746,9 @@ fn follow_blizzard_never_imports_a_bridge_write_or_overwrites_a_replacement() {
 		nav.setWaypoint({ map = 9000, x = 70, y = 50, label = "Guide step" })
 		stub.runTimers()
 		emit({ label(), N.bridges.OwnsPin(), writes })
-		-- Replacement before Waypoint UI drops its flag, with a refresh before Journey reads it.
-		pin = { uiMapID = 9000, position = CreateVector2D(0.25, 0.75) }
+		-- A nearby replacement before Waypoint UI drops its flag, with a
+		-- refresh before Journey reads it. Both points display as 70, 50.
+		pin = { uiMapID = 9000, position = CreateVector2D(0.70005, 0.5) }
 		stub.fire("USER_WAYPOINT_UPDATED")
 		N.Reapply()
 		N.Reapply()
@@ -516,12 +766,19 @@ fn follow_blizzard_never_imports_a_bridge_write_or_overwrites_a_replacement() {
 		Polestar.Set("nav.blizzardWaypoint", false)
 		stub.runTimers()
 		emit({ label(), writes, clears, pin == nil })
+		-- Replace the mirror in the same frame, before the queued read.
+		Polestar.Set("nav.gameMarker", false)
+		Polestar.Set("nav.blizzardWaypoint", true)
+		assert(pin)
+		update(9000, 0.70005, 0.5)
+		emit({ N.IsOverride(), N.bridges.OwnsPin(), pin.position.x })
 	"#;
 		let out = run_with_pin(&format!("local WUI = {wui}\n{script}"));
 		assert_eq!(out[0], json!(["Guide step", true, 1]));
-		assert_eq!(out[1], json!(["Testshire 25, 75", false, 1, 0, 0.25]));
+		assert_eq!(out[1], json!(["Testshire 70, 50", false, 1, 0, 0.70005]));
 		assert_eq!(out[2], json!(["Guide step", false, 2, 0, true]));
 		assert_eq!(out[3], json!(["Guide step", 2, 1, true]));
+		assert_eq!(out[4], json!([true, false, 0.70005]), "same frame, Waypoint UI = {wui}");
 	}
 }
 

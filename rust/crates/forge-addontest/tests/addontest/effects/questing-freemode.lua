@@ -26,8 +26,20 @@ local function on()
 	if not free().IsOn() then free().Start() end
 	stub.advance(1)
 end
+-- Forever Leveling BiS's API as its version 6 gives it (Polestar_FreeMode/Wish.lua): item 8999, which the fixture's Codex does
+-- not hold, on the wish list, its GetSources giving Merrow's Errand (7101, at Merrow Fields) as the quest for it.
+local function wishAPI()
+	stub.addonsLoaded.ForeverLevelingBiS = true
+	ForeverLevelingBiS_API = { version = 6,
+		GetWishLists = function() return { { name = "Wish list", open = true, account = false, items = { { id = 8999 } } } } end,
+		GetWishList = function() return { { id = 8999 } } end,
+		OnWishListChanged = function() end,
+		GetSources = function(id) if id == 8999 then return { { type = "quest", id = 7101 } } end end }
+end
+local function noWishAPI() ForeverLevelingBiS_API, stub.addonsLoaded.ForeverLevelingBiS = nil, nil end
 return {
 	setup = function()
+		wishAPI() -- present when Free mode first loads
 		w = stub.world
 		E = Polestar.Engine
 		w.addMap(9001, { name = "Hale's Reach", c = 0, left = 1000, right = -1000, top = 1000, bottom = -1000 })
@@ -97,6 +109,19 @@ return {
 		end, cleanup = function()
 			Polestar.Dungeons = dungeons
 			Polestar.Set("free.pick", "balanced")
+			free().Plan(true)
+			stub.advance(1)
+		end, probe = function()
+			free().Plan(true)
+			stub.advance(1)
+			return steps()
+		end },
+		-- The wished item's quest, Merrow's Errand, not in the log: a "Pick up" stop at its giver, or none.
+		["free.wishlist"] = { prepare = function()
+			wishAPI()
+			on()
+		end, cleanup = function()
+			noWishAPI()
 			free().Plan(true)
 			stub.advance(1)
 		end, probe = function()

@@ -150,6 +150,21 @@ static TEXT: &[(&str, [&str; 9], [&str; 9])] = &[
 		],
 	),
 	(
+		"Polestar_Movers",
+		["Polestar: Fenster verschieben", "Polestar: mover marcos", "Polestar: mover marcos", "Polestar : déplacer les cadres", "Polestar 프레임 이동", "Polestar: mover quadros", "Polestar: перемещение окон", "Polestar 框体移动", "Polestar 框架移動"],
+		[
+			"Positioniert die Fenster von Polestar. Wird bei Bedarf geladen.",
+			"Permite mover los marcos de Polestar. Se carga bajo demanda.",
+			"Permite mover los marcos de Polestar. Se carga bajo demanda.",
+			"Permet de déplacer les cadres de Polestar. Chargé à la demande.",
+			"Polestar 프레임의 위치를 조정합니다. 필요할 때 불러옵니다.",
+			"Permite mover os quadros do Polestar. Carregado sob demanda.",
+			"Позволяет перемещать окна Polestar. Загружается по запросу.",
+			"调整 Polestar 框体位置。按需加载。",
+			"調整 Polestar 框架位置。按需載入。",
+		],
+	),
+	(
 		"Polestar_Options",
 		["Polestar-Einstellungen", "Polestar: configuración", "Polestar: configuración", "Polestar : réglages", "Polestar 설정", "Polestar: configurações", "Polestar: настройки", "Polestar 设置", "Polestar 設定"],
 		[
@@ -162,6 +177,21 @@ static TEXT: &[(&str, [&str; 9], [&str; 9])] = &[
 			"Часть Polestar: окно настроек, его страницы оформления и их предпросмотр. Загружается при открытии настроек.",
 			"Polestar 的组成部分：设置窗口、外观页面及其预览。打开设置时加载。",
 			"Polestar 的一部分：設定視窗、外觀頁面及其預覽。開啟設定時載入。",
+		],
+	),
+	(
+		"Polestar_Lookup",
+		["Polestar-Nachschlagen", "Polestar: buscador", "Polestar: buscador", "Polestar : recherche", "Polestar 찾아보기", "Polestar: consulta", "Polestar: поиск", "Polestar 查询", "Polestar 查詢"],
+		[
+			"Teil von Polestar: das Nachschlagefenster. Wird beim Öffnen geladen.",
+			"Parte de Polestar: la ventana del buscador. Se carga al abrir el buscador.",
+			"Parte de Polestar: la ventana del buscador. Se carga al abrir el buscador.",
+			"Fait partie de Polestar : la fenêtre de recherche. Chargé à l'ouverture de la recherche.",
+			"Polestar의 일부: 찾아보기 창. 찾아보기를 열 때 불러옵니다.",
+			"Parte do Polestar: a janela de consulta. Carregado ao abrir a consulta.",
+			"Часть Polestar: окно поиска. Загружается при открытии поиска.",
+			"Polestar 的组成部分：查询窗口。打开查询时加载。",
+			"Polestar 的一部分：查詢視窗。開啟查詢時載入。",
 		],
 	),
 	// The quest-log modes (#3701): Free mode and the finished-quest guide's planner, loaded when one opens.

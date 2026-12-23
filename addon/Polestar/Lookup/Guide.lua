@@ -907,7 +907,7 @@ local function questStep(q, from, isTarget, opts)
 	local function mark(p, name)
 		if not (p and p.name and name) then return end
 		-- The wing its door leads into, where the instance has one per wing (#6628: Dire Maul's three).
-		local where = p.wingName and format(L["%s (%s)"], p.name, p.wingName) or p.name
+		local where = p.runName or p.wingName and format(L["%s (%s)"], p.name, p.wingName) or p.name
 		local list = within[where]
 		if not list then
 			list = {}
@@ -921,7 +921,7 @@ local function questStep(q, from, isTarget, opts)
 	end
 	local function insideGroup(p)
 		if not (p and p.name) then return nil end
-		local g = { kind = p.kind or "dungeon", name = p.name, finder = true, wing = p.wing }
+		local g = { kind = p.kind or "dungeon", name = p.name, finder = true, wing = p.wing, runName = p.runName }
 		if type(p.instanceMap) == "number" then g.map = p.instanceMap end
 		return g
 	end

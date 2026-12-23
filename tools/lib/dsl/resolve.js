@@ -1324,6 +1324,7 @@ function resolveGuide(ast, data, diag, opts = {}) {
 		setIf(step, 'along', s.along);
 		setIf(step, 'section', s.section);
 		// `skipto <label> when <predicate>`: { to, when } in the step's order, `when` one predicate.
+		if (s.routeLoop) step.loop = { to: s.routeLoop.to, mode: s.routeLoop.mode };
 		if (s.skipto) step.skipto = s.skipto.map((k) => ({ to: k.to, when: resolveWhen([k.when], stepZone ? stepZone.id : null, null, data, warn, stepSides, err)[0] }));
 		step.goals = [];
 		hidden(step, '_line', s.line);
@@ -1412,10 +1413,10 @@ function resolveGuide(ast, data, diag, opts = {}) {
 		guide.steps.push(step);
 	}
 	// The guide menu's "Group" chip (#1358): some goal on the route every player follows needs a group:
-	// not an `optional` one, not one in a step only the group way follows (`when group`, `when dungeon`)
+	// not an `optional` one, not one in a step only the group way follows (`when group`, `when dungeon`, `when party`)
 	// or of a quest accepted only in one, not a dungeon or raid quest's turn-in (the run was the group
 	// content), not an object's work among elites (`near`: a warning on the step, #1778).
-	const optIn = (s) => (s.when || []).some((p) => !p.neg && (p.k === 'group' || p.k === 'dungeon'));
+	const optIn = (s) => (s.when || []).some((p) => !p.neg && (p.k === 'group' || p.k === 'dungeon' || p.k === 'party'));
 	const onlyOptIn = new Map();
 	for (const s of guide.steps) {
 		for (const goal of s.goals) {
@@ -1430,12 +1431,12 @@ function resolveGuide(ast, data, diag, opts = {}) {
 		!goal.group.near;
 	if (guide.steps.some((s) => !optIn(s) && s.goals.some(needs))) guide.group = true;
 	gotoHeights(data, guide.steps);
-	checkLabels(ast.steps, err);
+	const loopSteps = checkLabels(ast.steps, err);
 	checkWays(ast.steps, err);
 	checkAlongGoals(guide.steps, warn);
 	checkBackground(ast.steps, guide.steps, err);
 	checkMaterials(guide.steps, warn);
-	markVias(guide, ast.steps, warn);
+	markVias(guide, ast.steps, warn, loopSteps);
 	return guide;
 }
 
@@ -1456,13 +1457,13 @@ function placesOnly(step) {
 	}
 	return any;
 }
-function markVias(guide, astSteps, warn) {
+function markVias(guide, astSteps, warn, loopSteps) {
 	const leveling = guide.category === 'Leveling';
 	const travel = guide.steps.map((step) => leveling && step.along === undefined && placesOnly(step));
 	// The last step a via could lead to: one with work, a kept one (not an along step).
 	let lastReal = -1;
 	guide.steps.forEach((step, i) => {
-		if (step.along === undefined && !(travel[i] && !astSteps[i].keep)) lastReal = i;
+		if (step.along === undefined && !(travel[i] && !astSteps[i].keep && !loopSteps.has(i))) lastReal = i;
 	});
 	guide.steps.forEach((step, i) => {
 		const keep = astSteps[i].keep;
@@ -1472,7 +1473,7 @@ function markVias(guide, astSteps, warn) {
 				: '`keep` is for a leveling guide\'s step of places only: this guide keeps every step as written');
 		} else if (keep) {
 			step.keep = keep.kind;
-		} else if (travel[i] && i < lastReal) {
+		} else if (travel[i] && i < lastReal && !loopSteps.has(i)) {
 			step.via = true;
 		}
 	});
@@ -1495,7 +1496,19 @@ function checkLabels(steps, err) {
 		if (!t) err(s.alongLine, `unknown label "${s.along}"`, 'name it on a later step with `label <name>`');
 		else if (t.index <= i) err(s.alongLine, `\`along until ${s.along}\` must name a later step (the label is on line ${t.line})`);
 	});
+	const loopSteps = new Set();
+	let lastLoop = -1;
 	steps.forEach((s, i) => {
+		const loop = s.routeLoop;
+		if (loop) {
+			const start = labels.get(loop.to);
+			if (!start || start.index >= i) err(loop.line, '`loop` must name an earlier step in this guide');
+			else if (start.index <= lastLoop) err(loop.line, 'labeled loops cannot overlap');
+			else {
+				for (let j = start.index; j <= i; j++) loopSteps.add(j);
+				lastLoop = i;
+			}
+		}
 		for (const k of s.skipto || []) {
 			const t = labels.get(k.to);
 			if (!t) err(k.line, `unknown label "${k.to}"`, 'name it on a later step with `label <name>`');
@@ -1505,6 +1518,7 @@ function checkLabels(steps, err) {
 			if (p.k === 'done' && !labels.has(p.label)) err(p.line, `unknown label "${p.label}"`, 'name a step with `label <name>`');
 		}
 	});
+	return loopSteps;
 }
 
 // A guide's `way` goals are its one choice (docs/GUIDE_FORMAT.md, "Ways"): all in one step, each key once, each
@@ -1677,6 +1691,15 @@ function resolveWhen(list, zoneId, levels, data, warn, sides, err) {
 				w.op = p.op;
 				w.n = p.n;
 				break;
+			case 'currency':
+				w.currency = p.currency;
+				w.op = p.op;
+				w.n = p.n;
+				break;
+			case 'pvprank':
+				w.op = p.op;
+				w.n = p.n;
+				break;
 			case 'onquest':
 			case 'complete':
 			case 'turnedin':
@@ -1779,6 +1802,10 @@ function resolveWhen(list, zoneId, levels, data, warn, sides, err) {
 			}
 			case 'indoors':
 				break;
+			case 'party':
+				// Nothing more, or the least size of the party (2 to 5 players).
+				if (p.n !== undefined) w.n = p.n;
+				break;
 			case 'equipped':
 				w.item = p.item;
 				if (haveItems && !data.item(p.item)) warn(p.line, `item ${p.item} is not in data (new Forever content?)`);
@@ -1824,8 +1851,16 @@ function resolveWhen(list, zoneId, levels, data, warn, sides, err) {
 	}
 	const key = (p) => JSON.stringify({ ...p, neg: undefined, line: undefined });
 	for (const p of list) {
-		if (p.k !== 'level' && list.some((o) => o !== p && !!o.neg !== !!p.neg && key(o) === key(p))) {
-			warn(p.line, `the step asks for \`${p.k}\` and \`!${p.k}\` of the same ${p.k === 'has' || p.k === 'upgrade' ? 'item' : p.k === 'onquest' || p.k === 'complete' || p.k === 'turnedin' || p.k === 'available' || p.k === 'group' ? 'quest' : p.k === 'dungeon' ? 'dungeon' : p.k === 'done' ? 'step' : p.k === 'skill' ? 'profession and rank' : p.k === 'cooldown' ? (p.item ? 'item' : 'spell') : p.k === 'knows' ? 'spell' : p.k === 'spec' ? 'specialisation' : p.k === 'way' ? 'way' : p.k === 'taxi' ? 'flight path' : 'place'}: no character sees it`);
+		const conflicts = (o) => {
+			if (!!o.neg === !!p.neg) return false;
+			if (p.k !== 'party') return key(o) === key(p);
+			if (o.k !== 'party') return false;
+			// party A and !party B need A <= size < B.
+			const [min, limit] = p.neg ? [o, p] : [p, o];
+			return (min.n ?? 2) >= (limit.n ?? 2);
+		};
+		if (p.k !== 'level' && list.some(conflicts)) {
+			warn(p.line, `the step asks for \`${p.k}\` and \`!${p.k}\` of the same ${p.k === 'has' || p.k === 'upgrade' ? 'item' : p.k === 'onquest' || p.k === 'complete' || p.k === 'turnedin' || p.k === 'available' || p.k === 'group' ? 'quest' : p.k === 'dungeon' ? 'dungeon' : p.k === 'done' ? 'step' : p.k === 'skill' ? 'profession and rank' : p.k === 'cooldown' ? (p.item ? 'item' : 'spell') : p.k === 'knows' ? 'spell' : p.k === 'spec' ? 'specialisation' : p.k === 'way' ? 'way' : p.k === 'taxi' ? 'flight path' : p.k === 'party' ? 'party' : 'place'}: no character sees it`);
 			break;
 		}
 	}
@@ -2398,6 +2433,18 @@ function resolveGoal(g, zoneMap, prev, data, err, warn, ctx = { sides: ['Allianc
 			break;
 		case 'money':
 			goal.money = g.money;
+			break;
+		case 'currency':
+			goal.currency = g.currencyId;
+			goal.amount = g.amount;
+			goal.currencyName = g.currencyName;
+			if (g.forItem !== undefined) {
+				goal.forItem = g.forItem;
+				if (!data.item(g.forItem)) warn(ln, `item ${g.forItem} is not in data (new Forever content?)`);
+			}
+			break;
+		case 'pvprank':
+			goal.pvpRank = g.pvpRank;
 			break;
 		case 'note':
 		case 'task':

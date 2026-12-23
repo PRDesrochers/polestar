@@ -699,6 +699,10 @@ fn mandatory_solo_accepts_with_only_optional_or_gated_close_fail_in_our_pack_and
 	let ours_rep = compile_files(&[("1.guide", &a1), ("2.guide", &rep_gate)], &data, None);
 	assert!(ours_rep.errors.iter().any(|e| e.contains("mandatory accept for quest 7")), "{}", ours_rep.text);
 
+	let party_gate = text("t/two", &["step Work", "  kill 6 quest 7.1", "step Handin", "  when party 3", "  turnin 7"], &[]);
+	let ours_party = compile_files(&[("1.guide", &a1), ("2.guide", &party_gate)], &data, None);
+	assert!(ours_party.errors.iter().any(|e| e.contains("mandatory accept for quest 7")), "{}", ours_party.text);
+
 	let good_work = text("t/two", &["step Work", "  kill 6 quest 7.1", "step Handin", "  when complete 7", "  turnin 7"], &[]);
 	let ours_good = compile_files(&[("1.guide", &a1), ("2.guide", &good_work)], &data, None);
 	assert!(ours_good.errors.is_empty(), "{}", ours_good.text);
@@ -1065,7 +1069,10 @@ fn elite_work_in_a_leveling_guide_killing_a_hostile_elite_is_an_error_unless_opt
 	);
 	let dungeon = guide_text(&["guide t/d", "title D", "faction Alliance", "category Dungeons", "", "step S", "  kill 95003"]);
 	assert!(only(&compile_with(&dungeon, &data).errors, "elite").is_empty());
-	// A step only the group way follows (`when group`) is fine; `when !group` is the solo way.
+	// Positive party and group conditions exclude solo players. Their negations let solo players through.
+	let party = guide_text(&["step S", "  when party 3", "  kill 95003", "", "step T", "  when !party", "  kill 95003"]);
+	let last = line_of(&party, "  when !party") + 1;
+	assert_eq!(only(&compile_with(&party, &data).errors, "elite"), vec![format!("test.guide:{last}: `kill` npc 95003 (Elite Kobold) is elite; {}", elite_tip("Elite Kobold"))]);
 	let group = guide_text(&["step S", "  when group 7", "  kill 95003", "", "step T", "  when !group 7", "  kill 95003"]);
 	let last = group.split('\n').collect::<Vec<_>>().iter().rposition(|l| *l == "  kill 95003").unwrap() + 1;
 	assert_eq!(only(&compile_with(&group, &data).errors, "elite"), vec![format!("test.guide:{last}: `kill` npc 95003 (Elite Kobold) is elite; {}", elite_tip("Elite Kobold"))]);

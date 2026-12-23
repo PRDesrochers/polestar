@@ -516,7 +516,7 @@ register(L["Route lines"], {
 		search = "opacity, transparency, alpha, faint, see through, strength, world map, fade, hide on world map, visibility",
 		extras = {
 			{ kind = "toggle", key = "nav.worldRoute", label = L["On the world map"], new = NEW,
-				disabled = function() return off() or not ns.Get("nav.worldPins") end,
+				disabled = off,
 				help = L["The route lines on the world map. Off leaves them on the minimap only."],
 				search = "world map route, hide on world map, map line, visibility, where" },
 		} },

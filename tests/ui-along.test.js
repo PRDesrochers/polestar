@@ -60,6 +60,26 @@ test('an along row that hides a pinned quest\'s row keeps its pin: a right-click
 	assert.deepEqual(unpinned, [[496, false]]);
 });
 
+test('a located Along the way objective can be previewed without aiming the arrow', () => {
+	const [, point] = alongRows(`{
+		{ index = 1, goals = {
+			{ t = "collect", quest = 496, oi = 1, item = 3476, index = 1, text = "Gray Bear Tongue", map = 1424, x = 55.1, y = 34.2 },
+		} },
+	}`, `
+		local point
+		Polestar.Maps = { GuidePointMenuItem = function(g)
+			return { text = "Show on map", onClick = function() point = { g.map, g.x, g.y } end }
+		end }
+		E.AimAlong = function() error("unexpected navigation") end
+		stub.RunScript(GF.alongRows[1], "OnClick", "RightButton")
+		for _, row in ipairs(PolestarMenu and PolestarMenu.rows or {}) do
+			if row:IsShown() and row.Text:GetText() == "Show on map" then row:Click() end
+		end
+		emit(point or false)
+	`);
+	assert.deepEqual(point, [1424, 55.1, 34.2]);
+});
+
 test('the same objective with another count is a row of its own', () => {
 	const [rows] = alongRows(`{
 		{ index = 1, goals = {

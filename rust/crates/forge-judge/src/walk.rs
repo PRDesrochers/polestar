@@ -139,7 +139,7 @@ impl Ctx {
 	}
 }
 
-/// A step's `when` holds for the branch the character takes ([`Ctx::branches`]): its `group` and `dungeon`
+/// A step's `when` holds for the branch the character takes ([`Ctx::branches`]): its `group`, `party` and `dungeon`
 /// predicates, negated or not. Every other predicate is the player's state at that point (a level, a
 /// quest in the log), which the walk does not judge: such a step is walked. Before this, the walk took
 /// both steps of each pair: a solo fallback's grind on top of the group quest it stands in for (0.4.0
@@ -149,6 +149,7 @@ pub fn branch_holds(when: &V, ctx: &Ctx) -> bool {
 	when.items().iter().all(|p| {
 		let takes = match p.get("k").as_str() {
 			Some("group") => b.groups,
+			Some("party") => false, // Choosing group quests does not create a party.
 			Some("dungeon") => b.dungeons,
 			_ => return true,
 		};
@@ -820,6 +821,20 @@ mod branch_tests {
 		let proj = Projector::new(&forge_core::MapFrames::default());
 		let (goals, _) = chain_goals(&[guide()], &|_| String::new(), &["t/a".to_string()], &ctx, &proj, true).unwrap();
 		goals.iter().map(|g| format!("{} {}", g.t, g.q.map_or(String::new(), |q| q.to_string()))).collect()
+	}
+
+	#[test]
+	fn the_walk_plays_alone_even_when_taking_group_quests() {
+		let mut ctx = Ctx::new("Horde", "Orc", None).unwrap();
+		let party = forge_guide::js::parse_json(r#"[{"k":"party","n":3}]"#).unwrap();
+		let solo = forge_guide::js::parse_json(r#"[{"k":"party","neg":true}]"#).unwrap();
+		for groups in [false, true] {
+			ctx.branches = Some(Branches { groups, dungeons: false });
+			assert!(!branch_holds(&party, &ctx));
+			assert!(branch_holds(&solo, &ctx));
+		}
+		ctx.branches = None;
+		assert!(branch_holds(&party, &ctx));
 	}
 
 	#[test]

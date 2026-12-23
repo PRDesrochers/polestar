@@ -30,10 +30,11 @@
 --     not one just moved from another slot):
 --     QoL.State().keptSlots[slot] = spell id. A higher rank learned later
 --     does not change that.
--- OLD_RANKS(notice) fires after training (LEARNED_SPELL_IN_TAB,
--- SPELLS_CHANGED, settled for a second) and at login when there is any:
+-- OLD_RANKS(notice) fires a second after spellbook changes settle,
+-- the trainer closes and combat ends.
+-- Also checks at login and on demand with /polestar ranks:
 -- { spells = { { id, bestId, name, have, best, slots } }, slots = n }.
--- The same list again is not told twice in a session.
+-- Automatic checks skip an unchanged list.
 --
 -- Spells.Upgrade(): out of combat, each listed slot gets the highest rank
 -- (PickupSpell, PlaceAction, ClearCursor, the slot read back); in combat it
@@ -46,7 +47,7 @@
 -- C_SpellBook (GetNumSpellBookSkillLines, GetSpellBookSkillLineInfo,
 -- GetSpellBookItemInfo) or the older GetNumSpellTabs / GetSpellTabInfo /
 -- GetSpellBookItemInfo, UnitRace; ACTIONBAR_SLOT_CHANGED,
--- LEARNED_SPELL_IN_TAB, SPELLS_CHANGED (Forever's FrameXML and API docs).
+-- LEARNED_SPELL_IN_SKILL_LINE, SPELLS_CHANGED, TRAINER_SHOW, TRAINER_CLOSED.
 
 local ADDON, ns = ...
 local L = ns.L
@@ -379,11 +380,16 @@ local function key(list)
 	return concat(parts, ",")
 end
 
--- Tell the old ranks (OLD_RANKS) when there are any not told yet. -> told
+local trainerOpen = false
+local rankDue -- deadline for one automatic scan, nil when there is no work
+
+-- Explicit checks can refresh the card at a trainer, never in combat.
 function Spells.CheckRanks(force)
 	if not QoL.On("oldRanks") then return false end
-	local C = ns.Compat
-	if C.InCombat() then return false end
+	if (trainerOpen and not force) or ns.Compat.InCombat() then
+		if not force then rankDue = 0 end
+		return false
+	end
 	local list, n = Spells.OldRanks()
 	if #list == 0 then
 		told = nil
@@ -395,6 +401,13 @@ function Spells.CheckRanks(force)
 	told = k
 	ns.Fire("OLD_RANKS", { spells = list, slots = n })
 	return true
+end
+
+-- Another card held this notice back. Its list was never shown and may
+-- already be stale. Let any pending scan take precedence.
+function Spells.RecheckQueuedRanks()
+	told = nil
+	if not rankDue then Spells.CheckRanks() end
 end
 
 local function cursorFree()
@@ -430,8 +443,7 @@ local function upgradeNow()
 	if done > 0 then
 		ns.Notice(string.format(done == 1 and L["Upgraded %d action button to the highest rank."] or L["Upgraded %d action buttons to the highest rank."], done))
 	end
-	told = nil
-	Spells.CheckRanks()
+	Spells.CheckRanks(true)
 	return done
 end
 
@@ -455,7 +467,41 @@ ns.RegisterEvent("PLAYER_LEVEL_UP", function(_, level)
 	if n then ns.After(2, function() ns.SafeCall(Spells.CheckLevel, n) end) end
 end)
 
+-- A burst moves the deadline without allocating a timer per event. If
+-- training or combat interrupts the timer, the exit event starts it again.
+local rankTimer = false
+local function settleRanks()
+	rankTimer = false
+	if not rankDue or trainerOpen or ns.Compat.InCombat() then return end
+	local wait = rankDue - GetTime()
+	if wait > 0.001 then
+		rankTimer = true
+		ns.After(wait, settleRanks)
+		return
+	end
+	rankDue = nil
+	Spells.CheckRanks()
+end
+
+local function requestRankCheck(afterCombat)
+	rankDue = GetTime() + Spells.SETTLE
+	if rankTimer or trainerOpen or (not afterCombat and ns.Compat.InCombat()) then return end
+	rankTimer = true
+	ns.After(Spells.SETTLE, settleRanks)
+end
+
+ns.RegisterEvent("TRAINER_SHOW", function()
+	trainerOpen = true
+end)
+
+ns.RegisterEvent("TRAINER_CLOSED", function()
+	trainerOpen = false
+	if rankDue then requestRankCheck() end
+end)
+
 ns.RegisterEvent("PLAYER_REGEN_ENABLED", function()
+	-- Lockdown can still be set in this handler. Check it in the timer.
+	if rankDue then requestRankCheck(true) end
 	if waiting then
 		local n = waiting
 		ns.After(1, function() if waiting == n then ns.SafeCall(Spells.CheckLevel, n.level, n.from) end end)
@@ -472,16 +518,11 @@ ns.RegisterEvent("PLAYER_ENTERING_WORLD", function()
 	end)
 end)
 
--- Spellbook changes come in bursts at a trainer: one check a second after the last.
-local changes = 0
+-- Spellbook changes outside training still coalesce into one automatic scan.
 local function spellbookChanged()
-	if not seen then return end
-	changes = changes + 1
-	local this = changes
-	ns.After(Spells.SETTLE, function()
-		if this == changes then ns.SafeCall(Spells.CheckRanks) end
-	end)
+	if seen and QoL.On("oldRanks") then requestRankCheck() end
 end
+ns.RegisterEvent("LEARNED_SPELL_IN_SKILL_LINE", spellbookChanged)
 ns.RegisterEvent("LEARNED_SPELL_IN_TAB", spellbookChanged)
 ns.RegisterEvent("SPELLS_CHANGED", spellbookChanged)
 
@@ -497,11 +538,26 @@ ns.RegisterEvent("PLAYER_ENTERING_WORLD", function()
 	ns.After(Spells.LOGIN_DELAY, function()
 		if ns.LiteMode and ns.LiteMode() then return end
 		snapshot()
-		ns.SafeCall(Spells.CheckRanks)
+		Spells.CheckRanks()
 	end)
 end)
 
+-- An explicit scan only shows the same card. The card's Upgrade button is
+-- still the only place this workflow writes to the action bars.
+ns.RegisterCommand("ranks", function()
+	if not QoL.On("oldRanks") then
+		ns.Print(L["Old rank cards are off. Turn them back on under Settings > Quality of Life > Leveling > Trainers."])
+	elseif ns.Compat.InCombat() then
+		ns.Print(L["Try /polestar ranks again after combat."])
+	elseif not Spells.CheckRanks(true) then
+		ns.Print(L["No action-bar spells eligible for a rank upgrade."])
+	end
+end, L["Check action bars for older spell ranks"])
+
 ns.On("SETTING_CHANGED", function(path)
-	if (path == "qol.oldRanks" or path == "" or path == "ui.mode") and not QoL.On("oldRanks") then ns.Fire("OLD_RANKS", nil) end
+	if (path == "qol.oldRanks" or path == "" or path == "ui.mode") and not QoL.On("oldRanks") then
+		rankDue = nil
+		ns.Fire("OLD_RANKS", nil)
+	end
 	if (path == "qol.levelUpSpells" or path == "" or path == "ui.mode") and not QoL.On("levelUpSpells") then ns.Fire("LEVELUP_SPELLS", nil) end
 end)

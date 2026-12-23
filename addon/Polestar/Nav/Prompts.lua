@@ -47,7 +47,7 @@
 --   or "Show me"), it offers "Back to the guide" (Nav.BackToGuide, #1686), and
 --   for any non-held waypoint it offers "Clear waypoint" (Nav.ClearTarget). It
 --   also gives quick access to Nearby services (Nav.nearby.ShowMenu), route
---   style (nav.routeStyle), route lines (nav.routeLines), arrival sound
+--   style (nav.routeStyle), direct aim (nav.arrowEndGoal), route lines (nav.routeLines), arrival sound
 --   (nav.arrivalSound), locking (ui.lockHud), hiding (Nav.ToggleArrow),
 --   resetting the arrow's position (Nav.ResetArrowPosition), and opening the
 --   Arrow settings page.
@@ -568,6 +568,15 @@ function Prompts.MenuItems(anchor)
 	group()
 	if ns.GetDefault and ns.GetDefault("nav.routeStyle") ~= nil then
 		add({ text = L["Route style"] .. "  \226\128\186", icon = "icon-explore", onClick = function() openRouteStyle(owner) end })
+	end
+	if ns.GetDefault and ns.GetDefault("nav.arrowEndGoal") ~= nil then
+		add({
+			text = L["Point arrow at end goal"],
+			icon = "dart",
+			checked = ns.Get("nav.arrowEndGoal") and true or false,
+			tip = L["On open ground, point straight at the goal or the next travel stop. Keep the route on the map and the ground."],
+			onClick = function() ns.Set("nav.arrowEndGoal", not ns.Get("nav.arrowEndGoal")) end,
+		})
 	end
 	if ns.GetDefault and ns.GetDefault("nav.routeLines") ~= nil then
 		add({

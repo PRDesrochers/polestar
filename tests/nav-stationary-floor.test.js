@@ -263,3 +263,50 @@ test('nameplate events still work when Compat.Readable is absent and still ignor
 		emit(W.TrackedFloor(0,50,50))`);
 	assert.deepEqual([rows[0][0], rows[1]], [28, 28]);
 });
+
+test('a stationary indoor tick keeps its retry deadline and resolves new NPC evidence without rereading indoors', () => {
+	const [row] = track(`
+		local read, inside = N.Path.SurfacesAt, 0
+		local function sample()
+			local original = C.IsIndoors
+			C.IsIndoors = function() inside = inside + 1; return false end
+			W.Track(0,50,50,true,true)
+			C.IsIndoors = original
+		end
+		N.Path.SurfacesAt = function() return nil end
+		sample()
+		local deadline = W.FloorDue()
+		assert(deadline and deadline > GetTime())
+		N.Path.SurfacesAt = read
+		stub.advance(.1)
+		sample()
+		assert(W.FloorDue() == deadline)
+		units.target = nil
+		stub.advance(.55)
+		sample()
+		units.nameplate1 = 1
+		stub.fire("NAME_PLATE_UNIT_ADDED","nameplate1")
+		stub.advance(.55)
+		assert(W.FloorDue())
+		sample()
+		emit({W.TrackedFloor(0,50,50), reads, probes, inside})`);
+	assert.deepEqual(row, [28, 1, 1, 0]);
+});
+
+test('only readable falling evidence moves the tracked floor down through an overhang', () => {
+	const rows = track(`
+		units.target=nil
+		levels={28}
+		tick()
+		levels={10,28}
+		local function step(x,read)
+			stub.advance(.55)
+			IsFalling=read
+			W.Track(0,x,50,true,true)
+			emit(W.TrackedFloor(0,x,50))
+		end
+		step(52,function() return secret end)
+		step(54,function() error("restricted") end)
+		step(56,function() return true end)`);
+	assert.deepEqual(rows.slice(1), [28, 28, 10]);
+});

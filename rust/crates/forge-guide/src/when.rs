@@ -16,9 +16,11 @@ use crate::obj;
 use crate::re;
 use crate::xp::level_point;
 
-pub const KINDS: [&str; 24] = [
+pub const KINDS: [&str; 27] = [
 	"level",
 	"money",
+	"currency",
+	"pvprank",
 	"onquest",
 	"complete",
 	"turnedin",
@@ -41,6 +43,7 @@ pub const KINDS: [&str; 24] = [
 	"indoors",
 	"spec",
 	"way",
+	"party",
 ];
 
 /// Profession specialisations, each a list of the spells a character learns one of, with the client's names
@@ -98,7 +101,7 @@ pub fn read_standing_text(text: &str) -> Option<Result<Standing, String>> {
 const QUEST_ONE: [&str; 4] = ["complete", "turnedin", "available", "group"];
 /// The predicates that name a place.
 pub const PLACE: [&str; 3] = ["zone", "subzone", "bound"];
-const USAGE: &str = "predicates: level<N, level>=N, money>=1s, [!]onquest <quest>, [!]complete <quest>, [!]turnedin <quest>, [!]available <quest>, [!]has <item> [xN], [!]upgrade <item>, [!]zone \"<Name>\", [!]subzone \"<Name>\", [!]bound \"<Location>\", [!]dungeon \"<Name>\", [!]done <label>, [!]skill <Profession> <N>, [!]cooldown item <item>, [!]cooldown spell <spell>, [!]group <quest>, [!]knows <spell>, [!]taxi \"<Flight point>\", [!]rep <Faction> <Standing>[+<points>], [!]buff <spell>, [!]equipped <item>, [!]indoors, [!]spec <spell>, [!]way <key>";
+const USAGE: &str = "predicates: level<N, level>=N, money>=1s, currency <id> >= <amount>, pvprank>=<rank>, [!]onquest <quest>, [!]complete <quest>, [!]turnedin <quest>, [!]available <quest>, [!]has <item> [xN], [!]upgrade <item>, [!]zone \"<Name>\", [!]subzone \"<Name>\", [!]bound \"<Location>\", [!]dungeon \"<Name>\", [!]done <label>, [!]skill <Profession> <N>, [!]cooldown item <item>, [!]cooldown spell <spell>, [!]group <quest>, [!]knows <spell>, [!]taxi \"<Flight point>\", [!]rep <Faction> <Standing>[+<points>], [!]buff <spell>, [!]equipped <item>, [!]indoors, [!]spec <spell>, [!]way <key>, [!]party [N]";
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct WhenError {
@@ -113,6 +116,10 @@ fn fail(error: impl Into<String>) -> Result<V, WhenError> {
 fn is_int(s: &str) -> bool {
 	!s.is_empty() && s.bytes().all(|b| b.is_ascii_digit())
 }
+
+/// The least and the most players a `party` predicate may name: two make a party, five fill one.
+pub const PARTY_MIN: f64 = 2.0;
+pub const PARTY_MAX: f64 = 5.0;
 
 /// A step label, as parse.rs reads `label <name>`.
 pub fn is_label(s: &str) -> bool {
@@ -182,6 +189,30 @@ pub fn parse_when(rest: &str) -> Result<V, WhenError> {
 		};
 		return Ok(V::Obj(obj! { "k" => "money", "op" => &mo[2], "n" => n }));
 	}
+	if let Some(cu) = re!(r"^(!?)(?i:currency){RE_WS}+([0-9]+){RE_WS}*(<=|>=|<|>){RE_WS}*([0-9]+)$").captures(text) {
+		if !cu[1].is_empty() {
+			return fail("`currency` takes no `!`: reverse the operator (`currency 1792 < 7000` for \"below 7000\")");
+		}
+		let currency = str_to_num(&cu[2]);
+		let n = str_to_num(&cu[4]);
+		if !(currency >= 1.0 && currency <= f64::from(u32::MAX)) {
+			return fail(format!("currency id {} is out of range (1-4294967295)", &cu[2]));
+		}
+		if n > 9_007_199_254_740_991.0 {
+			return fail(format!("malformed currency amount \"{}\"", &cu[4]));
+		}
+		return Ok(V::Obj(obj! { "k" => "currency", "currency" => currency, "op" => &cu[3], "n" => n }));
+	}
+	if let Some(rank) = re!(r"^(!?)(?i:pvprank){RE_WS}*(<=|>=|<|>){RE_WS}*([0-9]+)$").captures(text) {
+		if !rank[1].is_empty() {
+			return fail("`pvprank` takes no `!`: reverse the operator (`pvprank<4` for \"below rank 4\")");
+		}
+		let n = str_to_num(&rank[3]);
+		if n > 14.0 {
+			return fail(format!("PvP rank {} is out of range (0-14)", &rank[3]));
+		}
+		return Ok(V::Obj(obj! { "k" => "pvprank", "op" => &rank[2], "n" => n }));
+	}
 	// /^(!?)([A-Za-z]+)\b\s*(.*)$/
 	let m = {
 		let (neg, body) = match text.strip_prefix('!') {
@@ -214,6 +245,12 @@ pub fn parse_when(rest: &str) -> Result<V, WhenError> {
 	}
 	if kind == "money" {
 		return fail("malformed `money` predicate (expected money<A, money<=A, money>A or money>=A, A as copper or 1g50s / 7s / 25c)");
+	}
+	if kind == "currency" {
+		return fail("malformed `currency` predicate (expected currency <id> < <amount>, currency <id> <= <amount>, currency <id> > <amount> or currency <id> >= <amount>)");
+	}
+	if kind == "pvprank" {
+		return fail("malformed `pvprank` predicate (expected pvprank<rank, pvprank<=rank, pvprank>rank or pvprank>=rank)");
 	}
 	if kind == "onquest" {
 		let ids: Vec<&str> = re!(r"{RE_WS}*,{RE_WS}*|{RE_WS}+").split(args).filter(|s| !s.is_empty()).collect();
@@ -312,6 +349,20 @@ pub fn parse_when(rest: &str) -> Result<V, WhenError> {
 	if kind == "indoors" {
 		if !args.is_empty() {
 			return fail("`indoors` takes nothing after it");
+		}
+		return Ok(V::Obj(value));
+	}
+	if kind == "party" {
+		// Nothing after it: any party. A size: a party of that many players or more.
+		if !args.is_empty() {
+			if !is_int(args) {
+				return fail("`party` takes nothing or the least size of the party: party [N]");
+			}
+			let n = str_to_num(args);
+			if !(PARTY_MIN..=PARTY_MAX).contains(&n) {
+				return fail(format!("malformed party size \"{args}\" ({PARTY_MIN} to {PARTY_MAX} players)"));
+			}
+			value.set("n", n);
 		}
 		return Ok(V::Obj(value));
 	}

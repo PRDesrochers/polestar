@@ -202,7 +202,7 @@ step Gelkis: Uthek and Mulara
   tip From the quest data: back west to Uthek in Gelkis Village. She needs Tears of Theradras: Mulara, the Voice of Theradras, keeps them in the cave in the south of the village, past Molkar. Ask her for them on Uthek's behalf and bring three back. Molkar takes Economic Warfare on the way.
   turnin 93041                        -- Uthek the Wise: 500
   accept 93044
-  talk 253713                         -- Mulara, in the cave
+  talk 253713 quest 93044.1           -- Mulara, in the cave
   collect 255878 quest 93044.2        -- three Tears of Theradras, in Mulara's cave
   accept 92812 @35.6,92.0 optional    -- Economic Warfare
   turnin 92812 @35.6,92.0 optional    -- Molkar: 750

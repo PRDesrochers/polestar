@@ -50,6 +50,7 @@ ns.RegisterDefaults("nav", {
 	arrow = true,
 	arrowScale = 1,
 	arrowAlpha = 1,
+	arrowEndGoal = false,
 	arrowEta = true,
 	-- Hiding the guide window (ui.shown) hides the arrow too (Nav.HiddenWithGuide).
 	hideArrowWithGuide = false,
@@ -229,7 +230,7 @@ end
 -- Modules (arrow, pins, bridges) register here and are told about changes.
 --   module:OnTarget(target)   the target changed (may be nil)
 --   module:Refresh()          situation may have changed (zone, taxi, ticker)
---   module:OnSettings()       a nav.* setting changed
+--   module:OnSettings(path)   a nav.* setting changed (nil at init)
 --   module:OnTheme()          colours/fonts changed
 ---------------------------------------------------------------------------
 
@@ -275,6 +276,12 @@ local chimed -- { c, x, y, z, leave }
 local function number(v)
 	return not (issecretvalue and issecretvalue(v)) and type(v) == "number" and v > -math.huge and v < math.huge
 end
+
+-- With either height unknown, use the map position alone.
+function Nav.DifferentFloors(z, otherZ)
+	return number(z) and number(otherZ) and abs(z - otherZ) > FLOOR_GAP
+end
+
 local pointKind = { manual=true, goto=true, accept=true, turnin=true, talk=true, interact=true, collect=true, kill=true, use=true, complete=true }
 local floorHint  -- "up" | "down": near the target, a floor below or above it (Nav.Sample)
 local firing = false
@@ -339,7 +346,7 @@ local function resolve()
 		if tZ and not tDock and target ~= hold and pointKind[target.kind] and target.area == nil and not target.search and not target.placeGoal
 			and not target.spots and not target.spot and not target.exact
 			and (not target.stop or target.stop == "npc" or target.stop == "object") then
-			exactPoint = (target.r or Nav.DEFAULT_RADIUS) <= Nav.DEFAULT_RADIUS
+			exactPoint = target.floorPoint or (target.r or Nav.DEFAULT_RADIUS) <= Nav.DEFAULT_RADIUS
 			wetReach, wetBounds, wetNew = Nav.StaticSubmergedGoal(tC, tX, tY, tZ, target.r or Nav.DEFAULT_RADIUS)
 		end
 	end
@@ -435,22 +442,39 @@ function Nav.SetTarget(map, x, y, label, f, stop, z, warning)
 	return override
 end
 
+-- Only explicit guide choices supersede a followed pin. SetTarget is also
+-- used by other addons and by the native pin itself.
+local function clearFollowedPin()
+	if Nav.journey then Nav.journey.ClearFollowedPin(override) end
+end
+
+-- A guide point the Engine cannot aim at directly (for example while paused).
+function Nav.PointAtGoal(goal, label)
+	if not (goal and tonumber(goal.map) and tonumber(goal.x) and tonumber(goal.y)) then return false end
+	clearFollowedPin()
+	return Nav.SetTarget(goal.map, goal.x, goal.y, label, goal.f, nil, goal.z)
+end
+
 -- The arrow held on one point (QoL/Death.lua: the way back to your corpse or
 -- the Spirit Healer) over every other target until Nav.Unhold: the guide's
 -- step and waypoint changes, and points picked by hand or set by other
 -- addons, go on underneath and show again once it lets go (a picked point
 -- only while the step is the same, as always). `z`: the floor's height there,
--- optional (a corpse in a basement, #2106), so the walk ends on it. Returns
--- the held target, or nil for a bad point.
-function Nav.Hold(map, x, y, label, f, z)
+-- optional (a corpse in a basement, #2106), so the walk ends on it. Pass
+-- reachedRadius only for a point already in reach: the caller checks when
+-- to resume routing to the point (QoL/Death.lua, #3013).
+-- Returns the held target, or nil for a bad point.
+function Nav.Hold(map, x, y, label, f, z, reachedRadius)
 	map, x, y = tonumber(map), tonumber(x), tonumber(y)
 	if not (map and x and y) then return nil end
+	local reached = number(reachedRadius) and reachedRadius > 0
 	hold = {
 		map = map, x = x, y = y, f = f,
 		z = type(z) == "number" and z or nil,
 		label = (label and label ~= "") and label or L["Waypoint"],
 		kind = "manual",
-		r = Nav.DEFAULT_RADIUS,
+		r = reached and reachedRadius or Nav.DEFAULT_RADIUS,
+		heldInReach = reached or nil,
 	}
 	apply(true)
 	return hold
@@ -479,14 +503,16 @@ end
 -- Drops the override; the engine's waypoint stays dismissed until the Engine
 -- announces a different one or the step changes.
 function Nav.ClearTarget()
+	clearFollowedPin()
 	override = nil
 	dismissed = engineWp ~= nil
 	apply(true)
 end
 
 -- Drops the override only: the engine's waypoint (if any) is guided to again.
--- No-op without an override.
+-- A queued native pin can still be waiting for its first read.
 function Nav.ReleaseTarget()
+	clearFollowedPin()
 	if not override then return end
 	override = nil
 	apply(true)
@@ -635,6 +661,8 @@ end
 --   on a walk the walking engine has a path for (Nav/Walk.lua), the angle is
 --   toward the path's next point and the distance is what is left of the path
 --   (measured = true: the distance is along a path, not a straight line).
+--   With arrowEndGoal, ordinary outdoor walks show the straight bearing and
+--   distance to this leg's end. The follower still measures the actual route.
 --   An area target (`area`, yards: a spawn area) is reached anywhere inside
 --   it plus its arrival radius `r`, and its distance is to the area's edge;
 --   with `search` set (an area objective) reaching it is "search", never "arrived".
@@ -728,13 +756,15 @@ local function dryVisit(C, gc, gx, gy, gz, reach)
 	local d2, z, xy2, x, y = pointDistance(C, gc, gx, gy, gz)
 	if not d2 then return end
 	if movingOffGround(C) then return d2, false end
-	if d2 <= reach*reach then
+	-- A wide loop stop keeps its radius on the map. Never widen the floor
+	-- tolerance or the final collision probe to match that radius.
+	if d2 <= reach*reach and abs(z-gz) <= 5 then
 		local P = Nav.Path
 		if P and P.ContradictsPointFloor and P.ContradictsPointFloor(gc,x,y,z,gx,gy,gz) then return d2,false,z,true end
 		-- The target floor exists; do not consume the visit from the other
 		-- deck. Keep the ordinary walking route to its stairs available.
 		if P and P.OnSeparateLocalFloors and P.OnSeparateLocalFloors(gc,x,y,z,gx,gy,gz) then return d2,false,z end
-		return d2, not stackedAt(z, gz, sqrt(xy2)) and not bodyBlocked(gc,x,y,z,gx,gy,reach,gz), z
+		return d2, not stackedAt(z, gz, sqrt(xy2)) and not bodyBlocked(gc,x,y,z,gx,gy,math.min(5,reach),gz), z
 	end
 	return d2,false,z
 end
@@ -777,22 +807,22 @@ end
 
 -- Guide polls are independent of the arrow. A height-bearing point
 -- needs the same actual visit whether its guide tab is visible or not.
-function Nav.AllowGuideArrival(gc, gx, gy, gz, r)
-	if Nav.travel and Nav.travel.place then return true end -- the existing portal-only place semantics
+function Nav.AllowGuideArrival(gc, gx, gy, gz, r, point)
+	if not point and Nav.travel and Nav.travel.place then return true end -- the existing portal-only place semantics
 	local C = ns.Compat
 	if C and C.GetPlayerUnitPosition and heightless(C, gc) then return true end
 	local reach, bounds, new = Nav.StaticSubmergedGoal(gc, gx, gy, gz, r)
-	if reach == nil and r > Nav.DEFAULT_RADIUS then return true end
+	if not point and reach == nil and r > Nav.DEFAULT_RADIUS then return true end
 	if reach == false or not C or (C.IsInInstance and C.IsInInstance()) or (C.IsOnTaxi and C.IsOnTaxi()) then return false end
 	if reach == nil then
-		if engineWp and target == engineWp and tC == gc and tX == gx and tY == gy and tZ == gz then
+		if not point and engineWp and target == engineWp and tC == gc and tX == gx and tY == gy and tZ == gz then
 			if not exactPoint then return true end
 			return Nav.Sample() == "arrived"
 		end
-		local _, visited = dryVisit(C, gc, gx, gy, gz, math.min(5,r))
+		local _, visited = dryVisit(C, gc, gx, gy, gz, point and r or math.min(5,r))
 		return visited == true
 	end
-	if engineWp and target == engineWp and tC == gc and tX == gx and tY == gy and tZ == gz and wetReach then
+	if not point and engineWp and target == engineWp and tC == gc and tX == gx and tY == gy and tZ == gz and wetReach then
 		return Nav.Sample() == "arrived-underwater"
 	end
 	local _, visited = submergedVisit(C, gc, gx, gy, gz, reach, bounds, new)
@@ -808,23 +838,38 @@ local function groundAim(C,pc,px,py,d,angle,dn,dw,measured)
 	return "travel",d,angle,dn,dw,measured,Nav.danger.NearEnemyGround(pc,px,py,C.GetPlayerFaction())
 end
 
+-- Only change what the arrow shows, after the follower has updated the line,
+-- trail and leg progress. Keep required approaches, even on an outdoor map.
+local function directArrow(inside, leg)
+	if hold or inside ~= false then return false end
+	if leg then
+		local whole = leg.parent and leg.parent.leg or leg
+		if leg.stop or leg.choke or whole.crossing or whole.waypoint or whole.deckReach
+			or whole.corpseGround or whole.interiorMouth then return false end
+	end
+	return not Nav.walk.RequiresPathAim()
+end
+
 -- Verified per-continent reuse of an outdoor UnitPosition reading already taken in the same tick.
 local unitCache = { verified = {} }
 
-local function sample(ux, uy, uc, pf)
+local function sample(ux, uy, uc, pf, inside, fresh)
 	floorHint, Nav.noWalk = nil, nil
 	if not target then return "none" end
 	local C = ns.Compat
 	if not C then return "unknown" end
-	if C.IsInInstance and C.IsInInstance() then return "instance" end
+	-- stillState has already ruled out an instance and a taxi. Keep its
+	-- indoor answer, including nil (unknown), for this call only.
+	if not fresh and C.IsInInstance and C.IsInInstance() then return "instance" end
 	if Nav.IsBattlegroundMap(target.map) then return "instance" end
-	if C.IsOnTaxi and C.IsOnTaxi() then return "taxi" end
+	if not fresh and C.IsOnTaxi and C.IsOnTaxi() then return "taxi" end
 	if not tC then
 		resolve()
 		if not tC then return "unknown" end
 	end
 	local ok, pc, px, py
-	if uc ~= nil and ux ~= nil and uy ~= nil and C.IsIndoors and C.IsIndoors() == false then
+	if not fresh then inside = C.IsIndoors and C.IsIndoors() end
+	if uc ~= nil and ux ~= nil and uy ~= nil and inside == false then
 		local wpFn, mpFn, mwFn = C.GetPlayerWorldPosition, C.GetPlayerMapPosition, C.MapToWorld
 		if UnitPosition ~= unitCache.uFn or wpFn ~= unitCache.wFn or mpFn ~= unitCache.mpFn or mwFn ~= unitCache.mwFn then
 			for k in pairs(unitCache.verified) do unitCache.verified[k] = nil end
@@ -833,15 +878,15 @@ local function sample(ux, uy, uc, pf)
 		if unitCache.verified[uc] == true then
 			ok, pc, px, py = true, uc, ux, uy
 		elseif unitCache.verified[uc] == nil then
-			ok, pc, px, py = pcall(wpFn)
+			ok, pc, px, py = pcall(wpFn, true)
 			if ok and number(pc) and number(px) and number(py) then
 				unitCache.verified[uc] = (pc == uc and abs(px - ux) <= 5 and abs(py - uy) <= 5)
 			end
 		else
-			ok, pc, px, py = pcall(wpFn)
+			ok, pc, px, py = pcall(wpFn, true)
 		end
 	else
-		ok, pc, px, py = pcall(C.GetPlayerWorldPosition)
+		ok, pc, px, py = pcall(C.GetPlayerWorldPosition, inside == false)
 	end
 	if not (ok and number(pc) and number(px) and number(py)) then
 		-- No position, nothing to measure. A ride, flight or hearth on the
@@ -878,7 +923,7 @@ local function sample(ux, uy, uc, pf)
 	local T = Nav.travel
 	if T and T.CheckingBorder and T.CheckingBorder() then return "routing" end
 	if T and T.Active and T.Active() then
-		local mode, ac, ax, ay, left = T.Aim(pc, px, py)
+		local mode, ac, ax, ay, left = T.Aim(pc, px, py, inside, true)
 		-- The leg's walk still to come: straight to the leg's end meanwhile.
 		if mode == "routing" then
 			if ac == pc then return "routing", toward(C, px, py, ax, ay, pf) end
@@ -890,6 +935,15 @@ local function sample(ux, uy, uc, pf)
 			return "instruction"
 		elseif mode == "walk" then
 			if ac ~= pc then return "far" end
+			if left and ns.Get("nav.arrowEndGoal") then
+				local leg = T.CurrentLeg()
+				local to = leg and leg.to
+				-- At a boarding point's map pin we can still be on the wrong deck.
+				if to and to.c == pc and (not to.z or (to.wx-px)^2 + (to.wy-py)^2 > 20^2)
+					and directArrow(inside, leg) then
+					ax, ay, left = to.wx, to.wy, nil
+				end
+			end
 			local dist, angle, dn, dw = toward(C, px, py, ax, ay, pf)
 			return groundAim(C,pc,px,py,left or dist,angle,dn,dw,left ~= nil)
 		end
@@ -932,8 +986,9 @@ local function sample(ux, uy, uc, pf)
 	-- walking maps have no floor there: the Wizard's Sanctum's chamber, #1970).
 	if tZ and dist <= max(r * 2, 20) and not (T and T.place) and not (flat and target.kind == "goto") then
 		local W = Nav.walk
-		if arrived and W and W.Track then W.Track(pc, px, py) end
-		local z = W and W.Floor and W.Floor(pc, px, py)
+		local pz
+		if arrived and W and W.Track then pz = W.Track(pc, px, py, inside, true) end
+		local z = W and W.Floor and W.Floor(pc, px, py, pz, inside, true)
 		stacked = number(z) and not (area and area > 0) and (stackedAt(z, tZ, dist)
 			or (W.SeparateFloors and W.SeparateFloors(tC, tX, tY, tZ, z)))
 		if number(z) and (stacked or abs(z - tZ) > FLOOR_GAP or (W.OnApproachFloor and W.OnApproachFloor(tC, tX, tY, tZ, z))) then
@@ -949,9 +1004,9 @@ local function sample(ux, uy, uc, pf)
 			pcall(ns.Fire, "NAV_VIA_REACHED", target)
 		end
 	elseif exact then
-		local reach = math.min(r,5)
+		local reach = target.floorPoint and r or math.min(r,5)
 		arrived = false
-		if dist <= 20 or pointAnnounced then
+		if dist <= max(20, reach) or pointAnnounced then
 			local d2, visit, contradicted
 			d2, visit, liveZ, contradicted = dryVisit(C, pc, tX, tY, tZ, reach)
 			if contradicted then return "unmapped" end
@@ -966,7 +1021,7 @@ local function sample(ux, uy, uc, pf)
 		-- In an area target (a kill step's spawn area), the arrival holds while the player stays within
 		-- Nav.NEAR_LINE yards of it on open ground, where no route line is drawn either (Nav.NearOpenArea): the
 		-- arrow no longer comes back each time the fight moves a few yards out of the area (#3828, flep).
-		if area and area > 0 and not (IsIndoors and IsIndoors()) then leave = max(leave, Nav.NEAR_LINE) end
+		if area and area > 0 and inside == false then leave = max(leave, Nav.NEAR_LINE) end
 		if dist > leave or floorHint then
 			arrived = false
 			-- Without a height, a departure on the map is the real one (re-arms the chime).
@@ -992,7 +1047,7 @@ local function sample(ux, uy, uc, pf)
 	local whole = leg and (leg.parent and leg.parent.leg or leg)
 	local checkedOnly = whole and (whole.corpseGround or whole.interiorMouth)
 	if W then
-		local wc, wx, wy, left, unmapped = W.Aim(pc, px, py, tC, tX, tY, (leg and leg.handmade) or W.FollowsGoto(target), nil, nil, checkedOnly)
+		local wc, wx, wy, left, unmapped = W.Aim(pc, px, py, tC, tX, tY, (leg and leg.handmade) or W.FollowsGoto(target), nil, nil, checkedOnly, inside, true)
 		-- The walk still to come: the straight bearing meanwhile, but for a checked detour (Walk.checkedOnly).
 		if unmapped == "routing" then
 			if checkedOnly then return "routing" end
@@ -1023,6 +1078,10 @@ local function sample(ux, uy, uc, pf)
 				end
 			end
 			if wet and (not left or (wx-tX)^2 + (wy-tY)^2 <= 20^2) then return "unmapped" end
+			if ns.Get("nav.arrowEndGoal") and not wet and not floorHint and not tDock
+				and not (exact and dist <= 20) and directArrow(inside, leg) then
+				return groundAim(C,pc,px,py,dist,angle,dn,dw)
+			end
 			local _, a2, dn2, dw2 = toward(C, px, py, wx, wy, pf)
 			if area and area > 0 then return groundAim(C,pc,px,py,dist,a2,dn2,dw2) end
 			return groundAim(C,pc,px,py,left,a2,dn2,dw2,true)
@@ -1059,8 +1118,8 @@ end
 -- Fields a line looped round the farm for a 79 yd target the player was already walking to through the field).
 Nav.NEAR_LINE, Nav.NEAR_BEND = 60, 1.25
 function Nav.NearOpenArea()
-	if not (target and target.search and tC) or (IsIndoors and IsIndoors()) then return false end
 	local C = ns.Compat
+	if not (target and target.search and tC and C and C.IsIndoors and C.IsIndoors() == false) then return false end
 	local pc, px, py = C.GetPlayerWorldPosition()
 	if pc ~= tC then return false end
 	local d = math.sqrt((tX - px) ^ 2 + (tY - py) ^ 2)
@@ -1123,8 +1182,8 @@ local function toWork(state, dist, ...)
 	return state, dist, ...
 end
 
-function Nav.Sample(ux, uy, uc, pf)
-	return recordSample(target, toWork(sample(ux, uy, uc, pf)))
+function Nav.Sample(ux, uy, uc, pf, inside, fresh)
+	return recordSample(target, toWork(sample(ux, uy, uc, pf, inside, fresh)))
 end
 
 -- "up" or "down" while the player is near the target but a floor below or
@@ -1183,7 +1242,8 @@ end
 -- Wiring
 ---------------------------------------------------------------------------
 
--- STEP_CHANGED / GUIDE_CHANGED drop an override or dismissal. The Engine
+-- STEP_CHANGED / GUIDE_CHANGED drop an override or dismissal, except for
+-- a followed native pin when the guide advances automatically. The Engine
 -- fires them before it stores the new step's waypoint (WAYPOINT_CHANGED
 -- follows, and only when the waypoint differs), so the new target is taken
 -- from that WAYPOINT_CHANGED, or after the dispatch when none comes. Without
@@ -1219,6 +1279,15 @@ ns.On("NAV_ARRIVED", function(t)
 end)
 
 local function stepMoved()
+	local E, J = ns.Engine, Nav.journey
+	if E and E.AutomaticStepChange and E.AutomaticStepChange() then
+		if J and J.KeepPinOnProgress(override) then
+			dismissed = false
+			return
+		end
+	else
+		clearFollowedPin()
+	end
 	if override == nil and not dismissed then return end
 	override, dismissed = nil, false
 	if pendingStep then return end
@@ -1234,7 +1303,7 @@ ns.On("GUIDE_CHANGED", stepMoved)
 
 ns.On("SETTING_CHANGED", function(path)
 	if path == "" or path == "nav" or (type(path) == "string" and path:sub(1, 4) == "nav.") then
-		notify("OnSettings")
+		notify("OnSettings", path)
 	elseif path == "ui.shown" or path == "ui" then
 		Nav.Refresh() -- the travel button (and the arrow, Nav.HiddenWithGuide) go and come back with the guide
 	end

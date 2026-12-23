@@ -261,6 +261,20 @@ do
 	end
 
 	local walkMemo, shownNow = {}, {}
+	-- Clearing keys keeps the hash storage in Lua 5.1. Reuse up to 512
+	-- parents (20 KiB), but let a large repaint's table go with the pass.
+	local function finishWalk()
+		walked = nil
+		local n = 0
+		for k in pairs(walkMemo) do
+			n = n + 1
+			if n > 512 then
+				walkMemo = {}
+				return
+			end
+			walkMemo[k] = nil
+		end
+	end
 
 	-- W.RefreshShown for every control of a set (control -> true), the frames
 	-- above them looked at once.
@@ -282,8 +296,7 @@ do
 		for control in pairs(set) do
 			if not w[control] then defer(staleRefresh, control, refreshRow) end
 		end
-		walked = nil
-		for k in pairs(walkMemo) do walkMemo[k] = nil end
+		finishWalk()
 		flushShown()
 	end
 	-- Run fn(arg) with parent-visibility memoization shared across every list
@@ -291,8 +304,7 @@ do
 	function W.RefreshShownBatch(fn, arg)
 		walked = walkMemo
 		local ok, err = pcall(fn, arg)
-		walked = nil
-		for k in pairs(walkMemo) do walkMemo[k] = nil end
+		finishWalk()
 		flushShown()
 		if not ok then error(err, 0) end
 	end
@@ -334,8 +346,7 @@ do
 		-- A full refresh: what shows now, the rest as it shows.
 		walked = walkMemo
 		local ok, err = pcall(fullPass)
-		walked = nil
-		for k in pairs(walkMemo) do walkMemo[k] = nil end
+		finishWalk()
 		-- A frame the pass found hidden that a painter showed on the way: what
 		-- waits on it, now.
 		local n = 0

@@ -77,3 +77,69 @@ emit(out)` }).emitted;
 		for (const n of names) assert.equal(n, want);
 	});
 }
+
+test('#5541: a completed lower run cannot rename another objective at the same entrance', () => {
+	const [names] = runAddon({ stubs: ['stub_world.lua'], addons: ['Polestar'], login: true, script: `
+local UI = Polestar.UI
+stub.world.addMap(1427, { name = "Searing Gorge" })
+local place = { kind = "here", map = 1427, goals = { 1, 2 } }
+local lower = { party = { runName = "Lower Blackrock Spire" }, status = "active" }
+local view = { goals = { lower, { status = "active" } } }
+local first = UI.PlaceName(place, view)
+lower.status = "done"
+emit({ first, (UI.PlaceName(place, view)) })` }).emitted;
+	assert.deepEqual(names, ['Lower Blackrock Spire', 'Searing Gorge']);
+});
+
+test("#5541: Warlord's Command names Lower Blackrock Spire and calls for a group", { skip }, () => {
+	const packs = localPacks();
+	const [result] = runAddon({ stubs: ['stub_world.lua', ...packs.stubs], before: packs.before, addons: ['Polestar'], login: true, script: `
+local w, D, E, UI = stub.world, Polestar.Dungeons, Polestar.Engine, Polestar.UI
+w.level, w.race, w.raceName, w.faction = 58, "Orc", "Orc", "Horde"
+D.Load()
+D.Attune("onyxias-lair", "drakefire-h")
+stub.advance(0.5)
+for i, step in ipairs(E.GetGuide().steps) do
+	if step.title == "Warlord's Command" then
+		w.accept(4903, {
+			{ text = "Overlord Wyrmthalak" }, { text = "Highlord Omokk" }, { text = "War Master Voone" },
+			{ type = "item", text = "Important Blackrock Documents" },
+		}, step.title)
+		E.Goto(i)
+		stub.advance(0.5)
+		UI.GuideFrame.Render()
+		local v = E.GetStepView(i)
+		local pickup, run, finish = v.groups[1], v.groups[2], v.groups[3]
+		local lines = {}
+		for _, row in ipairs(UI.GuideFrame.rows) do
+			if row:IsShown() and row.Sub:IsShown() then lines[#lines + 1] = row.Sub:GetText() end
+		end
+		local entrance = D.Get("blackrock-spire").entrance
+		local arrow = assert(Polestar.Nav.GetTarget())
+		local out = { wings = {}, note = step.note, heading = UI.GuideFrame.parts.person.Where:GetText(), line = table.concat(lines, " "),
+			arrow = { arrow.map, arrow.x, arrow.y }, location = UI.PlaceLocation(run),
+			entrance = { entrance.map, entrance.x, entrance.y },
+			map = run.map, x = run.x, y = run.y, before = UI.PlaceName(pickup, v) or "", after = UI.PlaceName(finish, v) or "" }
+		for _, gi in ipairs(run.goals) do
+			local party = v.goals[gi].party
+			out.wings[#out.wings + 1] = party and party.wing or false
+		end
+		for oi = 1, 3 do w.progress(4903, oi, 1) end
+		stub.advance(0.5)
+		UI.GuideFrame.Render()
+		out.documents = UI.GuideFrame.parts.person.Where:GetText()
+		emit(out)
+	end
+end` }).emitted;
+	assert.deepEqual(result.wings, ['lower', 'lower', 'lower', 'lower']);
+	assert.equal(result.documents, 'Lower Blackrock Spire');
+	assert.equal(result.heading, 'Lower Blackrock Spire');
+	assert.match(result.line, /Go to Lower Blackrock Spire with a group/);
+	assert.match(result.note, /Important Blackrock Documents: inside Lower Blackrock Spire/);
+	assert.deepEqual(result.arrow, result.entrance);
+	assert.deepEqual(result.entrance, [1428, 32.9, 25.3]); // The shared portal inside Blackrock Mountain (#7019).
+	assert.match(result.location, /Burning Steppes/);
+	assert.deepEqual([result.map, result.x, result.y], result.entrance);
+	assert.equal(result.before, 'Badlands');
+	assert.equal(result.after, 'Badlands');
+});

@@ -48,7 +48,7 @@ ${maps}
 w.level, w.race, w.raceName, w.faction = 20, "Human", "Human", "Alliance"
 w.class, w.className = "WARRIOR", "Warrior"
 w.moveTo(9001, 22, 72)
-${explored ? 'w.addArea(9001, 15, 65, 25, 75, 4100); w.areas[4100] = "Roguefeather Den"; w.explore(4100)' : ''}`,
+${explored ? 'w.addArea(9001, 15, 65, 25, 75, 4100); w.addAreaName(4100, "Roguefeather Den"); w.explore(4100)' : ''}`,
 		addons: [{ name: 'Polestar', files: ['Core/Core.xml', 'Theme/Theme.xml', 'Lookup/Lookup.xml'] }],
 		login: true,
 		script: `local E, F, w = Polestar.Engine, Polestar.Free, stub.world

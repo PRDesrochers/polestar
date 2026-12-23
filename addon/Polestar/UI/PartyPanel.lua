@@ -269,12 +269,13 @@ local function whyNot()
 		return L["Party sync is off: turn it on in Settings > Questing > Quests > Group."]
 	end
 	if not (P and P.IsLive and P.IsLive()) then return L["The party panel shows in a party (not a raid)."] end
-	if not ns.GuideShown() then return L["The party panel shows with the guide window."] end
+	local TR = trackers()
+	if not ns.GuideShown() or (TR and TR.HiddenWithGuide()) then return L["The party panel shows with the guide window."] end
 	if #P.Roster() == 0 then
 		return L["No one else in your party has been heard running Polestar yet. The panel opens by itself as soon as someone is."]
 	end
 	if rulesHide() then
-		local TR, C = trackers(), ns.Compat
+		local C = ns.Compat
 		if TR and TR.Get("party", "instance") == "hide" and C.IsInInstance and C.IsInInstance() then
 			return L["The party panel is hidden inside instances: Settings > Trackers > Party panel."]
 		end
@@ -339,6 +340,7 @@ ns.On("SETTING_CHANGED", function(path)
 	end
 end)
 ns.On("GUIDE_SHOWN", PP.Sync) -- an instance hide (ns.GuideShown)
+ns.On("TRACKER_VISIBILITY", function() if not F then PP.Sync() end end)
 ns.OnLogin(PP.Sync)
 
 ns.RegisterCommand("party", PP.Toggle, L["Show or hide the party panel"])

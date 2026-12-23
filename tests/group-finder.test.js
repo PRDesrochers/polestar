@@ -7,6 +7,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { runAddon } = require('./helpers/lua');
+const { localeLua } = require('../tools/preview/fit');
 
 const SETUP = `
 w, p, g = stub.world, stub.party, stub.groupfinder
@@ -517,31 +518,28 @@ emit(accepted)
 	assert.equal(accepted, 0, 'no accept');
 });
 
-test('the channel\'s notices other than our own join and leave are said in the chat by the finder, once each; password triggers automatic slot fallback', () => {
-	const [lines, switchedFrom, switchedTo] = run(`
-Polestar.Set("groupFinder.enabled", true)
+test('finder notices stay out of chat while a password still triggers automatic fallback', () => {
+	const [count, first, fallback, debug] = run(`
 stub.advance(8)
+${CAPTURE}
 local Ch = GF.Private.Channels
 local first = Ch.NAME
-local printed = {}
-local P = Polestar.Print
-Polestar.Print = function(fmt, ...) printed[#printed + 1] = select("#", ...) > 0 and fmt:format(...) or fmt end
 stub.fire("CHAT_MSG_CHANNEL_NOTICE", "YOU_JOINED", "", "", "5. " .. first)
-stub.fire("CHAT_MSG_CHANNEL_NOTICE_USER", "PLAYER_BANNED", "Mallory", "", "5. " .. first)
-stub.fire("CHAT_MSG_CHANNEL_NOTICE_USER", "PLAYER_BANNED", "Mallory", "", "5. " .. first)
-stub.fire("CHAT_MSG_CHANNEL_NOTICE_USER", "OWNER_CHANGED", "Mallory", "", "5. " .. first)
-stub.fire("CHAT_MSG_CHANNEL_NOTICE_USER", "OWNER_CHANGED", "Mallory", "", "4. Trade")
+for _, kind in ipairs({ "PLAYER_BANNED", "PLAYER_KICKED", "OWNER_CHANGED", "SET_MODERATOR", "MODERATION_ON" }) do
+	stub.fire("CHAT_MSG_CHANNEL_NOTICE_USER", kind, "Mallory", "", "5. " .. first)
+end
+stub.fire("CHAT_MSG_CHANNEL_NOTICE", "SET_MODERATOR", "", "", first)
 stub.fire("CHAT_MSG_CHANNEL_NOTICE", "WRONG_PASSWORD", "", "", "5. " .. first)
-Polestar.Print = P
-emit(printed)
+emit(#printed)
 emit(first)
 emit(Ch.NAME)
+GF.Command("debug")
+stub.fire("CHAT_MSG_CHANNEL_NOTICE_USER", "OWNER_CHANGED", "Mallory", "", Ch.NAME)
+emit(printed[#printed])
 `);
-	assert.equal(lines.length, 2, JSON.stringify(lines));
-	assert.match(lines[0], /a player was banned \(Mallory\)/);
-	assert.match(lines[1], /a new owner \(Mallory\)/);
-	assert.notEqual(switchedFrom, switchedTo, 'WRONG_PASSWORD automatically advances to fallback slot');
-	assert.equal(switchedTo, `${switchedFrom}2`);
+	assert.equal(count, 0);
+	assert.equal(fallback, `${first}2`, 'WRONG_PASSWORD advances to the next slot');
+	assert.match(debug, /a new owner \(Mallory\)/);
 });
 
 test('a group request is followed only from the player listed, under their session id, for a quest of the search', () => {
@@ -618,23 +616,36 @@ emit(z and z.counts and z.counts[7] or false)
 	assert.equal(counts, false, 'counts with a need over 255 are dropped');
 });
 
-test('channel notices: our own join and leave stay quiet, a password, ban, kick or owner change shows', () => {
-	const [joined, joinedLegacy, password, banned, owner] = run(`
-Polestar.Set("groupFinder.enabled", true)
+test('chat filters hide finder notices and membership changes only on finder channels, unless debugging', () => {
+	run(`
 stub.advance(8)
 local ch = GF.Private.Channels.NAME
-local F = GF.Private.ChatFilter.OnChannelNotice
-emit(F(nil, "CHAT_MSG_CHANNEL_NOTICE", "YOU_JOINED", "", "", "5. " .. ch))
-emit(F(nil, "CHAT_MSG_CHANNEL_NOTICE", "YOU_JOINED", "", "", "5. PSGroupFinder"))
-emit(F(nil, "CHAT_MSG_CHANNEL_NOTICE", "WRONG_PASSWORD", "", "", "5. " .. ch))
-emit(F(nil, "CHAT_MSG_CHANNEL_NOTICE_USER", "PLAYER_BANNED", "Mallory", "", "5. " .. ch))
-emit(F(nil, "CHAT_MSG_CHANNEL_NOTICE_USER", "OWNER_CHANGED", "Mallory", "", "5. " .. ch))
+local function hidden(event, ...)
+	for _, filter in ipairs(p.filters[event] or {}) do
+		if filter(nil, event, ...) then return true end
+	end
+	return false
+end
+for event, kinds in pairs({
+	CHAT_MSG_CHANNEL_NOTICE = { "YOU_JOINED", "YOU_LEFT", "WRONG_PASSWORD" },
+	CHAT_MSG_CHANNEL_NOTICE_USER = { "PLAYER_BANNED", "OWNER_CHANGED", "SET_MODERATOR" },
+	CHAT_MSG_CHANNEL_JOIN = { "" },
+	CHAT_MSG_CHANNEL_LEAVE = { "" },
+	CHAT_MSG_CHANNEL_LIST = { "Mallory" },
+}) do
+	for _, kind in ipairs(kinds) do
+		assert(hidden(event, kind, "Mallory", "", "5. " .. ch), event .. " " .. kind)
+		assert(hidden(event, kind, "Mallory", "", "", "", "", 0, 5, ch .. "2"), event)
+		assert(hidden(event, kind, "Mallory", "", "5. PSGroupFinder"), event)
+		assert(not hidden(event, kind, "PSGroupFinder", "", "4. Trade"), event)
+	end
+end
+assert(hidden("CHAT_MSG_CHANNEL_LEAVE_PREVENTED", ch))
+assert(not hidden("CHAT_MSG_CHANNEL_LEAVE_PREVENTED", "Trade"))
+GF.Command("debug")
+assert(not hidden("CHAT_MSG_CHANNEL_NOTICE_USER", "OWNER_CHANGED", "Mallory", "", ch))
+assert(not hidden("CHAT_MSG_CHANNEL_NOTICE", "YOU_JOINED", "", "", ch))
 `);
-	assert.equal(joined, true);
-	assert.equal(joinedLegacy, true);
-	assert.equal(password, false);
-	assert.equal(banned, false);
-	assert.equal(owner, false);
 });
 
 test('Announce speaks only in a channel found by its name: never the finder\'s channel at /1', () => {
@@ -686,7 +697,7 @@ emit(snap())
 stub.advance(8)
 emit(snap())
 emit(g.channels[GF.Private.Channels.NAME])
--- Now leave the finder channel and fill all 10 slots: re-enabling must skip cleanly with one clear message and keep all 10 untouched.
+-- Now leave the finder channel and fill all 10 slots: re-enabling must skip quietly and keep all 10 untouched.
 Polestar.Set("groupFinder.enabled", false)
 g.channels = {}
 for i = 1, 10 do g.channels["Chan" .. i] = i end
@@ -698,7 +709,7 @@ stub.advance(10)
 Polestar.Print = origPrint
 local allTen = true
 for i = 1, 10 do if g.channels["Chan" .. i] ~= i then allTen = false end end
-emit(printed)
+emit(#printed)
 emit(GF.Private.Channels.ChannelId() ~= nil)
 emit(GF.Private.Channels.status.CHANNEL)
 emit(allTen)
@@ -706,8 +717,7 @@ emit(allTen)
 	assert.deepEqual(beforeSlots, [1, 2, 4, 5]);
 	assert.deepEqual(afterSlots, [1, 2, 4, 5], 'existing custom channel slots are never renumbered');
 	assert.equal(gfSlot, 3, 'takes the lowest free slot');
-	assert.equal(fullLines.length, 1, `exactly one clear message, no spam: ${JSON.stringify(fullLines)}`);
-	assert.match(fullLines[0], /all 10 chat channels are full/i);
+	assert.equal(fullLines, 0, 'a full list stays quiet on login');
 	assert.equal(fullJoined, false);
 	assert.equal(fullStatus.state, 'skip');
 	assert.match(fullStatus.code, /10 chat channels are full/i);
@@ -2121,8 +2131,56 @@ function stuck(name, id)
 end
 `;
 
+test('a failed fallback after a kick stays quiet even during an active search', () => {
+	const [first, fallback, joined, lines] = run(`
+stub.advance(8)
+local Ch = GF.Private.Channels
+Polestar.Set("groupFinder.autoRetry", true)
+GF.Search()
+assert(GF.Private.Session.Active())
+${CAPTURE}
+emit(Ch.NAME)
+JoinTemporaryChannel = function() end
+stub.fire("CHAT_MSG_CHANNEL_NOTICE_USER", "PLAYER_KICKED", UnitName("player"), "", Ch.NAME)
+stub.advance(12)
+emit(Ch.NAME)
+emit(Ch.ChannelId() ~= nil)
+emit(#printed)
+`);
+	assert.equal(fallback, `${first}2`);
+	assert.equal(joined, false);
+	assert.equal(lines, 0);
+});
+
+test('failed login, panel and cancelled joins are silent, while Find and Test report a failed join', () => {
+	for (const action of ['login', 'panel', 'stop', 'search', 'test']) {
+		const [lines, attempts] = run(`
+${CAPTURE}
+local attempts = 0
+JoinTemporaryChannel = function() attempts = attempts + 1 end
+local action = "${action}"
+stub.advance(6)
+if action == "panel" then
+	GF.Show()
+elseif action == "stop" then
+	GF.Search()
+	GF.Command("stop")
+elseif action ~= "login" then
+	GF.Command(action)
+end
+stub.advance(10)
+emit(table.concat(printed, "|"))
+emit(attempts)
+`);
+		assert.equal(attempts, 1, action);
+		if (action === 'search') assert.match(lines, /^The finder's channel cannot send[^|]+$/);
+		else if (action === 'test') assert.match(lines, /CHANNEL: not available \(channel not joined\)/);
+		else assert.equal(lines, '', action);
+	}
+});
+
 test('#6576: a greyed-out slot that refuses to drop automatically steps to the next fallback slot, and locks cleanly only when all 8 slots fail', () => {
-	const [first, second, joinedSecond, lockedAfterFailover, allLines, lockedAll] = run(`
+	const [first, second, joinedSecond, lockedAfterFailover, passive, lockedAll, allLines] = run(`
 stub.advance(8)
 ${CAPTURE}
 local Ch = GF.Private.Channels
@@ -2144,14 +2202,19 @@ printed = {}
 for _ = 1, 10 do
 	stub.fire("CHAT_MSG_CHANNEL_NOTICE", "NOT_ALLOWED_IN_CHANNEL", "", "", "5. " .. Ch.NAME)
 end
-emit(printed)
+emit(#printed)
 emit(Ch.Locked())
+stub.advance(11)
+GF.Search()
+GF.Search()
+emit(printed)
 `);
 	assert.notEqual(first, second, 'stuck disabled slot 1 advances to slot 2');
 	assert.equal(second, `${first}2`);
 	assert.equal(joinedSecond, true, 'fallback slot 2 joins cleanly');
 	assert.equal(lockedAfterFailover, false, 'finder is not locked when slot 2 works');
-	assert.equal(allLines.length, 1, `exactly one lock line once all 8 slots fail: ${JSON.stringify(allLines)}`);
+	assert.equal(passive, 0, 'exhausting the slots in the background is silent');
+	assert.equal(allLines.length, 1, 'Find reports the lock once across repeat clicks');
 	assert.match(allLines[0], /does not allow the group finder's channel .* for this character/);
 	assert.equal(lockedAll, true);
 });
@@ -2210,7 +2273,7 @@ emit(#printed)
 });
 
 test('the channel cap is the client\'s own (Forever: 20), and the full message names it', () => {
-	const [slot, lines, status] = run(`
+	const [slot, passive, lines, status] = run(`
 Constants = { ChatFrameConstants = { MaxChatChannels = 20 } }
 Polestar.Set("groupFinder.enabled", false)
 g.channels = {}
@@ -2224,10 +2287,14 @@ g.channels = {}
 for i = 1, 20 do g.channels["Chan" .. i] = i end
 Polestar.Set("groupFinder.enabled", true)
 stub.advance(10)
+stub.fire("CHAT_MSG_CHANNEL_NOTICE", "CHANNELS_FULL", "", "", GF.Private.Channels.NAME)
+emit(#printed)
+GF.Search()
 emit(printed)
 emit(GF.Private.Channels.status.CHANNEL)
 `);
 	assert.equal(slot, 11, 'joins past 10 channels when the client allows 20');
+	assert.equal(passive, 0);
 	assert.equal(lines.length, 1, JSON.stringify(lines));
 	assert.match(lines[0], /all 20 chat channels are full/);
 	assert.equal(status.code, 'all 20 chat channels are full');
@@ -2400,4 +2467,91 @@ emit(leaveCalls == 0)
 `);
 	assert.equal(activeLeft, true, 'active legacy PSGroupFinder channel is cleaned up');
 	assert.equal(disabledUntouched, true, 'stuck disabled legacy PSGroupFinder is not spammed');
+});
+
+test('the Group Finder panel step label follows the client locale while default outbound chat stays in English', () => {
+	const cases = [
+		['deDE', 'Aktueller Schritt: Kobold Camp Cleanup'],
+		['esES', 'Paso actual: Kobold Camp Cleanup'],
+		['esMX', 'Paso actual: Kobold Camp Cleanup'],
+		['frFR', 'Étape actuelle : Kobold Camp Cleanup'],
+		['koKR', '현재 단계: Kobold Camp Cleanup'],
+		['ptBR', 'Etapa atual: Kobold Camp Cleanup'],
+		['ruRU', 'Текущий шаг: Kobold Camp Cleanup'],
+		['trTR', 'Mevcut adım: Kobold Camp Cleanup'],
+		['zhCN', '当前步骤：Kobold Camp Cleanup'],
+		['zhTW', '目前步驟：Kobold Camp Cleanup'],
+	];
+	for (const [loc, wantStep] of cases) {
+		const [panelLabel, announced, defaults, progress, state, search] = runAddon({
+			before: localeLua(loc),
+			stubs: ['stub_world.lua', 'stub_party.lua', 'stub_groupfinder.lua'],
+			addons: ['Polestar'],
+			login: true,
+			script: `${SETUP}
+GetChannelList = function() return 1, "General - Badlands", false end
+GF.Show()
+emit(GF.Private.UI.ForQuest():GetText():gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))
+GF.Announce()
+emit(said("CHANNEL")[1] or false)
+local M, Q = GF.Private.Messages, GF.Private.Quests
+local defaults = {}
+for _, kind in ipairs(M.ORDER) do defaults[kind] = M.Default(kind) end
+emit(defaults)
+Q.PreAccept = function() return true end
+emit(M.Progress(155))
+emit(Polestar.L["not accepted"])
+emit(Polestar.L["Search sent on %s for %d quest(s)."]:format("General", 2))
+`,
+		}).emitted;
+		assert.equal(panelLabel, wantStep, `${loc}: step label`);
+		assert.match(announced, /^LFG .*Kobold Camp Cleanup.*, whisper me!$/, `${loc}: announce stays English`);
+		assert.deepEqual(defaults, {
+			announce: 'LFG {quests}, whisper me!',
+			invite: "Hi! I'm on {quests} too, I've sent you an invite.",
+			ask: "Hi! I'm on {quests} too, could you invite me to your group?",
+			hello: "Hi all! I'm on {progress}.",
+			goodbye: 'Thanks for the group, have fun!',
+		}, `${loc}: outgoing templates`);
+		assert.equal(progress, '(not accepted)', `${loc}: outgoing progress`);
+		assert.notEqual(state, 'not accepted', `${loc}: party box`);
+		assert.ok(search.includes('General') && search.includes('2'), `${loc}: channel and quest count`);
+	}
+});
+
+test('wrapped channel warnings and search updates have room at minimum panel width', () => {
+	const [questBottom, announceTop, warningBottom, statusTop, statusBottom, panelHeight] = runAddon({
+		before: localeLua('frFR'),
+		stubs: ['stub_world.lua', 'stub_party.lua', 'stub_groupfinder.lua'],
+		addons: ['Polestar'],
+		login: true,
+		script: `${SETUP}
+Polestar.Set("groupFinder.panelWidth", 300)
+local ns = GF.Private
+ns.Channels.Broken = function() return true end
+ns.searchedAt = ns.Now()
+ns.Quests.Title = function() return string.rep("Kobold Camp Cleanup ", 4) end
+GF.Show()
+local panel, status = PSGroupFinderPanel, ns.UI.Empty()
+local function top(fs)
+	local _, _, _, _, y = fs:GetPoint(1)
+	return -y
+end
+local quest = ns.UI.ForQuest()
+assert(quest:GetWordWrap() and quest:GetStringHeight() > quest:GetLineHeight())
+emit(top(quest) + quest:GetStringHeight())
+emit(top(ns.UI.AnnounceButton()))
+for _, fs in ipairs({ panel:GetRegions() }) do
+	if fs:IsShown() and fs:GetText() and fs:GetText():find("/polestar finder test", 1, true) then
+		emit(top(fs) + fs:GetStringHeight())
+	end
+end
+emit(top(status))
+emit(top(status) + status:GetStringHeight())
+emit(panel:GetHeight())
+`,
+	}).emitted;
+	assert.ok(questBottom <= announceTop, 'long quest name ends before Announce');
+	assert.ok(warningBottom <= statusTop, 'warning ends before the search update');
+	assert.ok(statusBottom <= panelHeight, 'search update fits inside the panel');
 });

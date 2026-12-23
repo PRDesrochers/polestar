@@ -10,18 +10,20 @@ const GUIDE_KEYS = ['id', 'pack', 'title', 'faction', 'races', 'classes', 'minLe
 // `image` follows note, so a step without one is emitted as before; so does `section`. `via` (a leveling step of
 // places only, a hidden hint on the way to the next step: resolve.js, markVias) and `keep` (one kept as a step, its
 // kind) come after `skipto`, so a step with neither is emitted as before.
-const STEP_KEYS = ['title', 'note', 'image', 'label', 'only', 'when', 'along', 'skipto', 'via', 'keep', 'section', 'goals'];
+const STEP_KEYS = ['title', 'note', 'image', 'label', 'only', 'when', 'along', 'skipto', 'loop', 'via', 'keep', 'section', 'goals'];
 // A step's picture: its path in the pack's addon folder (no extension) and its size in pixels.
 const IMAGE_KEYS = ['file', 'w', 'h'];
 // A step's `when` predicates and a `next` option's (`nextWhen`, format 4), in this key order.
 // `faction`, `standing` and `points` (a `rep` predicate) come last: no other predicate has them.
-const WHEN_KEYS = ['k', 'neg', 'op', 'n', 'frac', 'q', 'item', 'spell', 'name', 'label', 'area', 'node', 'map', 'skillLine', 'minLevel', 'pre', 'preAll', 'closedBy', 'parent', 'faction', 'standing', 'points', 'specs', 'way'];
+const WHEN_KEYS = ['k', 'neg', 'op', 'n', 'frac', 'q', 'item', 'currency', 'spell', 'name', 'label', 'area', 'node', 'map', 'skillLine', 'minLevel', 'pre', 'preAll', 'closedBy', 'parent', 'faction', 'standing', 'points', 'specs', 'way'];
 // Keys only the profession/reputation/exploration/achievement verbs use sit
 // where no other goal has a value, so adding them left older output unchanged.
 // `z` (heights.js) follows y, `node` and `area` (places.js) precede map: a
 // goal without them is emitted as before.
 const GOAL_KEYS = [
 	't', 'class', 'zone', 'spell', 'spellName', 'specs', 'way', 'off', 'faction', 'factionName', 'standing', 'points', 'achievement', 'achievementName', 'criteria',
+	// Spendable currency and current PvP rank (format 14).
+	'currency', 'amount', 'currencyName', 'forItem', 'pvpRank',
 	// `gather` (a `collect … gather`, true or { max, min, rank, skill, skillLine }) follows count: the item's gather way.
 	'quest', 'title', 'target', 'npc', 'npcName', 'object', 'objName', 'item', 'itemName', 'makes', 'count', 'gather', 'oi', 'upto', 'skill', 'skillLine', 'rank', 'rankMax', 'level', 'frac', 'grind', 'money', 'untilSkill', 'yellow', 'grey',
 	'reagents', 'location', 'minLevel', 'qlvl', 'pre', 'preAll', 'closedBy', 'parent', 'preTitles', 'text', 'node', 'area', 'map', 'x', 'y', 'z', 'f', 'r', 'spots', 'spread', 'optional', 'either', 'lure', 'only', 'profLine', 'profName', 'profRank', 'note',
@@ -211,6 +213,7 @@ function stepLines(steps, ind, shared) {
 			else if (sk === 'image') out.push(`${ind}\t\timage = ${inline(sv, IMAGE_KEYS)},`);
 			else if (sk === 'when') out.push(`${ind}\t\twhen = ${list(sv, WHEN_KEYS)},`);
 			// `skipto` (format 5): each jump's label, then its one predicate.
+			else if (sk === 'loop') out.push(`${ind}\t\tloop = ${inline(sv, ['to', 'mode'])},`);
 			else if (sk === 'skipto') out.push(`${ind}\t\tskipto = { ${sv.map((k) => `{ to = ${luaString(k.to)}, when = ${inline(k.when, WHEN_KEYS)} }`).join(', ')} },`);
 			else out.push(`${ind}\t\t${sk} = ${scalar(sv)},`);
 		}
@@ -317,6 +320,7 @@ function guideData(guide) {
 					else if (sk === 'only') s.only = dataInline(sv, ONLY_KEYS);
 					else if (sk === 'image') s.image = dataInline(sv, IMAGE_KEYS);
 					else if (sk === 'when') s.when = dataList(sv, WHEN_KEYS);
+					else if (sk === 'loop') s.loop = dataInline(sv, ['to', 'mode']);
 					else if (sk === 'skipto') s.skipto = sv.map((k) => ({ to: k.to, when: dataInline(k.when, WHEN_KEYS) }));
 					else s[sk] = dataScalar(sv);
 				}

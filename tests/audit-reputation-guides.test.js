@@ -6,6 +6,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { DATA } = require('../tools/lib/paths');
+const { needs } = require('./helpers/data');
 const { loadData } = require('../tools/lib/dsl/data');
 const { parseGuide } = require('../tools/lib/dsl/parse');
 const { resolveGuide } = require('../tools/lib/dsl/resolve');
@@ -152,6 +153,21 @@ test('reputation guides: stale Classic 5-level-below / grey-quest rep penalty ti
 	assert.doesNotMatch(readGuide('timbermaw-hold.guide'), /at level 60 in Classic: 30/);
 	assert.doesNotMatch(readGuide('thorium-brotherhood.guide'), /paid you only 140 at 60/);
 	assert.doesNotMatch(readGuide('nightclaw-druids.guide'), /up to level 18.*from level 22/);
+});
+
+test('Kirin Tor: Starving Arcane keeps its three kill counters and leads past the sewer entrance', {
+	skip: needs('quests.json', 'npcs.json', 'objects.json', 'items.json', 'map-frames.json'),
+}, () => {
+	const { guide, diag } = compileOne('kirin-tor.guide');
+	assert.deepEqual(diag.errors, []);
+	assert.deepEqual(diag.warnings, []);
+	const kills = allGoals(guide).map(({ goal }) => goal).filter((g) => g.t === 'kill' && g.quest === 92457);
+	assert.deepEqual(kills.map((g) => [g.npc, g.oi, g.count]), [[247003, 1, 8], [247001, 2, 8], [246600, 3, 8]]);
+	for (const g of kills.slice(1)) {
+		assert.equal(g.map, 1416);
+		assert.ok(Number.isFinite(g.x) && Number.isFinite(g.y));
+		assert.notDeepEqual([g.x, g.y], [8.5, 59.3]);
+	}
 });
 
 test('reputation guides: actionable no-place goals and lint warnings resolved', { skip }, () => {

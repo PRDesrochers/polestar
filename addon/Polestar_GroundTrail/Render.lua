@@ -727,7 +727,8 @@ local function trackAir(elapsed)
 	local key = jumpKeyDown()
 	air.keys = key ~= nil
 	if key then air.keyAt = clock end
-	if call(IsFalling, "player") == true then
+	local falling = call(IsFalling, "player")
+	if not secret(falling) and falling == true then
 		if not air.since then
 			air.since = clock - elapsed / 2
 			air.jump = not air.keys or (air.keyAt ~= nil and clock - air.keyAt <= JUMP_KEY)
@@ -1520,7 +1521,8 @@ end
 local function readsAllowed(path, dist, along)
 	-- path.left: what is left of the route itself, where the path is only a sampled stretch of it (Terrain.Strip).
 	if path.kind ~= "walk" or not dist or dist > 25 or (path.left or path.total - along) < 10 then return false end
-	if UnitOnTaxi and UnitOnTaxi("player") then return false end
+	local C = ns.Compat
+	if C and C.IsOnTaxi and C.IsOnTaxi() then return false end
 	-- Polestar reads the floor only from its arrow's updates (Walk.Aim from
 	-- Nav.Sample): not with its arrow off or handed to TomTom's.
 	if setting("nav.navRouting") == false or setting("nav.arrow") == false then return false end
@@ -1586,7 +1588,8 @@ end
 local function evaluateSight(path, px, py, along, maxLen, cam)
 	local fl = heights.floor
 	if not fl then return nil, true end
-	local eyeIndoor = IsIndoors and IsIndoors() and true or false
+	local C = ns.Compat
+	local eyeIndoor = C and C.IsIndoors and C.IsIndoors()
 	local ox, oy, oz, bx, by = px, py, fl + EYE, nil, nil
 	if cam then ox, oy, oz, bx, by = px + cam.x, py + cam.y, fl + cam.z, px, py end
 	local visible, blockedAt = 0, nil
@@ -2948,7 +2951,7 @@ function Render.Probe()
 	end
 	return {
 		zoom = GetCameraZoom and GetCameraZoom(),
-		indoors = IsIndoors and IsIndoors() and true or false,
+		indoors = C and C.IsIndoors and C.IsIndoors(),
 		navDistance = N and markerRead(N.GetDistance),
 		flat = camState.d2, height = camState.dz, yaw = camState.yaw, pitch = camState.pitch,
 		tilt = camState.lost and "lost" or camState.pinnedAt ~= nil and camState.pinnedAt == lastDraw and "read from the pinned marker"
@@ -3154,11 +3157,12 @@ drawGround = function()
 	local db = NS.db
 	if not Render.Settled() or not db or not db.enabled or competing() then pauseCameraTracking(); dropFades(); finish(gr,0); return end
 	local width,height=gr:GetWidth() or 0,gr:GetHeight() or 0
-	local onTaxi=UnitOnTaxi and UnitOnTaxi("player")
+	local C = ns.Compat
+	local onTaxi = C and C.IsOnTaxi and C.IsOnTaxi()
 	local ax,ay,d
 	why=nil
 	if onTaxi then why="on a flight" elseif width>0 and height>0 then ax,ay,d=marker(width,height) end
-	if not db.groundIndoors and IsIndoors and IsIndoors() then why="indoors"; pauseCameraTracking(); dropFades(); finish(gr,0); return end
+	if not db.groundIndoors and C and C.IsIndoors and C.IsIndoors() then why="indoors"; pauseCameraTracking(); dropFades(); finish(gr,0); return end
 	local used, ribUsed, chevUsed = 0, 0, 0
 	if not onTaxi and width>0 and height>0 then
 		local markerWhy=why; why=nil

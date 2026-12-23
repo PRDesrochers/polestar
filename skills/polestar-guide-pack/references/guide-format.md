@@ -95,6 +95,8 @@ otherwise, the place modifiers `@x,y`, `map`, `r`, `era` / `live`.
 | `vendor nearest` / `vendor <npc>` | Sell and repair; done when the merchant's window opens in the step. Beside other goals it never holds the step (Polestar 0.3.5); alone in a step it waits for the window | `npc`, `gossip` |
 | `level <N>` | Reach level N, grinding if need be; `level 12.5` is halfway through 12, `level 12+2500` 2500 XP into it (whole percent; the pack then needs Polestar 0.2.6) | `grind`, no place modifiers |
 | `money <amount>` | Hold that much money (`1g50s`, `7s`, `25c` or copper); stays done for the rest of the step (Polestar 0.3.0) | no place modifiers, no `group` |
+| `currency <id> <amount> "<Name>"` | Hold that much of a spendable currency (`currency 1792 7000 "Honor Points"`); spending it reopens the goal until the route passes the step or, with `for item`, the item is owned. Unreadable, the player ticks it (pack format 14) | `for item <id>`, no place modifiers, no `group` |
+| `pvprank <rank>` | Reach PvP rank 1-14; the row shows Rank Points toward the next rank, which never hold the goal. Unreadable, the player ticks it (pack format 14) | no place modifiers, no `group` |
 | `task "<text>"` | Something Polestar cannot see; the player ticks it, and it holds the step until then unless `optional` (Polestar 0.3.0). With modifiers, quote the text | no `"text"`, no `group` |
 | `note <text>` | A line of information; never holds the step. With `only`, quote the text | no `"text"`, no `group`, no `either` |
 | `skill <Profession> <N>` | Reach skill N (`"First Aid"` quoted). With `nearest`, the step's `goto` points (two or more) are the places to do it and the arrow takes the nearest | `nearest` |
@@ -149,6 +151,7 @@ After the arguments, in any order.
 | `xp <N>` / `money <amount>` | On `turnin`: what it pays (`money 1g50s`) |
 | `direct` | On `turnin`: handed in from the giver's window with no `accept`, so it needs none. The quest never enters the log: get what it asks for with a plain `buy` or `collect` |
 | `gossip <id>` | On `talk`, `vendor` and `train`: the gossip option (the client's `gossipOptionID`) Polestar picks at that NPC on this step |
+| `for item <id>` | On `currency`: the goal stays done once that item is in the bags, bank or worn, even after the currency is spent (pack format 14) |
 
 ## Conditions
 
@@ -172,7 +175,8 @@ first, so `!dungeon "<Name>"` is the solo route), `done <label>` (the labelled
 step was completed, not skipped or jumped over; not on a `next` line),
 `skill <Profession> <N>` (the profession's rank is N or more; not learned is
 0), `cooldown item <item>` / `cooldown spell <spell>` (on cooldown, the global
-cooldown aside), `group <quest>` (the player chose to do that group quest;
+cooldown aside), `party [N]` (at least N party members including the player,
+2 to 5, default 2. `!party` holds alone or in a raid), `group <quest>` (the player chose to do that group quest;
 unanswered, the route waits and asks; on the accept step, `!group` for a solo
 way; not on `next` or `skipto`), `knows <spell>` (the character knows the
 spell; `!knows` for the step that trains it), `taxi "<Flight point>"` (the
@@ -184,8 +188,11 @@ that aura), `equipped <item>` (the character wears the item), `indoors` (in a
 cave, a mine or a building), `spec <spell>` (the character knows that
 profession specialisation, or picked it on a `spec` goal's row), `way <key>` (the
 player picked that way of the guide's choice; never stored as the route passes, so a
-switch takes effect); `!` in front of any but
-`level` and `money` turns it around. Once the route has passed the step, the
+switch takes effect), `currency <id> >= <amount>` (also `<`, `<=`, `>`; the
+readable balance of that currency), `pvprank>=<rank>` (also `<`, `<=`, `>`;
+the readable current PvP rank, 0-14; an unreadable currency or rank never
+holds); `!` in front of any but `level`, `money`, `currency` and `pvprank`
+turns it around. Once the route has passed the step, the
 outcome stays. A pack with `when` (on a step or a `next` line), `along` or
 `label` needs Polestar 0.2.6; with `money`, `task`, `enter`, `cast`, `abandon`, `destroy` or `die` goals, a `when money`,
 `when dungeon`, `when upgrade`, `when done`, `when skill`, `when cooldown`,
@@ -194,7 +201,8 @@ a `when taxi` predicate, Polestar 0.4.0; with `either`, `upto`, a `buff`,
 `deposit` or `equip` goal, points on a `rep` goal, or a `when rep`, `when
 buff`, `when equipped` or `when indoors` predicate, Polestar 0.4.1; with a
 `spec` goal, a `when spec` predicate or `goto … nearest`, Polestar 0.4.4; with a
-`way` goal or a `when way` predicate, Polestar 0.4.5.
+`way` goal or a `when way` predicate, Polestar 0.4.5; with a `currency` or
+`pvprank` goal or a `when party`, `when currency` or `when pvprank` predicate, Polestar 0.5.2 (pack format 14).
 
 ## How guides read (Polestar 0.4.4)
 

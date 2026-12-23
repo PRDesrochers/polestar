@@ -77,10 +77,9 @@ function eliteTip(target) {
 	return `in a Leveling guide put the goal in a step with \`when group <quest>\` (the player chooses it), not optional there, or make it \`optional\` in a step for everyone, with the tip "${target} is elite: grouping up is advised."`;
 }
 
-// A step the route takes only for a player who chose the group way: a group
-// quest (`when group <quest>`, not `!group`) or a dungeon run (`when dungeon`).
+// A step the solo route omits: a group quest, a dungeon or a party-only step.
 function groupStep(step) {
-	return (step.when || []).some((p) => (p.k === 'group' || p.k === 'dungeon') && !p.neg);
+	return (step.when || []).some((p) => (p.k === 'group' || p.k === 'dungeon' || p.k === 'party') && !p.neg);
 }
 
 // A step that applies only while the player carries the goal's quest (`when
@@ -623,7 +622,7 @@ function validateGuides(guides, data, diag) {
 	// An abandon ends the quest for the guide like a turn-in, but leaves it neither in the log nor done.
 	const QUEST_ENDS = new Set(['accept', 'turnin', 'abandon']);
 	const closes = (goal) => goal.t === 'turnin' || goal.t === 'abandon';
-	const HARD_CLOSE_GATES = new Set(['rep', 'group', 'dungeon']);
+	const HARD_CLOSE_GATES = new Set(['rep', 'group', 'dungeon', 'party']);
 	const hardGatesOf = (step) => new Set((step.when || []).filter((w) => !w.neg && HARD_CLOSE_GATES.has(w.k)).map((w) => w.k));
 	const whenCompleteOf = (step, q) => (step.when || []).some((w) => !w.neg && w.k === 'complete' && [].concat(w.q).map(Number).includes(q));
 	const questGoalMemo = new Map();
@@ -713,7 +712,7 @@ function validateGuides(guides, data, diag) {
 		return out;
 	};
 	// Characters strongly closed by goal t: excludes optional closes, closes behind a harder
-	// `when rep`/`group`/`dungeon` gate the accept did not share, and `when complete Q`
+	// `when rep`/`group`/`dungeon`/`party` gate the accept did not share, and `when complete Q`
 	// turn-ins for characters whose only written objectives for Q are `optional`.
 	const strongCloseChars = (t, q, aGates, optOnlyChars) => {
 		if (!closes(t.goal) || t.goal.quest !== q) return null;
@@ -1009,7 +1008,7 @@ function validateGuides(guides, data, diag) {
 			}
 
 			// Mandatory solo accepts in leveling guides closed ONLY by an `optional` turn-in,
-			// a `when complete` turn-in backed by `optional`-only objectives, or a `when rep`/`group`/`dungeon`
+			// a `when complete` turn-in backed by `optional`-only objectives, or a `when rep`/`group`/`dungeon`/`party`
 			// gate the accept did not share: semi-orphans that stick in a normal follower's log.
 			if ((g.category && g.category !== 'Leveling') || groupStep(a.step)) return;
 			const aGates = hardGatesOf(a.step);
@@ -1059,7 +1058,7 @@ function validateGuides(guides, data, diag) {
 				desc.some((h) => questGoals(h).some((t) => t.goal.t === 'turnin' && t.goal.quest === q && !t.goal.optional && !t.step.optional && whenCompleteOf(t.step, q) && meets(t.chars, semiLeft)));
 			const reason = meets(optOnlyChars, semiLeft) && hasWhenCompleteTurnin
 				? 'its only downstream turn-in is `when complete` backed by `optional`-only objectives'
-				: 'its only downstream turn-in is `optional` or behind a `when rep`/`group`/`dungeon` gate the accept does not share';
+				: 'its only downstream turn-in is `optional` or behind a `when rep`/`group`/`dungeon`/`party` gate the accept does not share';
 			houseRule(diag, g)(
 				file,
 				a.goal._line,

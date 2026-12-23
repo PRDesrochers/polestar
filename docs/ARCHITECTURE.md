@@ -33,10 +33,12 @@ one into the other. The addons:
 | `Polestar_<locale>` (`addon/Polestar_deDE/` … `zhTW/`) | The language folder of one client language: Polestar's interface strings (`Interface.lua`, for `Polestar.L`; translators and `forge i18n sync`), our guides' texts (`Texts.lua`, for `Polestar.GuideTexts`), the quest, NPC, object and item names (`Names.lua`, for `Polestar.Names`) and the walking maps' subzone names (`Subzones.lua`, `Polestar.Names`' kind `subzone`, for the arrow's floor by subzone); loaded on demand by `Core/Locale.lua`, only the client's own, never in English. It replaced `Polestar_Guides_<locale>` and `Polestar_Names_<locale>` in 0.3.0 | `forge guide compile` (`Texts.lua`), `forge data names` (`Names.lua`, from the client's tables, the names the client showed players (`data/i18n/names-observed`), DingDB (pinned) and pfQuest) and `forge data subzones` (`Subzones.lua`, from the client's WMOAreaTable and AreaTable at the client build the data is built from); each writes the one TOC alike (`forge_guide::toc::language_toc`) and leaves the others' files alone | yes (generated) | yes |
 | `Polestar_QuestDB` (`addon/Polestar_QuestDB/`) | The quest database behind quest markers and tooltips; loaded on demand | `forge data questdb` | no (local, gitignored) | yes, when built |
 | `Polestar_Codex` (`addon/Polestar_Codex/`) | Lookup's Codex, and the Dungeons and Rares data; loaded on demand | `forge data codex`, from release-safe inputs (`--local-extras` builds a local-only one) | no (generated, gitignored) | yes, always: `pack` fails without it |
-| `Polestar_Nav` (`addon/Polestar_Nav/`) | Polestar's walking router (started from Shortest Path Forever v1.16.0 by Cillian Berragan, GPL-3.0-or-later; Polestar's since 2026-10-16) with the walking maps of Eastern Kingdoms, Kalimdor and Zephras Isle (maps format 5: Leffe's navigation maps, his surfaces, graph, jumps and drops, with our area names and chokepoints; format 3 from our grid when packed without `--leffe`) and the walk's chokepoints, for the arrow's walking routes; loaded on demand at login, never while an installed Shortest Path Forever guides (the target handed to it, or a journey of its own running; Nav, "In-game walking routes (Polestar_Nav)", "Hand-off to Shortest Path Forever") | the router hand-written (`Routing/`); `forge nav pack --leffe` (the maps, `PACK.json`, from Leffe's navigation maps, the navigation grid and the ground layers) | yes | yes, always |
+| `Polestar_Nav` (`addon/Polestar_Nav/`) | Polestar's walking router (started from Shortest Path Forever v1.16.0 by Cillian Berragan, GPL-3.0-or-later; Polestar's since 2026-10-16) with the walking maps of Eastern Kingdoms, Kalimdor and Zephras Isle (maps format 5: Leffe's navigation maps, his surfaces, graph, jumps and drops, with our area names and chokepoints; format 3 from our grid when packed without `--leffe`) and the walk's chokepoints, for the arrow's walking routes; loaded on demand at login, unless Polestar hands off to Shortest Path Forever or yields to its journey (Nav, "In-game walking routes (Polestar_Nav)", "Hand-off to Shortest Path Forever") | the router hand-written (`Routing/`); `forge nav pack --leffe` (the maps, `PACK.json`, from Leffe's navigation maps, the navigation grid and the ground layers) | yes | yes, always |
 | `Polestar_Nav_EK`, `Polestar_Nav_Kalimdor` (`addon/Polestar_Nav_EK/`, `addon/Polestar_Nav_Kalimdor/`) | The map parts of each continent's walking maps when they are Leffe's (maps format 5; their metadata stays in Polestar_Nav); loaded on demand by Polestar_Nav's router the first time it searches that continent (Polestar searches only the player's continent and those already loaded), never in combat ("Leffe's navigation maps in game") | `forge nav pack --leffe` | yes | yes, when written |
 | `Polestar_Travel` (`addon/Polestar_Travel/`) | Zone crossings for the travel planner, from an optional local crossings file; loaded with Polestar | `travel build` | no (local, gitignored) | no, never packaged (Nav, "Travel planner and zone crossings") |
-| `Polestar_Options` (`addon/Polestar_Options/`) | The settings window, its Look pages and previews, the Profiles page and profile strings, Move frames; loaded on demand the first time the settings open (`UI/OptionsLoader.lua` is its door in the core) | hand-written | yes | yes |
+| `Polestar_Options` (`addon/Polestar_Options/`) | The settings window, its Look pages and previews, the Profiles page and profile strings and the frame registry; loaded on demand the first time the settings open (`UI/OptionsLoader.lua` is its door in the core) | hand-written | yes | yes |
+| `Polestar_Movers` (`addon/Polestar_Movers/`) | The frame editor, loaded after Settings on the first move or reset | hand-written | yes | yes |
+| `Polestar_Lookup` (`addon/Polestar_Lookup/`) | The hub's Lookup window; loaded on demand the first time Lookup opens (`UI/Lookup.lua` is its door in the core and keeps the guide menu's Codex rows before then) | hand-written | yes | yes |
 | `Polestar_FreeMode` (`addon/Polestar_FreeMode/`) | The quest-log modes: Free mode (`Free.lua`, #3701) and the finished-quest guide's planner (`Route.lua`, `Handins.lua`, #2486). Opening or restoring either guide loads it; the core keeps their doors (`Lookup/Free.lua`, `Lookup/Handins.lua`) and the guide menu's count of ready quests. | hand-written | yes | yes |
 | `Polestar_GroundTrail` (`addon/Polestar_GroundTrail/`) | The ground trail (#705): its camera math (`Math.lua`), heights and line of sight from the walking maps (`Terrain.lua`), the painter (`Render.lua`) and its introduction (`Intro.lua`). Loaded when the trail is on at login or is turned on, or its introduction is asked for, never in combat; the core keeps its door (`Nav/WorldTrail.lua`: the settings, the looks, `/polestar trail`), so with the trail off none of it is in memory and it has no frame or event. | hand-written | yes | yes |
 | `Polestar_Language` (`addon/Polestar_Language/`) | The Language setting's early copy, `PolestarLanguageEarly`: loads before Polestar, so Polestar's files load in the chosen language (Localisation, "The Language setting"). | hand-written | yes | yes |
@@ -171,7 +173,8 @@ Messages:
 | `NAMES_LOADED` | — | Names, when the names pack loads after a refusal in combat (the quest tracker reads its names again) |
 | `NAME_LEARNED` | kind ("npc" \| "object"), id | Names, when a name learned in play is new or changed (the Codex, Dungeons and ItemDB caches drop their copy) |
 | `STEP_SKIPPED` | fromStep, toStep or nil, `{ { quest, title, reason, text }, ... }` | Engine, active tab, just before `STEP_CHANGED` (or `STEP_UPDATED`): the live step, or the step the player looks at as it follows forward, moved past a step whose open quest goals became unavailable (reasons as in "Unavailable quests"); while the player looks at another step the notice waits and fires once they are back on the live step, toStep being it |
-| `PLAYER_SKIPPED_STEP` | guideId, stepIndex | Engine, after `Skip()` (the window, the menu, `/polestar skip`): the guide window offers the undo |
+| `PLAYER_SKIPPED_STEP` | guideId, stepIndex | Engine, after a successful `Skip()` or `SkipUpTo()`. The guide window reads the pending Undo offer. |
+| `STEP_UNDO_CHANGED` | — | Engine, when a step-skip Undo is used, expires, or is cleared by reopening the step or resetting progress |
 | `PLAYER_CHOSE_STEP` | guideId, stepIndex | Engine, after `Goto(i)` (a click on a step in the list) leaves the view on another step than the live one: Free mode pins that step's quest |
 | `PLAYER_SKIPPED_QUEST` | questID, title or nil, ownUndo or nil | Engine, after `SkipQuest(questID)` (a quest's line, right-clicked): the guide window offers the undo; not with `ownUndo` (`SkipQuest(questID, true, true)`: the hand-in trip's "Left out: …" carries it) |
 | `PLAYER_UNSKIPPED_QUEST` | questID | Engine, after `SkipQuest(questID, false)` (a quest's line, the banner's Undo, the step list's Unskip it): the open step list redraws |
@@ -1374,7 +1377,8 @@ Polestar.RegisterGuideTexts(locale, packId, { pack = {...}, guides = { [id] = {.
 
 ### Polestar.API — calls other addons build on
 
-`Core/API.lua` holds `Polestar.API.version` (1) and `API.ReplaceSteps`.
+`Core/API.lua` holds `Polestar.API.version` (1), `API.ReplaceSteps`,
+`API.GetProgressSnapshot`, `API.IsItemNeeded` and `API.PaintBagButton`.
 [docs/API.md](API.md) lists every call another addon may rely on, with its
 arguments, returns and messages, and the version rule; most of them live in
 their modules (`Lookup.RegisterPlanner`, `Lookup.BuildGuide`,
@@ -1382,6 +1386,21 @@ their modules (`Lookup.RegisterPlanner`, `Lookup.BuildGuide`,
 forge-addontest's `api.rs` pins that page (it loads Core and Lookup only, so
 none of the calls may need the guide window): a change that breaks one of
 them raises the version and says so on that page and in the changelog.
+
+`API.GetProgressSnapshot()` reads the active tab without opening a window.
+At the end of an evaluation, `Core/Engine.lua` records which guide, steps,
+character and account settled. The first reader builds a small table of
+scalar fields from the live step, the viewed step if different, and up to
+three following steps. Each reader gets a separate deep copy. The snapshot
+has its own `schemaVersion` (1). No reader means no snapshot allocation.
+
+The read uses the engine's goal and step rules with temporary working
+tables. `Compat.Untracked` keeps those reads out of the engine's event and
+bag watches. A cold index, a check that would change navigation or start a
+timer, or a work limit can cut the preview short. The API reports that
+explicitly and keeps the steps already confirmed. During dispatch or while
+an evaluation is pending it returns `not_ready`. The limits and return
+fields are in [the snapshot contract](API.md#read-the-active-guides-progress).
 
 ### Compat — the client's game data goes through here
 
@@ -1618,6 +1637,7 @@ Polestar.Hooks.UnitLines(owner, fn(tooltip, unit))               -- GameTooltip
 Polestar.Hooks.ObjectLines(owner, fn(tooltip, objectID, name))   -- GameTooltip; either may be nil
 Polestar.Hooks.QuestRows(owner, fn(tooltip, kind, id, name, row, rowType, data) -> true)  -- the client's own quest rows on a unit or object tooltip, each before it is drawn; true leaves it out
 Polestar.Hooks.PinLines(owner, fn(tooltip, layer, pin))          -- a map pin's tooltip (world map, minimap), after the pin's own lines; layer the Pins.SetLayer name (stable fields below)
+Polestar.Hooks.TrainerLines(owner, fn(tooltip, link, itemID))   -- GameTooltip on a trainer's recipe: the item it makes (GetTrainerServiceItemLink); none for a rank
 Polestar.Hooks.ItemClick(owner, fn(link, itemID))                -- modified clicks on chat links, bag and loot items
 Polestar.Hooks.AddLine(tooltip, left, right?, r, g, b, rr, rg, rb)
 
@@ -2018,14 +2038,21 @@ Polestar.Engine.SetGuide(id)                -- persists CharState().guide, recom
 Polestar.Engine.ReplaceSteps(id, steps) -> true | false, reason   -- Polestar.API.ReplaceSteps: the guide takes `steps` in place, in its tab; done steps before the live step that the list leaves out stay in front (Own.stepsKept); ticks, skips, `when` outcomes and the view go with their steps by step key (Own.remap with the old steps' goals); the live step is found again, not placed afresh; GUIDE_CHANGED once while its tab is active
 Polestar.Engine.GetStepIndex() -> i | nil
 Polestar.Engine.GetStepCount() -> n
+Polestar.Engine.IsStepSkipped(i) -> bool  -- the saved skip of step i in the loaded guide, also used by GetStepView
 Polestar.Engine.GetStepView(i, shared?) -> view | nil   -- built afresh; shared = true for a reader that never writes into the view: one view per step for every such reader of the same moment (the same frame and ns.Moment(): no timer, script, game event or message since, no Engine.RequestUpdate; the same evaluation and guide). QoL.CurrentStep, the map layers, the quest log's room, Gossip, Up next, the hand-off and party share it; the guide window, which keeps its view, does not. Every view of one such moment, shared or not, works each quest's prerequisite chain out once (Own.momentComing, #2827: a reader of every step, the step list or the route plan, followed each chain again from every step); the Engine's own evaluations and tries ask afresh
 Polestar.Engine.GetSection(i) -> { index, title, skill, skillLine, from, to, rank, state } | nil   -- the skill range step i of a profession guide is under (GUIDE_FORMAT.md, "Sections"): title "First Aid 1-40" (the client's profession name), state "done" (the player's skill reached `to`), "current" (the first range it has not) or "ahead"; the view's `section`. The steps of a done range are done unless one trains a rank the player lacks, and a range's counted collect/buy goals ask for their count less what its `craft … until` goals would have used from `from` to the skill (Own.needOf)
-Polestar.Engine.Next() / Prev() / Goto(i)    -- look at another step; changes nothing (Goto un-skips its target)
-Polestar.Engine.Skip() -> stepIndex         -- skip the step shown, saved; fires PLAYER_SKIPPED_STEP
+Polestar.Engine.Next() / Prev() / Goto(i)    -- look at another step. Goto also reopens a saved skip at its target.
+Polestar.Engine.Skip() -> stepIndex | nil   -- save a skip for the step shown and fire PLAYER_SKIPPED_STEP after evaluation
 Polestar.Engine.SkipWarning() -> { level, you } | nil   -- the step shown grinds to a level and skipping it leaves the player more than a level under the quests after it (#4948): the window asks before it skips
-Polestar.Engine.Unskip(i) -> bool           -- undo a skip
-Polestar.Engine.SkipUpTo(i) -> n             -- party sync accepted: skip the open steps from the live one up to i (ticks, skips kept); one undo of the first takes all back
+Polestar.Engine.Unskip(i) -> bool           -- reopen a saved skip and restore its recorded consequences
+Polestar.Engine.SkipUpTo(i, keep?) -> n     -- skip open work from the live step up to but excluding i, honoring keep(step). Count each skipped step once and record a batch Undo if no offer is pending.
+Polestar.Engine.GetSkipUndo() -> guideId, stepIndex, title, stepNumber | nil  -- first outstanding step or batch skip, visible in its guide or automatic successor
+Polestar.Engine.UndoSkip() -> bool          -- restore guide progress from before the banner's skip
+Polestar.Engine.DismissSkipUndo() -> bool   -- dismiss the active Undo offer
 Polestar.Engine.GetLiveStep() -> i | nil    -- the first open step, whatever step is shown
+Polestar.Engine.IsReplayingStep(i) -> bool  -- i is the cursor of the active labeled-loop replay
+Polestar.Engine.CanContinueRoute() -> bool  -- the live step is inside a labeled loop that can be left, including its first pass
+Polestar.Engine.ContinueRoute() -> bool     -- leave that loop immediately and evaluate the rest of the guide
 Polestar.Engine.LevelTarget(level?) -> N, stepIndex, frac | nil   -- the first `level N` goal from the step shown for this character (step `only`/`when`, goal `only`; skips left out) with N above `level` (default: the character's), or a point inside that level (`frac`) not reached yet; QoL's XP bar mark
 Polestar.Engine.KeptItems() -> { [itemID] = stepIndex }   -- items the active guide still needs in the bags (see "Items kept for later"); built once per evaluation, read only
 Polestar.Engine.StartGate(id) -> gate | nil -- a Class guide this character cannot start yet: { level } or { pre, preTitle }, with giver, map (see "Not yet available")
@@ -2170,8 +2197,11 @@ Polestar.Engine.StepHiddenFor(step, who?) -> bool  -- no step of its own for who
 - **Race names.** `"Scourge"` and `"Undead"` are the same race everywhere a race is
   compared (Forever's client name is unconfirmed).
 - **Context-aware Suggest.** `Guides.Suggestions()` orders the leveling guides
-  that fit faction/race/class and level: the one whose zone is the player's
-  current zone first, then the nearest by travel, then (0.4.0) one whose
+  that fit faction/race/class and level: first by how much of the guide's
+  quests the character has turned in or holds (#86, `Engine.ProgressOf`, as a
+  share of its route; a guide with every quest turned in is left out unless
+  nothing else fits), then the one whose zone is the player's
+  current zone, then the nearest by travel, then (0.4.0) one whose
   quest XP mostly follows on from an earlier guide the character has not
   done last (`Engine.FreshFor`); ties keep the race's own chain. `Suggest()`
   is its first. The hub's Home lists all of them under "Suggested for you",
@@ -4090,6 +4120,21 @@ holds at its opening, see "Not yet available"):
   Stranglethorn's flight to Darkshire, Feralas' zeppelin, Darkshore's boat).
   The judge's Rust engine (forge-judge `place`, `anchor_step`,
   `leads_to_done`) mirrors it.
+- Skipped earlier (#86). The high-water mark is `anchorStep` with
+  `turnedOnly`: a hand-in done or objective progress, never an accept alone,
+  so a carried breadcrumb cannot throw the player ahead. When at least
+  `Own.EARLIER_SHARE` (half) of the route's quests before it are done or in
+  the log, the open accepts before it that the character can take now (not
+  grey for them, not closed, not left out by the catch-up, not on a step the
+  player skipped) are passed: saved per character and guide by quest id
+  (`CharState().earlier`: `true` listed, `"dismissed"`, `"taken"`), and put
+  in `Own.leftOut` beside the catch-up's (`Own.applyEarlier`), so their
+  hand-ins and objectives drop out until the player takes the quest. The
+  guide window lists them ("N quests you skipped earlier",
+  `Engine.SkippedEarlier`): a click takes one back into the route
+  (`Engine.TakeEarlier`), the × dismisses it (`Engine.DismissEarlier`).
+  Restoring tabs keeps existing choices. Reset everything clears them and
+  opens the first available quest. The Rust judge mirrors the history pass.
 - Before the start (with no start: before the last quest progress), a step
   passes when every open goal is an accept the character cannot take yet
   (level, prerequisite; marked unavailable for the session, so it comes back
@@ -4187,17 +4232,18 @@ A pack update that changes a guide's shape matches the old and new steps by
 `stepKeys` (longest common run of equal step hashes) and moves ticks, skips
 and the saved view with them; saves from before step keys existed lose them.
 
-Navigation: `Next`, `Prev` and `Goto` only change the step on screen (the
-pin); `Skip` is the only way to skip a step (saved, undone by `Unskip`;
-`Goto` to a skipped step un-skips it). A skip moves the live step past more
-steps than the one skipped, and the route stores what it finds there (their
-`when` outcomes, `skipto` jumps); the skip records those, and the feeder
-quests it left out (`feedSkips`), in `CharState().skipStored[guideId][step]`,
-and its undo (`Unskip`, `Goto`) takes them back with it, so a step passed at
-level 19 for `when level>=20` comes back at 20 once the skip is undone
-(`Own.skipStore`, `Own.skipRestore`; a step the player keeps meanwhile,
-`Own.keep`, stays). A step the route passed because its `when` failed is
-saved as skipped too, with the route's mark beside it
+`Next`, `Prev` and `Goto` change the step on screen (the pin).
+`Unskip` or `Goto` to a saved skip reopens it and can move an active replay
+cursor back to the step. A skip on the ordinary route or a party-sync batch
+can also record new `when` outcomes, `skipto` jumps, and feeder quests left
+out (`feedSkips`) in `CharState().skipStored[guideId][step]`. `Unskip` and
+`Goto` take back the consequences still attached to the reopened skip
+(`Own.skipStore`, `Own.skipRestore`). For example, a step passed at level 19
+for `when level>=20` comes back at 20 once the skip is undone. Reopening,
+independently skipping, or resetting a step detaches it from earlier skip
+records. The same applies when the player keeps a step (`Own.keep`). A step
+the route passed because its `when` failed is saved as skipped too, with the
+route's mark beside it
 (`CharState().whenPassed[guideId][step]`, set by `Own.latchWhen` and
 `Own.settlePending`, dropped by the player's skips and unskips; #4158): the
 step list says "Not for you" and why, with no Unskip (one whose condition
@@ -4210,6 +4256,32 @@ step up to it, ahead of it to the next open step, latching the step's
 transient goals). `Prev` and `Next` walk the same applicable steps, done,
 skipped or open. NPC interactions count for the live step too while another
 step is shown.
+
+The first skip or party-sync batch opens a 20-second Undo offer. Later skips
+in the same guide or its automatic successor leave that rollback point in place.
+Skipping in an unrelated tab replaces the offer. Undo restores
+the source guide's saved progress and live route position from before the
+recorded skip or batch, then evaluates the route against current game progress.
+The window shows the skipped step recorded by the offer if it still applies
+and can be shown. For a batch, this can differ from the step the player was
+browsing before accepting sync. The record lives in the session and survives
+lap rollover, Continue route and automatic handoff. At a handoff Undo returns
+to the source guide and keeps the successor's progress. Direct unskip
+preserves unrelated progress.
+
+Labeled loops keep their active label, mode, replay cursor, visit state,
+current-lap skips and exited labels per character and guide in
+`CharState().routeLoopRuns`. `Skip()` at the replay cursor saves the step's
+skip, marks it skipped for the current lap, and advances the cursor directly.
+Reset clears the range's saved check-offs, skips, and wait countdowns on
+rollover. Keep retains those marks and waits and can revisit completed or
+previously skipped destinations on later laps. If a replay lap finds no work
+or destination, the guide continues past the loop. Legacy whole-guide loops
+clear their marks and countdowns on rollover.
+Ordinary arrivals and replay visits share the eligibility rules for a goto,
+including alternate candidates and qualifying indoor entrances. A point
+with a height and a named area uses the point's arrival check. Measured
+vertical movement between floors can release a lap's stationary guard.
 
 Reset guide progress (`Engine.ResetProgress`) clears the guide's check-offs,
 skips, kept `when` steps, skip records, update passes and recorded end, then
@@ -4691,7 +4763,7 @@ Polestar.Nav.Trip() -> { target, name, label, ends, inside } | nil   -- the trip
 Polestar.Nav.EndTrip(arrived) -> ok                    -- back to the guide: the trip's target lets go
 Polestar.Nav.BackToGuide() -> ok                       -- any point picked by hand lets go (a trip as EndTrip); false on the guide's own
 Polestar.Nav.MoveTarget(target, map, x, y) -> ok       -- a point of your own that moves (a party member): the same target, its arrival kept (one chime)
-Polestar.Nav.Hold(map, x, y, label, f, z) -> target | nil  -- the arrow held there over every other target until Unhold (the death helper); z: the floor's height there, optional
+Polestar.Nav.Hold(map, x, y, label, f, z, reachedRadius) -> target | nil  -- hold the arrow over every other target until Unhold. Optional floor z. For a point already in reach, reachedRadius (yards) suspends routing until replaced.
 Polestar.Nav.Unhold()
 Polestar.Nav.IsHeld() -> bool
 Polestar.Nav.GetTarget() -> waypoint | nil
@@ -4816,7 +4888,15 @@ while the step is still the one it was picked on, as an override always is).
 While held, `Nav.HiddenWithGuide()` is false. The corpse is held with the
 height of the floor the character died on (`Walk.Floor` at `PLAYER_DEAD`,
 kept as `QoL.State().diedAt` while it is within 10 yd of the corpse), so the
-walk back ends on it: a corpse in a cave, not the ground above it.
+walk back ends on it: a corpse in a cave, not the ground above it. Within
+about 40 yards of an outdoor corpse, the arrow rests as arrived and chat
+says "You can resurrect here" once per death (#3013). The helper measures
+straight-line distance including height when the corpse's floor is known.
+It waits for a ghost floor then, or for every candidate floor to be close
+enough. Without a recorded corpse floor it uses map distance. The hold
+skips route planning until the ghost moves beyond 45 yards or the vertical
+gap exceeds 40 yards. An instance entrance, Spirit Healer or ghost-only
+NPC keeps its ordinary target.
 
 #### Materials: gathered or bought (`Core/Materials.lua`)
 
@@ -5000,10 +5080,26 @@ Polestar.Pins.MinimapCursor() -> dNorth, dWest | nil      -- yards from the play
   `C_Map.GetUserWaypoint()` a frame after `USER_WAYPOINT_UPDATED`, once
   for all changes that frame. The event has no source. The bridges finish
   recording their own writes first, including pins set through Waypoint UI.
+  The first native read accounts for rounding. Subsequent reads compare
+  the native coordinates exactly so even a nearby replacement stays put.
+  If the client temporarily blocks a read, Journey keeps the original
+  selection and retries on landing, world entry, a new area or combat end.
+  These events do no waypoint work when there is no read waiting.
   Journey ignores those pins and follows a new external one through
   `API.Navigate("Blizzard", ...)`. The game's pin stays clickable, with no
   second target pin or write back through either bridge. Clearing the pin
   releases only that override, even under a corpse run. A later pick stays.
+  During `STEP_CHANGED` and `GUIDE_CHANGED`, `Engine.AutomaticStepChange()`
+  distinguishes player choices from automatic progress, showing the guide
+  again and in-place updates (saved tabs rebuilt when the quest log loads,
+  `ReloadTab` and `API.ReplaceSteps`). Automatic changes leave the pin
+  selected, including across a flight. A guide goal or step click, a successful
+  waypoint key press or **Back to the guide** returns it to the guide.
+  Map and window clicks use `Nav.PointAtGoal` for direct guide points.
+  Other addons can still use `Nav.SetTarget` without clearing a native pin.
+  Journey clears the native pin only if it still owns the followed target
+  and the map and original coordinates match exactly. A guide choice also
+  takes precedence over a pending read from earlier in the same frame.
   A client without the event or getter skips native following. The minimap
   only pings, so with `nav.mapPlan` also on, Ctrl-click there uses the same
   temporary trip as Shift-click. Ctrl-click its minimap pin to let it go.
@@ -5134,18 +5230,18 @@ Polestar.Pins.MinimapCursor() -> dNorth, dWest | nil      -- yards from the play
 installed (its global `ShortestPathForever.API`, `version` 1 or 2, with
 `Cancel` and `NavigateRoute` or `Navigate`; a later `version` counts as not
 installed; every other function checked before it is called, as its `minor`
-grows) the two never guide at once:
+grows), the two guide one at a time by default:
 
 - **Hand-off** (`nav.spfHandoff` on; an option, off by default since 0.2.5:
   Options, Integrations, Shortest Path Forever: "Hand guiding to Shortest
   Path Forever", shown only with it installed): Polestar's target is guided
   by it and Polestar's own guidance steps aside.
-- **Yield** (the option off, the default): Polestar guides, and steps aside
+- **Yield** (`nav.spfHandoff` off, `nav.spfYield` on, the defaults): Polestar guides, and steps aside
   exactly as it does when handing off while Shortest Path Forever runs a
   journey that is not Polestar's (`Active()` true and no
   `CurrentStop("Polestar")`: one the player started there, or another
   addon's). It looks on `Subscribe`'s news (else on Nav's once-a-second
-  tick), at `PLAYER_ENTERING_WORLD` and when the option is turned off; never
+  tick), at `PLAYER_ENTERING_WORLD` and when either option changes; never
   in combat (the news waits for `PLAYER_REGEN_ENABLED`). When that journey
   ends Polestar guides again (`Nav.Reapply()`, the TomTom stand-in with it).
   `Nav.SayHandedOff()` then says "Shortest Path Forever is guiding a journey
@@ -5157,6 +5253,10 @@ grows) the two never guide at once:
   `Subscribe` is called at `PLAYER_ENTERING_WORLD` and when the option
   changes, never in combat (then once combat ends); turning the option off in
   combat cancels Polestar's journey there once combat ends.
+- **Both arrows** (both options off): Polestar keeps guiding during other
+  journeys. It still steps aside for active corpse runs while dead or a
+  ghost, and while its own stop awaits cancellation in combat. Turning on
+  hand-off disables the yield switch without changing its saved value.
 
 ```lua
 Polestar.Nav.HandedOff() -> bool   -- the one predicate: handing off (installed, on, the last stop not refused, and it guides that stop), or yielding
@@ -8337,12 +8437,16 @@ Polestar.Compat.SenderName(sender) / SenderIsUnit(sender, unit) / SenderIsMe(sen
   member runs another release or pack version), for the request and for the
   party line, and the prompt says your copy differs; one you are on already answers
   "=" with no prompt. Accept (`Party.AcceptSync`) opens the guide
-  (`Engine.OpenTab`) and calls `Engine.SkipUpTo(step)`: every open,
-  applicable, unskipped step from the live step up to it skipped, ticks and
-  earlier skips untouched, stored with the first one's skip so the window's
-  undo (`PLAYER_SKIPPED_STEP`) takes the whole sync back; nothing moves
-  back when you are past their step. Decline answers "n" and changes
-  nothing.
+  (`Engine.OpenTab`) and calls `Engine.SkipUpTo(step, keep)`. The callback
+  protects steps hidden from the sender, such as your class's own steps.
+  Sync skips open work from your live step up to the sender's step, excluding
+  the target. During replay, a stop with an earlier saved skip can still have
+  open work in the current lap. When the target is beyond a labeled loop, sync
+  leaves the loop once the current lap is settled and keeps the sync skips.
+  Protected work can hold the route inside the loop. When the batch opens the
+  Undo offer, Undo rolls back the whole batch. An earlier pending offer keeps
+  its rollback point. Sync leaves your live step alone when you are already
+  past their step. Decline answers "n" and changes nothing.
 - The wait (`party.waitForGroup`): the members the group waits for are
   those in your zone (`Compat.GetUnitZone`; unknown counts as here) and
   those offline under 2 minutes (kept apart from `Members`). The Engine asks
@@ -10409,6 +10513,17 @@ Polestar.FreeOrder.Sort(rows, rule, pin, last, dist) ; .Why(rows, rule, pin) ; .
   within 150 yd. None while the player stands within 150 yd of such a hub.
   Its step's `purpose = false`: its goal has no "For …" line read off the
   steps after it (`Own.travelPurpose`; #5347), which it does not lead to.
+- **Wish list pick-ups** (`free.wishlist`, off by default). Only the
+  on-demand Free mode folder reads the player's Forever Leveling BiS wish
+  lists. `Wish.lua` uses the public API (v6 or later) to read item IDs from
+  `GetWishLists` or the open list via `GetWishList`. For unowned items it
+  uses the Codex's quest sources, asking `GetSources` at runtime only if
+  the Codex has none. No external data is bundled or saved. The Codex
+  supplies the quest chain, eligibility and giver locations. Free mode
+  orders the first available pick-up with the player's quests and names
+  the items in the step note. Once accepted it becomes a normal log quest.
+  `OnWishListChanged` schedules a new plan. Reward advice and automatic
+  reward selection are independent of wish lists.
 - **Plans.** A plan reads the held quests, each one's ready state and finished
   lines, the pin, the quests left out, the rule, the level and the map; it
   runs 0.3 s after a quest-log event, a level-up or a zone change when any of
@@ -12266,9 +12381,15 @@ Reading flow: `docs/DESIGN.md` ("Intent" and "The Guide Window").
   picking one opens the Lookup section at it. The round Polestar button
   in the quest details header opens the shared quest menu and follows
   Polestar's visibility setting.
-- **Lookup** (`UI/Lookup.lua`, the hub section "Lookup", order 20;
+- **Lookup** (`Polestar_Lookup/UI/LookupWindow.lua`, the hub section "Lookup", order 20;
   `UI.ShowLookup({ query, kind, id })` and `SHOW_LOOKUP(query, kind, id)` open
-  the hub at it). Search only, never browsing: the hub's search box drives it
+  the hub at it). The core's `UI/Lookup.lua` registers the section with a
+  `load` that loads `Polestar_Lookup` the first time it is shown (from the rail,
+  `UI.ShowLookup` or the guide menu's Codex rows; the Picker's `ShowSection`
+  asks it before building), never in combat: asked then, it says so in chat
+  once and opens Lookup when the fight ends. The window then registers the
+  section again with its build and render and puts its `UI.ShowLookup` in
+  place of the core's. Search only, never browsing: the hub's search box drives it
   (`Search.Query`, run when typing pauses for 0.15 s; the section's `search`,
   `enter`, `step` hooks); an empty search lists the recent lookups
   (`CharState().ui.recentLookups`, newest first, at most 10, kept when the
@@ -12913,11 +13034,13 @@ Each call fires `GUIDE_VISIBILITY`.
   (`logo`, or the `emblem` glyph in the accent or white) and `ui.launcherBack`
   (the disc), painted by `Launcher.Paint` on the face `Launcher.Face` builds,
   which the Buttons page's preview draws on a plain button of its own.
-- Unlock mode (`Polestar_Options/UI/Movers.lua`, `ns.Movers`; `/polestar
+- Unlock mode (`Polestar_Movers/Editor.lua`, `ns.Movers`; `/polestar
   unlock`, again or `/polestar lock` to lock, Options, Guide, Window,
   Position, Move frames): a dim box with an accent hairline, the frame's name
   and its size over every registered frame whose feature is on, hidden ones
-  at their default size. The mode is the settings' addon's: core keeps its
+  at their default size. Settings keeps the registry in
+  `Polestar_Options/UI/Movers.lua` for Move buttons and profile labels.
+  The editor loads separately on first use. Core keeps its
   door (`UI/Movers.lua`: the commands, `movers.*`'s defaults and `ns.Movers`,
   whose functions load the mode on their first call and which keeps the specs
   registered before it, `Movers.pending`; in a fight `Unlock` says no and

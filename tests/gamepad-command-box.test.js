@@ -176,3 +176,18 @@ test('the Gamepad page of the settings has the box, and a search for slash comma
 	assert.deepEqual(out.found, { 'slash commands': true, 'type a command': true, 'run command': true });
 	assert.equal(out.opened, true);
 });
+
+test('help lists both switch commands and the gamepad box runs them without a chat command', () => {
+	const [out] = run(`
+		local help = {}
+		DEFAULT_CHAT_FRAME.AddMessage = function(_, line) help[#help + 1] = line end
+		typed("help")
+		local lines = table.concat(help, "\\n")
+		local closed = not typed("set behavior.autoAccept off")
+		local off = Polestar.Get("behavior.autoAccept")
+		typed("/ps toggle behavior.autoAccept")
+		emit({ help = lines, closed = closed, off = off, on = Polestar.Get("behavior.autoAccept"), slash = SlashCmdList.POLESTAR ~= nil })`);
+	assert.match(out.help, /\/polestar toggle .*<setting>/);
+	assert.match(out.help, /\/polestar set .*<setting>.*on.*off/);
+	assert.deepEqual([out.closed, out.off, out.on, out.slash], [true, false, true, false]);
+});

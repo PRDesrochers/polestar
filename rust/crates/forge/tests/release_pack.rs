@@ -40,7 +40,7 @@ fn forge(cwd: &Path, args: &[&str]) -> Run {
 }
 
 const VERSION: &str = "0.1.0";
-const RELEASE: [&str; 7] = ["Polestar", "Polestar_Guides", "Polestar_Nav", "Polestar_FreeMode", "Polestar_Options", "Polestar_Recorder", "Polestar_Codex"];
+const RELEASE: [&str; 8] = ["Polestar", "Polestar_Guides", "Polestar_Nav", "Polestar_FreeMode", "Polestar_Options", "Polestar_Lookup", "Polestar_Recorder", "Polestar_Codex"];
 
 /// Addon folders as the release reads them (tests/helpers/cli.js fakeAddons): a TOC with the version, a
 /// Main.lua, a hidden file never shipped, and a release-safe Codex.
@@ -131,6 +131,9 @@ fn pack_zips_polestar_guides_nav_and_codex_and_the_recorder_separately_reproduci
 			"Polestar_Options/",
 			"Polestar_Options/Main.lua",
 			"Polestar_Options/Polestar_Options.toc",
+			"Polestar_Lookup/",
+			"Polestar_Lookup/Main.lua",
+			"Polestar_Lookup/Polestar_Lookup.toc",
 			// The fixture guides are Alliance guides: our pack's Alliance part, built by the pack (format 8).
 			"Polestar_Guides_Alliance/",
 			"Polestar_Guides_Alliance/Guides.lua",
@@ -198,7 +201,7 @@ fn pack_leaves_polestar_arcade_out_of_the_release_even_when_present() {
 #[test]
 fn the_polestar_folder_carries_the_gpl_and_install_steps_naming_every_folder_shipped() {
 	let mut addons = RELEASE.to_vec();
-	addons.extend(["Polestar_QuestDB", "Polestar_ItemDB"]);
+	addons.extend(["Polestar_QuestDB", "Polestar_ItemDB", "Polestar_Movers"]);
 	let root = checkout("readme", &addons);
 	let r = pack_ours(&root, &root.join("dist"));
 	assert_eq!(r.status, 0, "{}", r.out());
@@ -207,12 +210,36 @@ fn the_polestar_folder_carries_the_gpl_and_install_steps_naming_every_folder_shi
 	assert_eq!(get("Polestar/LICENSE"), std::fs::read(repo().join("LICENSE")).unwrap());
 	let readme = String::from_utf8(get("Polestar/README.txt")).unwrap();
 	assert!(readme.starts_with(&format!("Polestar {VERSION}\r\n")));
-	for n in ["Polestar", "Polestar_Guides", "Polestar_Nav", "Polestar_FreeMode", "Polestar_Options", "Polestar_QuestDB", "Polestar_ItemDB", "Polestar_Codex"] {
+	for n in ["Polestar", "Polestar_Guides", "Polestar_Nav", "Polestar_FreeMode", "Polestar_Options", "Polestar_Lookup", "Polestar_Movers", "Polestar_QuestDB", "Polestar_ItemDB", "Polestar_Codex"] {
 		assert!(readme.contains(&format!("\r\n     {n}\r\n")), "{n}");
+	}
+	for name in ["Polestar_Lookup", "Polestar_Movers"] {
+		assert!(!get(&format!("{name}/{name}.toc")).is_empty());
+		assert!(!get(&format!("{name}/Main.lua")).is_empty());
 	}
 	assert!(!readme.contains("     Polestar_Recorder\r\n"));
 	// The adapted GPL-3.0-or-later code inside Polestar/ is named where it ships.
 	assert!(String::from_utf8(get("Polestar/LICENSE")).unwrap().contains("\nPortions Copyright (C) 2026 Cillian Berragan (Shortest Path Forever,\n"));
+}
+
+#[test]
+fn the_install_steps_count_the_full_release_and_name_both_windows_and_the_frame_editor() {
+	use forge_release::addons::{data_addons, release_addons, GROUND_TRAIL, LANGUAGE, MOVERS, NAV_PARTS, SKINS};
+
+	let dir = tmp("full-install");
+	let data = data_addons();
+	let mut parts = vec![LANGUAGE, SKINS, GROUND_TRAIL, MOVERS, "Polestar_Guides_Alliance", "Polestar_Guides_Horde"];
+	parts.extend(NAV_PARTS);
+	parts.extend(data.iter().map(String::as_str));
+	fake_addons(&dir, &parts);
+	let names = release_addons(&dir).unwrap().names;
+	let instructions = std::fs::read_to_string(repo().join("README.md")).unwrap();
+	let install = regex::Regex::new(r"Unzip it[^:]+").unwrap().find(&instructions).unwrap().as_str();
+	assert!(install.contains(&format!("{} Polestar folders", names.len())));
+	for name in ["Polestar_Options", "Polestar_Lookup", MOVERS] {
+		assert!(names.iter().any(|n| n == name), "release must ship {name}");
+		assert!(install.contains(&format!("`{name}`")), "README.md must list {name} in the install steps");
+	}
 }
 
 #[test]
@@ -250,12 +277,26 @@ fn the_release_zip_includes_the_built_data_addons_and_leaves_out_ones_not_built(
 		t
 	};
 	let zip = dist.join(format!("Polestar-{VERSION}.zip"));
-	assert_eq!(tops(&zip), ["Polestar", "Polestar_Guides", "Polestar_Nav", "Polestar_FreeMode", "Polestar_Options", "Polestar_Guides_Alliance", "Polestar_QuestDB", "Polestar_Codex"]);
+	assert_eq!(
+		tops(&zip),
+		["Polestar", "Polestar_Guides", "Polestar_Nav", "Polestar_FreeMode", "Polestar_Options", "Polestar_Lookup", "Polestar_Guides_Alliance", "Polestar_QuestDB", "Polestar_Codex"]
+	);
 	fake_addons(&root.join("addon"), &["Polestar_ItemDB"]);
 	assert_eq!(pack_ours(&root, &dist).status, 0);
 	assert_eq!(
 		tops(&zip),
-		["Polestar", "Polestar_Guides", "Polestar_Nav", "Polestar_FreeMode", "Polestar_Options", "Polestar_Guides_Alliance", "Polestar_QuestDB", "Polestar_ItemDB", "Polestar_Codex"]
+		[
+			"Polestar",
+			"Polestar_Guides",
+			"Polestar_Nav",
+			"Polestar_FreeMode",
+			"Polestar_Options",
+			"Polestar_Lookup",
+			"Polestar_Guides_Alliance",
+			"Polestar_QuestDB",
+			"Polestar_ItemDB",
+			"Polestar_Codex"
+		]
 	);
 	// The language folders last; the folders they replaced are named, never shipped, and so are the ones 0.4.3
 	// folded into others (#3507).
@@ -264,7 +305,19 @@ fn the_release_zip_includes_the_built_data_addons_and_leaves_out_ones_not_built(
 	assert_eq!(r.status, 0, "{}", r.out());
 	assert_eq!(
 		tops(&zip),
-		["Polestar", "Polestar_Guides", "Polestar_Nav", "Polestar_FreeMode", "Polestar_Options", "Polestar_Guides_Alliance", "Polestar_QuestDB", "Polestar_ItemDB", "Polestar_Codex", "Polestar_frFR"]
+		[
+			"Polestar",
+			"Polestar_Guides",
+			"Polestar_Nav",
+			"Polestar_FreeMode",
+			"Polestar_Options",
+			"Polestar_Lookup",
+			"Polestar_Guides_Alliance",
+			"Polestar_QuestDB",
+			"Polestar_ItemDB",
+			"Polestar_Codex",
+			"Polestar_frFR"
+		]
 	);
 	for old in ["Polestar_Guides_deDE", "Polestar_Names_deDE"] {
 		assert!(r.stdout.contains(&format!("note: {old} is left from before 0.3.0")), "{}", r.out());
@@ -276,7 +329,7 @@ fn the_release_zip_includes_the_built_data_addons_and_leaves_out_ones_not_built(
 
 #[test]
 fn pack_refuses_a_release_without_the_codex_or_with_a_local_one_and_writes_no_zip() {
-	let none = checkout("no-codex", &["Polestar", "Polestar_Nav", "Polestar_FreeMode", "Polestar_Options", "Polestar_Recorder"]);
+	let none = checkout("no-codex", &["Polestar", "Polestar_Nav", "Polestar_FreeMode", "Polestar_Options", "Polestar_Lookup", "Polestar_Recorder"]);
 	let r = pack_ours(&none, &none.join("dist"));
 	assert_eq!(r.status, 1, "{}", r.out());
 	assert!(r.stderr.contains("forge release pack: Polestar_Codex not built (run `forge data codex`)"), "{}", r.out());
@@ -391,13 +444,13 @@ fn pack_without_reference_data_stops_with_one_error_and_no_data_is_for_a_pack_on
 
 #[test]
 fn our_guide_folder_is_generated_before_its_toc_is_checked_and_a_foreign_one_is_refused() {
-	let root = checkout("generated", &["Polestar", "Polestar_Nav", "Polestar_FreeMode", "Polestar_Options", "Polestar_Recorder", "Polestar_Codex"]);
+	let root = checkout("generated", &["Polestar", "Polestar_Nav", "Polestar_FreeMode", "Polestar_Options", "Polestar_Lookup", "Polestar_Recorder", "Polestar_Codex"]);
 	let ok = pack_ours(&root, &root.join("dist"));
 	assert_eq!(ok.status, 0, "{}", ok.out());
 	assert!(!ok.stderr.contains("Polestar_Guides.toc says version"));
 	assert!(root.join("addon/Polestar_Guides/Polestar_Guides.toc").exists());
 
-	let foreign = checkout("foreign", &["Polestar", "Polestar_Nav", "Polestar_FreeMode", "Polestar_Options", "Polestar_Recorder", "Polestar_Codex"]);
+	let foreign = checkout("foreign", &["Polestar", "Polestar_Nav", "Polestar_FreeMode", "Polestar_Options", "Polestar_Lookup", "Polestar_Recorder", "Polestar_Codex"]);
 	std::fs::create_dir_all(foreign.join("addon/Polestar_Guides")).unwrap();
 	std::fs::write(foreign.join("addon/Polestar_Guides/mine.txt"), "mine\n").unwrap();
 	let bad = pack_ours(&foreign, &foreign.join("dist"));
@@ -408,7 +461,7 @@ fn our_guide_folder_is_generated_before_its_toc_is_checked_and_a_foreign_one_is_
 
 #[test]
 fn a_polestar_toc_without_an_interface_line_is_a_clear_error() {
-	let root = checkout("no-interface", &["Polestar", "Polestar_Nav", "Polestar_FreeMode", "Polestar_Options", "Polestar_Recorder", "Polestar_Codex"]);
+	let root = checkout("no-interface", &["Polestar", "Polestar_Nav", "Polestar_FreeMode", "Polestar_Options", "Polestar_Lookup", "Polestar_Recorder", "Polestar_Codex"]);
 	std::fs::write(root.join("addon/Polestar/Polestar.toc"), "## Title: Polestar\n## Version: 0.1.0\nMain.lua\n").unwrap();
 	let r = pack_ours(&root, &root.join("dist"));
 	assert_eq!(r.status, 1, "{}", r.out());
@@ -468,7 +521,7 @@ fn pack_builds_the_experimental_pack_from_experimental_into_polestar_and_ships_i
 	assert_eq!(std::fs::read(dists[0].join(&file)).unwrap(), std::fs::read(dists[1].join(&file)).unwrap(), "reproducible");
 	let zip = dists[0].join(&file);
 	// Inside Polestar (#3507): no folder of its own.
-	assert_eq!(tops(&zip), ["Polestar", "Polestar_Guides", "Polestar_Nav", "Polestar_FreeMode", "Polestar_Options", "Polestar_Guides_Alliance", "Polestar_Codex"]);
+	assert_eq!(tops(&zip), ["Polestar", "Polestar_Guides", "Polestar_Nav", "Polestar_FreeMode", "Polestar_Options", "Polestar_Lookup", "Polestar_Guides_Alliance", "Polestar_Codex"]);
 	let files = read_zip(&std::fs::read(&zip).unwrap(), u64::MAX).unwrap();
 	let mine: Vec<&str> = files.iter().map(|e| e.name.as_str()).filter(|n| n.starts_with("Polestar/Experimental/")).collect();
 	assert_eq!(mine, ["Polestar/Experimental/", "Polestar/Experimental/Guides.lua", "Polestar/Experimental/LICENSE-DATA.txt", "Polestar/Experimental/MapFrames.lua", "Polestar/Experimental/Pack.lua"]);

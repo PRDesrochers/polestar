@@ -174,14 +174,28 @@ fn a_flight_s_own_goals_are_done_in_the_air_and_on_landing() {
 		w.addArea(1413, 50, 22, 53, 26, 4242)
 		E.SetGuide("test/flight")
 		stub.advance(1)
+		-- An independent Ctrl-click destination stays in charge as both steps complete.
+		local pin = { uiMapID = 1413, position = CreateVector2D(0.515, 0.30) }
+		function C_Map.GetUserWaypoint() return pin end
+		function C_Map.ClearUserWaypoint() pin = nil; stub.fire("USER_WAYPOINT_UPDATED") end
+		Polestar.Set("nav.followBlizzard", true)
+		stub.fire("USER_WAYPOINT_UPDATED")
+		stub.advance(0.5)
+		local target = N.GetTarget()
+		assert(N.journey.IsBlizzardTarget(target))
 		local out = { before = E.GetStepIndex() }
 		board()
 		zone(51.5, 24, "The Dry Hills")
 		w.explore(4242)
 		stub.advance(1)
 		out.explored = E.GetStepIndex()
+		assert(pin and N.GetTarget() == target)
 		land(51.5, 30.4, "The Crossroads")
 		out.landed = E.GetStepIndex()
+		assert(pin and N.GetTarget() == target)
+		C_Map.ClearUserWaypoint()
+		stub.advance(0.5)
+		assert(N.GetTarget() and N.GetTarget() == E.GetWaypoint())
 		emit(out)
 		"#,
 	);

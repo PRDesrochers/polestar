@@ -75,6 +75,15 @@ function run(script) {
 	}).emitted;
 }
 
+test('end goal still uses the Sanctum portal and resumes the final walk after landing (#6965)', () => {
+	const [inside] = run(`
+		Polestar.Set("nav.arrowEndGoal", true)
+		start(enter, jennea)
+		emit(land(enter, 2, nil, true))
+	`);
+	assert.deepEqual(inside, ['wizards-sanctum-chamber', false, 'Jennea Cannon']);
+});
+
 for (const first of [false, true]) {
 	const order = first ? 'zone update first' : 'arrival sample first';
 	test(`a delayed portal to Xylem stays on the plateau without a height (${order})`, () => {

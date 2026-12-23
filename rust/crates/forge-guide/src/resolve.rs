@@ -2015,9 +2015,9 @@ fn apply_goto_nearest(step: &V, s: &V, faction: &V, r: &mut R) {
 	step.set("goals", kept);
 }
 
-/// A step only a player who chose the group way follows: `when group <quest>`, `when dungeon "<Name>"`.
+/// A step the solo route omits: a group quest, a dungeon or a party-only step.
 fn opt_in_step(step: &V) -> bool {
-	step.get("when").items().iter().any(|p| !p.get("neg").truthy() && matches!(p.get("k").as_str(), Some("group") | Some("dungeon")))
+	step.get("when").items().iter().any(|p| !p.get("neg").truthy() && matches!(p.get("k").as_str(), Some("group" | "dungeon" | "party")))
 }
 
 /// The guide menu's "Group" chip (#1358): some goal on the route every player follows needs a group.
@@ -2458,6 +2458,10 @@ pub fn resolve_guide(ast: &V, data: &Data, diag: &mut Diagnostics, pack: Option<
 		set_if(&step, "label", s.get("label"));
 		set_if(&step, "along", s.get("along"));
 		set_if(&step, "section", s.get("section"));
+		let loop_spec = s.get("routeLoop");
+		if loop_spec.truthy() {
+			step.set("loop", obj! { "to" => loop_spec.get("to"), "mode" => loop_spec.get("mode") });
+		}
 		if s.get("skipto").truthy() {
 			let mut list = Vec::new();
 			for k in s.get("skipto").items() {
@@ -2617,12 +2621,12 @@ pub fn resolve_guide(ast: &V, data: &Data, diag: &mut Diagnostics, pack: Option<
 		guide.set("group", true);
 	}
 	crate::heights::goto_heights(r.data, &gsteps.items());
-	check_labels(&steps, r);
+	let loop_steps = check_labels(&steps, r);
 	check_ways(&steps, r);
 	check_along_goals(&gsteps.items(), r);
 	check_background(&steps, &gsteps.items(), r);
 	check_materials(&gsteps.items(), r);
-	mark_vias(&guide, &steps, r);
+	mark_vias(&guide, &steps, &loop_steps, r);
 	guide
 }
 
@@ -2644,12 +2648,12 @@ fn places_only(step: &V) -> bool {
 	}
 	any
 }
-fn mark_vias(guide: &V, ast_steps: &[V], r: &mut R) {
+fn mark_vias(guide: &V, ast_steps: &[V], loop_steps: &[bool], r: &mut R) {
 	let leveling = guide.get("category").as_str() == Some("Leveling");
 	let steps = guide.get("steps").items();
 	let travel: Vec<bool> = steps.iter().map(|step| leveling && step.get("along").is_undef() && places_only(step)).collect();
 	// The last step a via could lead to: one with work, a kept one (not an along step).
-	let last_real = steps.iter().enumerate().filter(|(i, step)| step.get("along").is_undef() && !(travel[*i] && !ast_steps[*i].get("keep").truthy())).map(|(i, _)| i).next_back();
+	let last_real = steps.iter().enumerate().filter(|(i, step)| step.get("along").is_undef() && !(travel[*i] && !ast_steps[*i].get("keep").truthy() && !loop_steps[*i])).map(|(i, _)| i).next_back();
 	for (i, step) in steps.iter().enumerate() {
 		let keep = ast_steps[i].get("keep");
 		if keep.truthy() && !travel[i] {
@@ -2661,14 +2665,14 @@ fn mark_vias(guide: &V, ast_steps: &[V], r: &mut R) {
 			r.warn(&keep.get("line"), msg, None);
 		} else if keep.truthy() {
 			step.set("keep", keep.get("kind"));
-		} else if travel[i] && last_real.is_some_and(|l| i < l) {
+		} else if travel[i] && !loop_steps[i] && last_real.is_some_and(|l| i < l) {
 			step.set("via", true);
 		}
 	}
 }
 
 /// Step labels are guide-wide: each names one step; `along until`/`skipto` name a later step, `done` any.
-fn check_labels(steps: &[V], r: &mut R) {
+fn check_labels(steps: &[V], r: &mut R) -> Vec<bool> {
 	let mut labels: FxHashMap<String, (usize, V)> = FxHashMap::default();
 	for (i, s) in steps.iter().enumerate() {
 		if !s.get("label").truthy() {
@@ -2693,7 +2697,24 @@ fn check_labels(steps: &[V], r: &mut R) {
 			_ => {}
 		}
 	}
+	let mut loop_steps = vec![false; steps.len()];
+	let mut last_loop = None;
 	for (i, s) in steps.iter().enumerate() {
+		let loop_spec = s.get("routeLoop");
+		if loop_spec.truthy() {
+			let to = loop_spec.get("to").to_js_string();
+			match labels.get(&to) {
+				Some((start, _)) if *start < i => {
+					if last_loop.is_some_and(|end| *start <= end) {
+						r.err(&loop_spec.get("line"), "labeled loops cannot overlap", None);
+					} else {
+						loop_steps[*start..=i].fill(true);
+						last_loop = Some(i);
+					}
+				}
+				_ => r.err(&loop_spec.get("line"), "`loop` must name an earlier step in this guide", None),
+			}
+		}
 		let skipto = s.get("skipto").items();
 		for k in &skipto {
 			let to = k.get("to").to_js_string();
@@ -2713,6 +2734,7 @@ fn check_labels(steps: &[V], r: &mut R) {
 			}
 		}
 	}
+	loop_steps
 }
 
 /// A guide's `way` goals are its one choice (docs/GUIDE_FORMAT.md, "Ways"): all in one step, each key once, each
@@ -2994,6 +3016,15 @@ fn resolve_when(list: &V, zone_id: &V, levels: Option<(f64, f64)>, sides: &dyn F
 				w.set("op", p.get("op"));
 				w.set("n", p.get("n"));
 			}
+			"currency" => {
+				w.set("currency", p.get("currency"));
+				w.set("op", p.get("op"));
+				w.set("n", p.get("n"));
+			}
+			"pvprank" => {
+				w.set("op", p.get("op"));
+				w.set("n", p.get("n"));
+			}
 			"onquest" | "complete" | "turnedin" | "available" | "group" => {
 				let pq = p.get("q");
 				w.set("q", if pq.is_arr() { pq.items().into() } else { pq.clone() });
@@ -3023,6 +3054,10 @@ fn resolve_when(list: &V, zone_id: &V, levels: Option<(f64, f64)>, sides: &dyn F
 				}
 			}
 			"indoors" => {}
+			"party" => {
+				// Nothing more, or the least size of the party (2 to 5 players).
+				set_if(&w, "n", p.get("n"));
+			}
 			"upgrade" | "equipped" => {
 				w.set("item", p.get("item"));
 				if have_items && !data.item(&p.get("item")).truthy() {
@@ -3203,7 +3238,22 @@ fn resolve_when(list: &V, zone_id: &V, levels: Option<(f64, f64)>, sides: &dyn F
 		.collect();
 	for (i, p) in list.iter().enumerate() {
 		let k = p.get("k").to_js_string();
-		if k != "level" && list.iter().enumerate().any(|(j, o)| j != i && o.get("neg").truthy() != p.get("neg").truthy() && keys[j] == keys[i]) {
+		let conflicts = |(j, o): (usize, &V)| {
+			if o.get("neg").truthy() == p.get("neg").truthy() {
+				return false;
+			}
+			if k != "party" {
+				return keys[j] == keys[i];
+			}
+			if o.get("k").as_str() != Some("party") {
+				return false;
+			}
+			// party A and !party B need A <= size < B.
+			let (min, limit) = if p.get("neg").truthy() { (o, p) } else { (p, o) };
+			let size = |pred: &V| pred.get("n").as_num().unwrap_or(crate::when::PARTY_MIN);
+			size(min) >= size(limit)
+		};
+		if k != "level" && list.iter().enumerate().any(conflicts) {
 			let what = match k.as_str() {
 				"has" | "upgrade" => "item",
 				"onquest" | "complete" | "turnedin" | "available" | "group" => "quest",
@@ -3221,6 +3271,7 @@ fn resolve_when(list: &V, zone_id: &V, levels: Option<(f64, f64)>, sides: &dyn F
 				"spec" => "specialisation",
 				"way" => "way",
 				"taxi" => "flight path",
+				"party" => "party",
 				_ => "place",
 			};
 			r.warn(&p.get("line"), format!("the step asks for `{k}` and `!{k}` of the same {what}: no character sees it"), None);
@@ -4090,6 +4141,20 @@ fn resolve_goal(g: &V, zone_map: &V, prev: &V, r: &mut R, ctx: &Ctx) -> V {
 			}
 			"money" => {
 				goal.set("money", g.get("money"));
+			}
+			"currency" => {
+				goal.set("currency", g.get("currency"));
+				goal.set("amount", g.get("amount"));
+				goal.set("currencyName", g.get("currencyName"));
+				if !g.get("forItem").is_undef() {
+					goal.set("forItem", g.get("forItem"));
+					if !data.item(&g.get("forItem")).truthy() {
+						r.warn(&ln, format!("item {} is not in data (new Forever content?)", g.get("forItem")), None);
+					}
+				}
+			}
+			"pvprank" => {
+				goal.set("pvpRank", g.get("pvpRank"));
 			}
 			"wait" => {
 				goal.set("seconds", g.get("seconds"));
