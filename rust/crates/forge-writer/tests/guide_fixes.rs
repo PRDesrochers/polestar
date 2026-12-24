@@ -283,7 +283,8 @@ fn lakeshires_first_stop_is_one_loop_from_the_bridge_7289() {
 	assert!(rows.len() == 5 && rows.iter().all(|r| r.state == "applied"), "{rows:?}");
 	let after = tree[file].clone();
 	let step = step_of(&after);
-	let goals: Vec<String> = step.lines().filter(|l| ["accept", "turnin"].contains(&l.split_whitespace().next().unwrap_or(""))).map(|l| l.split_whitespace().take(2).collect::<Vec<_>>().join(" ")).collect();
+	let goals: Vec<String> =
+		step.lines().filter(|l| ["accept", "turnin"].contains(&l.split_whitespace().next().unwrap_or(""))).map(|l| l.split_whitespace().take(2).collect::<Vec<_>>().join(" ")).collect();
 	assert_eq!(goals, ["accept 125", "accept 118", "accept 120", "accept 129", "accept 92", "turnin 65", "accept 132", "accept 127", "accept 3741"], "{step}");
 	let tip = step.lines().find(|l| l.trim_start().starts_with("tip ")).unwrap();
 	let named: Vec<usize> = ["Oslow", "Verner", "Solomon", "Darcy", "Breanna", "Wiley", "Baren", "Shawn"].iter().map(|n| tip.find(n).unwrap()).collect();
