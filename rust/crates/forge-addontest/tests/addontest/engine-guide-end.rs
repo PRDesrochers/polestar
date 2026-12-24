@@ -109,6 +109,67 @@ fn run(o: Run) -> Value {
 	.remove(0)
 }
 
+// A player who goes to the last step and finishes it there still gets the end, even with earlier work open.
+#[test]
+fn continue_automatically_waits_for_the_route_or_an_explicit_jump_to_the_end() {
+	let saved = Some(r#"PolestarDB = { schema = 1, settings = { behavior = { guideEnd = "continue" } } }"#);
+	for (action, live) in [
+		("w.accept(13, {}); flush()", json!(1)),
+		("E.LookAt(4); flush(); E.LookAt(1); flush(); w.accept(13, {}); flush()", json!(1)),
+		("E.Goto(4); flush(); w.accept(13, {}); flush()", json!(false)),
+		("E.SkipUpTo(4); flush(); w.accept(13, {}); flush()", json!(false)),
+	] {
+		let out = run(Run {
+			next: NEXT,
+			saved,
+			script: &format!(
+				r#"
+				{action}
+				local r = {{ ended = E.GuideEnded("test/durotar"), log = takeLog(), guide = E.GetGuide().id }}
+				if not r.ended then
+					r.live = E.GetLiveStep()
+					for q = 10, 12 do w.accept(q, {{}}); flush() end
+					r.later = takeLog()
+				end
+				emit(r)"#
+			),
+		});
+		let handoff = json!(["GUIDE_COMPLETED test/durotar", "GUIDE_CHANGED test/barrens", "GUIDE_CONTINUED test/durotar test/barrens"]);
+		let expected = if live == false {
+			json!({ "guide": "test/barrens", "ended": true, "log": handoff })
+		} else {
+			json!({ "guide": "test/durotar", "ended": false, "log": {}, "live": live, "later": handoff })
+		};
+		assert_eq!(out, expected, "{action}");
+	}
+}
+
+// A 0.5.1 finish with earlier work open looks the same in the save as a deliberate jump.
+// Resume must clear both the saved finish and the current session's completion.
+#[test]
+fn resuming_a_saved_early_end_restores_progress_automation_and_the_handoff() {
+	let saved = r#"PolestarCharDB = { schema = 1, guideEndsV = 3, guideEnds = { ["test/durotar"] = true }, guideDone = { ["test/durotar"] = true } }
+stub.world.onQuest(13)"#;
+	let out = run(Run {
+		next: NEXT,
+		saved: Some(saved),
+		script: r#"
+			local id = "test/durotar"
+			local r = { resume = E.EndedOpen(), ended = E.GuideEnded(id) }
+			E.ResetProgress(); flush()
+			r.back = { live = E.GetLiveStep(), guide = E.GetGuideState(id), ended = E.GuideEnded(id),
+				done = PolestarCharDB.guideDone[id] or false, wants = E.WantsQuest("accept", 10), resume = E.EndedOpen() }
+			Polestar.Set("behavior.guideEnd", "continue"); flush(); takeLog()
+			for q = 10, 12 do w.accept(q, {}); flush() end
+			r.log = takeLog()
+			emit(r)"#,
+	});
+	assert_eq!(out["resume"], true, "{out}");
+	assert_eq!(out["ended"], true, "{out}");
+	assert_eq!(out["back"], json!({ "live": 1, "guide": "started", "ended": false, "done": false, "wants": true, "resume": false }), "{out}");
+	assert_eq!(out["log"], json!(["GUIDE_COMPLETED test/durotar", "GUIDE_CHANGED test/barrens", "GUIDE_CONTINUED test/durotar test/barrens"]));
+}
+
 // The last step done with steps before it still open (#3517: "37/39 of Hinterlands"): reaching a guide's last
 // step is its end (Fitz, 2026-12-02). The guide is finished with the next guide offered, the steps left stay open
 // in the step list, and doing them later tells nothing more; a reload does not ask again.
@@ -417,7 +478,7 @@ fn trailing_optional_or_note_steps_are_not_the_end_and_a_class_trainer_visit_ahe
 			E.SetGuide("test/offer"); stub.advance(1); takeLog()
 			w.setLevel(5); flush()
 			local r = { ding = takeLog() }
-			w.accept(52, {}); flush()
+			E.Goto(3); flush(); w.accept(52, {}); flush()
 			r.lastQuest = takeLog()
 			w.accept(50, {}); flush(); w.accept(51, {}); flush()
 			r.rest = takeLog()
@@ -493,7 +554,7 @@ fn a_last_step_that_only_reads_done_as_unavailable_for_now_does_not_end_the_guid
 
 // The Skyborne Druid's Barrens (recorded on 0.3.2): Cat Form, the guide's last hand-in for a Druid, done early
 // in the class guide ended The Barrens at step 48 of 107. A class's own last steps are never the end done
-// ahead: the last step for everyone is. Done ahead, it ends the guide; played in order, the class's steps after
+// ahead. Going to the last shared step and finishing it there ends the guide. Played in order, the class's steps after
 // it still come first, and the end comes with them.
 #[test]
 fn a_class_quest_done_elsewhere_never_ends_a_leveling_guide_the_last_step_for_everyone_does() {
@@ -504,7 +565,7 @@ fn a_class_quest_done_elsewhere_never_ends_a_leveling_guide_the_last_step_for_ev
 			E.SetGuide("test/catform"); flush(); takeLog()
 			w.accept(93, {}); flush(); w.turnIn(93); flush()
 			local r = { classQuest = takeLog(), live = E.GetLiveStep() }
-			w.accept(92, {}); flush()
+			E.Goto(3); flush(); w.accept(92, {}); flush()
 			r.lastForEveryone = takeLog()
 			emit(r)"#,
 	});
@@ -529,7 +590,7 @@ fn a_class_quest_done_elsewhere_never_ends_a_leveling_guide_the_last_step_for_ev
 }
 
 // The same for a race's own last step (Stranglethorn's trips home for Dwarves and Gnomes at 40): being there
-// ahead of the live step is no end; the last step for everyone done ahead is.
+// ahead of the live step is no end. Going to the last shared step and finishing it there is.
 #[test]
 fn a_race_s_own_last_step_reached_ahead_is_no_end_either() {
 	let out = run(Run {
@@ -540,7 +601,7 @@ fn a_race_s_own_last_step_reached_ahead_is_no_end_either() {
 			w.moveTo(1413, 60, 60); stub.advance(1.5)
 			w.moveTo(1413, 70, 70); stub.advance(1.5)
 			local r = { home = takeLog() }
-			w.accept(96, {}); flush()
+			E.Goto(3); flush(); w.accept(96, {}); flush()
 			r.lastForEveryone = takeLog()
 			emit(r)"#,
 	});
@@ -592,11 +653,9 @@ const ON_THE_WAY: &str = r#"
 	w.finish(300); stub.advance(1.5)
 "#;
 
-// The last step done while earlier steps still hold work is the end (Fitz, 2026-12-02; #3517 had it wait for them):
-// the steps left stay open in the step list and doing them tells nothing more. Whether "While you're here" offered
-// the hand-in makes no difference.
+// An early hand-in leaves the live step and its automation alone, whether or not "While you're here" offered it.
 #[test]
-fn the_last_hand_in_done_before_the_rest_ends_the_guide_and_the_steps_left_stay_open() {
+fn the_last_hand_in_done_before_the_rest_waits_for_the_live_steps() {
 	let out = run(Run {
 		next: NEXT,
 		saved: None,
@@ -614,10 +673,10 @@ fn the_last_hand_in_done_before_the_rest_ends_the_guide_and_the_steps_left_stay_
 	});
 	assert_eq!(out["live"], 3);
 	assert_eq!(out["line"], "6 Hand in “Errand 300” to Giver 300: saves a trip back", "the hand-in is offered on the way");
-	assert_eq!(out["handedIn"]["log"], json!(["GUIDE_COMPLETED test/onway", "GUIDE_END test/onway next=test/barrens choose=nil"]));
-	assert_eq!(json!([out["handedIn"]["live"], out["handedIn"]["ended"], out["handedIn"]["saved"]]), json!([false, true, true]));
+	assert_eq!(out["handedIn"]["log"], json!({}));
+	assert_eq!(json!([out["handedIn"]["live"], out["handedIn"]["ended"], out["handedIn"]["saved"]]), json!([3, false, false]));
 	assert_ne!(out["handedIn"]["left"], "done", "step 3 stays open");
-	assert_eq!(out["rest"], json!({}), "told once");
+	assert_eq!(out["rest"], json!(["GUIDE_COMPLETED test/onway", "GUIDE_END test/onway next=test/barrens choose=nil"]), "told once");
 
 	let gone_ahead = run(Run {
 		next: NEXT,
@@ -627,11 +686,11 @@ fn the_last_hand_in_done_before_the_rest_ends_the_guide_and_the_steps_left_stay_
 			{ON_THE_WAY}
 			local r = {{ line = E.GetWhileHere() or "none" }}
 			w.turnIn(300); flush()
-			r.log = takeLog()
+			r.log, r.live = takeLog(), E.GetLiveStep()
 			emit(r)"#
 		),
 	});
-	assert_eq!(gone_ahead, json!({ "line": "none", "log": ["GUIDE_COMPLETED test/onway", "GUIDE_END test/onway next=test/barrens choose=nil"] }));
+	assert_eq!(gone_ahead, json!({ "line": "none", "log": {}, "live": 3 }));
 }
 
 // Ended with steps left, then opened again (a login, the guide list): it stays finished, nothing is told again.
@@ -642,7 +701,7 @@ fn a_guide_ended_with_steps_left_opened_again_stays_finished() {
 		saved: None,
 		script: &format!(
 			r#"{ON_THE_WAY}
-			w.turnIn(300); flush(); takeLog()
+			E.Goto(6); flush(); w.turnIn(300); flush(); takeLog()
 			E.SetGuide(nil); flush(); E.SetGuide("test/onway"); stub.advance(3)
 			local r = {{ opened = takeLog(), live = E.GetLiveStep() or false }}
 			w.turnIn(301); flush(); w.accept(302, {{}}); flush(); w.turnIn(302); flush()
@@ -678,7 +737,7 @@ fn work_carried_to_a_later_guide_does_not_hold_the_end() {
 	assert_eq!(out["live"], 2);
 	assert_eq!(out["log"], json!(["GUIDE_COMPLETED test/carry", "GUIDE_END test/carry next=test/barrens choose=nil"]));
 
-	// Carried work as the guide's very last step is no last step: the hand-in before it is, done ahead the end.
+	// Carried work as the guide's very last step is no last step: the player can jump to the hand-in before it and finish there.
 	let carried_last = run(Run {
 		next: NEXT,
 		saved: None,
@@ -691,7 +750,7 @@ fn work_carried_to_a_later_guide_does_not_hold_the_end() {
 					{ goals = { { t = "complete", quest = 340, title = "Carried", carriedTo = "test/barrens", map = 1411, x = 60, y = 60 } } } } })
 			E.SetGuide("test/carrylast"); flush(); takeLog()
 			w.accept(340, { 1 }); flush()
-			w.accept(341, {}); flush(); w.turnIn(341); flush()
+			w.accept(341, {}); flush(); E.Goto(4); flush(); w.turnIn(341); flush()
 			local r = { ahead = takeLog() }
 			w.accept(342, {}); flush()
 			r.rest = takeLog()
@@ -724,9 +783,9 @@ fn work_carried_to_a_later_guide_does_not_hold_the_end() {
 	assert_eq!(class_after["rest"], json!({}));
 }
 
-// The last step for everyone done early, a class's own step after it: the end, that step left open.
+// The last shared hand-in done early leaves both the live step and the class trip to play.
 #[test]
-fn the_last_step_for_everyone_done_early_ends_the_guide_before_a_class_s_own_step_after_it() {
+fn the_last_step_for_everyone_done_early_waits_for_the_rest_and_the_class_trip() {
 	let trailing = r#"{ title = "Warriors", only = { classes = { "WARRIOR" } }, goals = { { t = "accept", quest = 320, title = "Errand 320", map = 1411, x = 80, y = 80 } } } } })"#;
 	let out = run(Run {
 		next: NEXT,
@@ -735,19 +794,20 @@ fn the_last_step_for_everyone_done_early_ends_the_guide_before_a_class_s_own_ste
 			r#"{way}
 			w.turnIn(300); flush()
 			local r = {{ handedIn = takeLog(), live = E.GetLiveStep() or false }}
-			w.turnIn(301); flush(); w.accept(302, {{}}); flush(); w.turnIn(302); flush(); w.accept(320, {{}}); flush()
+			w.turnIn(301); flush(); w.accept(302, {{}}); flush(); w.turnIn(302); flush()
+			r.trip = E.GetLiveStep(); w.accept(320, {{}}); flush()
 			r.rest = takeLog()
 			emit(r)"#,
 			way = ON_THE_WAY.replace("x = 52, y = 43 } } } } })", &format!("x = 52, y = 43 }} }} }}, {trailing}"))
 		),
 	});
-	assert_eq!(out, json!({ "handedIn": ["GUIDE_COMPLETED test/onway", "GUIDE_END test/onway next=test/barrens choose=nil"], "live": false, "rest": {} }));
+	assert_eq!(out, json!({ "handedIn": {}, "live": 3, "trip": 7, "rest": ["GUIDE_COMPLETED test/onway", "GUIDE_END test/onway next=test/barrens choose=nil"] }));
 }
 
-// Dungeons in the route: the live step waits on a level (an accept for level 5, a dungeon run after it). The last
-// step done meanwhile ends the guide at once; nothing more when the level comes.
+// Dungeons in the route: the live step waits on a level (an accept for level 5, a dungeon run after it). An early
+// hand-in must not bypass the wait.
 #[test]
-fn the_last_step_done_during_a_level_wait_ends_the_guide_at_once() {
+fn the_last_step_done_during_a_level_wait_keeps_the_wait() {
 	let out = run(Run {
 		next: NEXT,
 		saved: None,
@@ -772,14 +832,13 @@ fn the_last_step_done_during_a_level_wait_ends_the_guide_at_once() {
 			emit(r)"#,
 	});
 	assert_eq!(out["live"], 3, "waiting on the level");
-	assert_eq!(out["handedIn"], json!(["GUIDE_COMPLETED test/wait", "GUIDE_END test/wait next=test/barrens choose=nil"]));
-	assert_eq!(out["level"]["log"], json!({}), "nothing more when the level comes");
+	assert_eq!(out["handedIn"], json!({}));
+	assert_eq!(out["level"], json!({ "log": {}, "live": 3 }), "the pickup is ready now");
 }
 
-// A step waiting for the player's answer (a group quest) is a step left like any: the last step done ahead ends the
-// guide while it asks.
+// An unanswered group quest still holds the live step after an early hand-in.
 #[test]
-fn a_group_quest_waiting_for_its_answer_does_not_hold_the_end() {
+fn a_group_quest_waiting_for_its_answer_holds_the_end() {
 	let out = run(Run {
 		next: NEXT,
 		saved: None,
@@ -793,12 +852,15 @@ fn a_group_quest_waiting_for_its_answer_does_not_hold_the_end() {
 			w.accept(300, {}); flush(); w.accept(400, { 1 }); flush()
 			local r = { live = E.GetLiveStep(), asks = E.GroupQuestion() or false }
 			w.turnIn(300); flush()
-			r.log = takeLog()
+			r.log, r.still = takeLog(), E.GroupQuestion()
+			E.AnswerGroup(400, "skip"); flush(); r.after = takeLog()
 			emit(r)"#,
 	});
 	assert_eq!(out["live"], 2);
 	assert_eq!(out["asks"], 400);
-	assert_eq!(out["log"], json!(["GUIDE_COMPLETED test/askgroup", "GUIDE_END test/askgroup next=test/barrens choose=nil"]));
+	assert_eq!(out["still"], 400);
+	assert_eq!(out["log"], json!({}));
+	assert_eq!(out["after"], json!(["GUIDE_COMPLETED test/askgroup", "GUIDE_END test/askgroup next=test/barrens choose=nil"]));
 }
 
 // The last step for everyone done in turn, the live step on a class's own step after it: no end yet. A step the

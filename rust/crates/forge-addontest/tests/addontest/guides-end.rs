@@ -1,6 +1,5 @@
-//! Every leveling guide of ours, its last step done ahead of the live one, ends, its steps left open in the step
-//! list (behavior.guideEnd "ask"; Engine, Own.noteEnd / Own.endDoneAhead / Own.endReached): the guides compiled
-//! from guides/ with
+//! Every leveling guide keeps its live step when the last shared stop is done out of order (#7161, #7241).
+//! With behavior.guideEnd "ask" (Engine, Own.noteEnd / Own.endReached), the guides compiled from guides/ with
 //! the reference data (data/forever; skipped with a note without it), loaded by the full addon on the stub
 //! world. Per guide one character it serves (its first race and class, at its first level and first located
 //! goal; at a higher level when its last step takes a quest that needs it, see below), and one more of a class
@@ -10,7 +9,7 @@
 //! applicable step's goals are done the way the game does them (quest state, the level, bags, flight paths
 //! from the flight map, position for goto and explore, the zone text for a flight's landing, the named NPC's
 //! window for train, vendor and talk; a vendor beside other work is left alone, Own.sideVendor); then
-//! GUIDE_END must fire, the guide stay in its tab with no live step, and the step the live one was still open.
+//! GUIDE_END must stay quiet, the guide in its tab and the earlier step open and live.
 //! Where the player stands, which NPC's
 //! window they opened or a flight path known (goto, explore, fly, hearth, enter, getfp; train, vendor, a talk with no quest: Own.byPresence)
 //! is no end ahead (0.3.5: the Undercity at the start of Hillsbrad ended it): a last step with such a goal not
@@ -179,7 +178,7 @@ do
 	end
 	r.place = not covered
 end
-r.ended = ENDS[1] and ENDS[1].id == @ID@ or false
+r.ended = ENDS[1] ~= nil or E.GuideEnded(@ID@) or E.GetGuideState(@ID@) == "done"
 r.stays = E.GetGuide() and E.GetGuide().id == @ID@ or false
 r.now = E.GetLiveStep() or false
 r.after = statuses(r.last)
@@ -200,7 +199,7 @@ fn list(v: &V) -> Vec<String> {
 }
 
 #[test]
-fn every_leveling_guide_ends_when_its_last_step_is_done_ahead_of_the_live_step() {
+fn every_leveling_guide_keeps_earlier_work_live_when_its_last_step_is_done_out_of_order() {
 	let data_dir = root().join("data/forever");
 	if !data_dir.join("quests.json").exists() && !data_dir.exists() {
 		eprintln!("skipped: no reference data at data/forever");
@@ -319,20 +318,9 @@ fn every_leveling_guide_ends_when_its_last_step_is_done_ahead_of_the_live_step()
 				v
 			} else if r["before"].is_null() {
 				format!("skip  {who}: live {} last {}", r["live"], r["last"])
-			} else if r["place"] == true {
-				if r["ended"] == true {
-					let v = format!("FAIL  {who}: [{}] where the player stands or an NPC's window ended the guide ahead of the live step {r}", kinds.join(", "));
-					fails.push(v.clone());
-					v
-				} else {
-					format!("place {who}: [{}] (where the player stands is no end ahead: it ends on screen)", kinds.join(", "))
-				}
-			} else if r["ended"] == true && r["stays"] == true && r["now"] == false && r["leftOpen"] == true {
-				format!("pass  {who}: [{}]{own} (ended, step {} left open)", kinds.join(", "), r["live"])
-			} else if r["required"].as_str().is_some_and(|b| b.split(',').all(|x| x == "done" || x == "skipped")) {
-				format!("ready {who}: [{}] (reads done from the start, {}: ends when the rest is done)", kinds.join(", "), r["before"])
-			} else if kinds.iter().any(|k| k == "train class") {
-				format!("class {who}: [{}] (any class trainer: not out of turn)", kinds.join(", "))
+			} else if r["ended"] == false && r["stays"] == true && r["now"] == r["live"] && r["leftOpen"] == true {
+				let case = if r["place"] == true { "place" } else { "pass " };
+				format!("{case} {who}: [{}]{own} (step {} still live)", kinds.join(", "), r["live"])
 			} else {
 				let v = format!("FAIL  {who}: [{}] {}", kinds.join(", "), r);
 				fails.push(v.clone());

@@ -15323,13 +15323,10 @@ end
 -- before and GUIDE_CONTINUED(fromId, toId, carried) says so (carried:
 -- Engine.CarriedQuests(fromId), taken before the hand-off). Other guides always go on.
 --
--- The end is reached when the guide is done, or when its last step with
--- work for the character (Own.lastWork) is done ahead of the live step
--- (Own.endDoneAhead: by the kinds of its goals), by a hand-in a "While
--- you're here" line offered or by a player gone ahead to its NPC: reaching
--- a guide's last step is its end (Fitz, 2026-12-02; Own.endReached), and
--- the steps still open before it stay open in the step list, the guide
--- finished. The guide must have been seen unfinished once placed this
+-- Finishing the last shared step ends the guide if the player reached
+-- it or chose it in the step list. Doing its quests elsewhere leaves
+-- earlier work live, including its quest automation (#7161, #7241).
+-- The guide must have been seen unfinished once placed this
 -- session (Own.endOpen), and for the last step done ahead, that step seen
 -- open as the last one (Own.lastOpen: every step that was, so an answer
 -- that moves the end back to a step seen open earlier, a group quest after
@@ -15344,7 +15341,7 @@ end
 
 Own.endOpen = {} -- guideId -> true: seen unfinished once placed, this session
 Own.endedOpen = {} -- guideId -> true: Own.endReached fired with an earlier unskipped step open
-Own.lastOpen = {} -- guideId -> { [step] = true }: every last step (Own.lastWork) seen open, once placed, this session
+Own.lastOpen = {} -- guideId -> { [last step] = live step when seen open }, once placed, this session
 Own.aheadTaken = {} -- guideId -> { [step] = true }: steps accepted ahead via auto-accept (Own.aheadWants)
 
 -- Whether step s's pickup was offered by "While you're here" or taken ahead by
@@ -15369,11 +15366,11 @@ function Own.sawOpen(id, s)
 		seen = {}
 		Own.lastOpen[id] = seen
 	end
-	seen[s] = true
+	seen[s] = computed
 end
 function Own.wasOpen(id, s)
 	local seen = Own.lastOpen[id]
-	return seen ~= nil and s ~= nil and seen[s] == true
+	return seen and seen[s]
 end
 Own.pendingEnds, Own.pendingContinued = {}, {} -- fired at the end of the evaluation
 
@@ -15457,17 +15454,31 @@ function Own.endHolds(last)
 	return Own.endDoneAhead(last)
 end
 
--- The end of the loaded leveling guide reached with steps still open before
--- it (Fitz, 2026-12-02: reaching a guide's last step is its end): its last
--- step for everyone (Own.lastWork) done ahead of the live step and the end
--- holding (Own.endHolds), that step seen open this session (Own.wasOpen),
--- or an end recorded before (CharState().guideEnds) that still holds. The
--- live step then goes (evaluateLoaded): the guide is finished and the end
--- flows as any end; the steps left stay open in the step list. Not with the
--- live step past the last one on a class's or race's own steps (the end
--- comes with them), nor with the last step itself held for a level or the
--- group. With "continue" (no GUIDE_END) the end is recorded here, so a
--- reload keeps the guide finished. -> true when reached
+-- Only work carried to a later guide can be left before the last shared
+-- step (#3517). Check past a carried step too, in case another stop is open.
+-- A live step with no open goal is waiting for a level or the party.
+function Own.workBefore(last)
+	for s = computed, last - 1 do
+		local step = guide.steps[s]
+		if s == computed or (not isSkipped(s) and stepApplies(step) and not stepDone(s)) then
+			if Own.groupPending(step) or Own.dungeonPending(step) then return true end
+			local carried = false
+			for g, goal in ipairs(step.goals) do
+				if Own.holds(s, goal) and goalApplies(goal) and not unavailableFor(goal) and not goalDone(s, g, goal) then
+					if not goal.carriedTo then return true end
+					carried = true
+				end
+			end
+			if not carried then return true end
+		end
+	end
+	return false
+end
+
+-- A saved end stands while it holds, including after Unskip. A new end
+-- needs the last step seen open. It may have been reached in turn before
+-- an earlier step reopened, or the player may be finishing it on screen.
+-- Looking at a step already done (pinDone) is only a review.
 function Own.endReached()
 	if placing or not computed or not Own.leveling(guide) then return false end
 	local last = Own.lastWork(0, true, true)
@@ -15475,7 +15486,13 @@ function Own.endReached()
 	local id, ends = guide.id, ns.CharState().guideEnds
 	local holds = Own.endHolds(last)
 	if ends[id] then return holds end
-	if not holds or not Own.wasOpen(id, last) then return false end
+	if not holds then return false end
+	-- An open step the player chose can finish in either end mode.
+	local chosen = pin == last and current == last and not pinDone
+	if not chosen then
+		local seenAt = Own.wasOpen(id, last)
+		if not seenAt or (seenAt < last and Own.workBefore(last)) then return false end
+	end
 	if last ~= current and Own.onlyOpenAccepts(last) and Own.hereAcceptAhead(last) then
 		if Own.lastOpen[id] then Own.lastOpen[id][last] = nil end
 		return false
@@ -15513,9 +15530,9 @@ function Own.noteEnd()
 			end
 			return
 		end
-		-- The last step seen open (or the live step past it, on a class's own
-		-- step): done ahead from here on, it is the end (Own.endReached). One
-		-- that reads done from the start (its quest not offered to this
+		-- Remember where the route was when the last step was still open,
+		-- or when it had reached the class steps beyond it. One that
+		-- reads done from the start (its quest not offered to this
 		-- character), or a `when` step that applies late already done, ends
 		-- the guide only when the rest is done; so does one whose work only
 		-- reads done as unavailable for now (Own.endWorkDone, #998). Trailing
@@ -15710,7 +15727,13 @@ local function evaluateLoaded(active, automatic, syncTarget)
 		local done = stepDone(pin)
 		if done and not pinDone then
 			latchPassed(pin, pin, true)
-			pin = nextOpen(pin, (computed and computed > pin) and computed or nil)
+			-- A deliberate finish goes to the end page, even with a class
+			-- or carried step after the last shared stop.
+			if wasComputed and Own.endedOpen[guide.id] then
+				pin = nil
+			else
+				pin = nextOpen(pin, (computed and computed > pin) and computed or nil)
+			end
 			pinDone = pin and stepDone(pin) or nil
 		else
 			pinDone = done
@@ -26509,6 +26532,8 @@ function Engine.ResetProgress(everything)
 			end
 		end
 	end
+	-- Resume earlier steps must also let this guide complete and hand off again.
+	if Own.endedOpen[id] then completedFired[id] = nil end
 	state.guideEnds[id] = nil
 	state.guideDone[id], state.guideMarked[id], state.guidePassed[id] = nil, nil, nil
 	Own.endOpen[id], Own.endedOpen[id], Own.lastOpen[id], Own.aheadTaken[id] = nil, nil, nil, nil
