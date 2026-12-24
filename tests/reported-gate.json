@@ -7,6 +7,9 @@
 		"5655": { "tests": [
 			{ "cargo": "forge-addontest", "target": "addontest", "file": "rust/crates/forge-addontest/tests/addontest/engine-upgrade.rs", "test": "an_upgrade_keeps_a_carried_hand_in_when_one_step_splits_into_faction_alternatives" }
 		] },
+		"7321": { "tests": [
+			{ "node": "tests/data-corrections.test.js", "test": "the Dark Strand who drop the Glowing Soul Gem stand in Ashenvale only, not in Darkshore (#7321)" }
+		] },
 		"6312": { "tests": [
 			{ "node": "tests/group-finder.test.js", "test": "after a chat slot opens, Test and Find a group can join the finder channel again (#6312)" }
 		] },

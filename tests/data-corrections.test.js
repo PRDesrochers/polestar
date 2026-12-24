@@ -628,6 +628,18 @@ test('Archmage Tervosh and Lady Jaina stand in Theramore\'s tower; the Missing D
 	assert.deepEqual(corrections.npcs[4968].set.spawns, { 1445: { f: 'e', pts: [[66.27, 49.04]] } }, 'Lady Jaina Proudmoore');
 });
 
+// #7321: The Tower of Althalaxx's (970) Glowing Soul Gem drops from the Dark Strand of Ashenvale. The quest database also had
+// them in Darkshore near 41.5,81, and While you're here offered the gem there. `set.spawns` replaces every place;
+// `addSpawns` would leave the Darkshore ones.
+test('the Dark Strand who drop the Glowing Soul Gem stand in Ashenvale only, not in Darkshore (#7321)', () => {
+	for (const id of [3725, 3727, 3728, 3730]) {
+		const { set, addSpawns } = corrections.npcs[id] || {};
+		assert.deepEqual(Object.keys(set?.spawns || {}), ['1440'], `npc ${id}: Ashenvale only`);
+		assert.equal(addSpawns, undefined, `npc ${id}: no other map added`);
+		for (const [x, y] of set.spawns[1440].pts) assert.ok(x > 30 && x < 33 && y > 29 && y < 32, `npc ${id}: ${x},${y} is in the Dark Strand camp`);
+	}
+});
+
 // The 0.4.0 moved-object sweep (players' recorded loot spots against the data's spawns, in world yards through each
 // map's own frame): quest objects every player loots where the data had no place, or only one place of several.
 test('quest objects stand where players loot them: Krom\'zar\'s Banner, the coffers, the Magenta Caps, the Box of Assorted Parts', () => {

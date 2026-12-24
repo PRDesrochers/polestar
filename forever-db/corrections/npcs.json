@@ -425,6 +425,38 @@
 		],
 		"note": "Morin Cloudstalker (npc 2988) walks between the well south-east of Bloodhoof Village and the road west of it (Mulgore 50.3,62.9); our data had only the well. Keeps the well point and adds the western end of his walk."
 	},
+	"3725": {
+		"set": { "spawns": { "1440": { "f": "e", "pts": [[30.38, 31.76], [30.8, 31.61], [30.39, 31], [30.99, 30.89], [31.11, 30.25], [32.59, 29.31], [31.47, 29.31]] } } },
+		"source": [
+			{ "kind": "in-game-check", "ref": "#7321: mcampbell looked for the gem at the Darkshore place and found none; the mobs that drop it are around 32,30 in Ashenvale" },
+			{ "kind": "recording", "ref": "data/recorded/quests.json: quest 970, objective 1, trusted at Ashenvale 31.49,30.7 within 59 yd (39 of 45 people)" }
+		],
+		"note": "Dark Strand Cultist (npc 3725) drops the Glowing Soul Gem of The Tower of Althalaxx (970), and stands only in the Dark Strand camp in Ashenvale (map 1440). The 0.5.1 quest database also gave the mob places in Darkshore near 41.5,81, so While you're here sent a player there for the gem, and there was none (#7321). These are the public spawn rows, all of them in the camp; set.spawns replaces every place, so the Darkshore ones go."
+	},
+	"3727": {
+		"set": { "spawns": { "1440": { "f": "e", "pts": [[31.62, 30.68]] } } },
+		"source": [
+			{ "kind": "in-game-check", "ref": "#7321: mcampbell looked for the gem at the Darkshore place and found none; the mobs that drop it are around 32,30 in Ashenvale" },
+			{ "kind": "recording", "ref": "data/recorded/quests.json: quest 970, objective 1, trusted at Ashenvale 31.49,30.7 within 59 yd (39 of 45 people)" }
+		],
+		"note": "Dark Strand Enforcer (npc 3727) stands only in the Dark Strand camp in Ashenvale, as the Dark Strand Cultist (3725) does: the Darkshore places near 41.5,81 made While you're here offer the Glowing Soul Gem (970) there (#7321)."
+	},
+	"3728": {
+		"set": { "spawns": { "1440": { "f": "e", "pts": [[31.46, 30.14], [32.11, 30.03], [31.85, 29.4]] } } },
+		"source": [
+			{ "kind": "in-game-check", "ref": "#7321: mcampbell looked for the gem at the Darkshore place and found none; the mobs that drop it are around 32,30 in Ashenvale" },
+			{ "kind": "recording", "ref": "data/recorded/quests.json: quest 970, objective 1, trusted at Ashenvale 31.49,30.7 within 59 yd (39 of 45 people)" }
+		],
+		"note": "Dark Strand Adept (npc 3728) stands only in the Dark Strand camp in Ashenvale, as the Dark Strand Cultist (3725) does: the Darkshore places near 41.5,81 made While you're here offer the Glowing Soul Gem (970) there (#7321)."
+	},
+	"3730": {
+		"set": { "spawns": { "1440": { "f": "e", "pts": [[31.84, 31.52], [31.27, 31.49], [31.6, 31.18], [31.32, 30.98]] } } },
+		"source": [
+			{ "kind": "in-game-check", "ref": "#7321: mcampbell looked for the gem at the Darkshore place and found none; the mobs that drop it are around 32,30 in Ashenvale" },
+			{ "kind": "recording", "ref": "data/recorded/quests.json: quest 970, objective 1, trusted at Ashenvale 31.49,30.7 within 59 yd (39 of 45 people)" }
+		],
+		"note": "Dark Strand Excavator (npc 3730) stands only in the Dark Strand camp in Ashenvale, as the Dark Strand Cultist (3725) does: the Darkshore places near 41.5,81 made While you're here offer the Glowing Soul Gem (970) there (#7321)."
+	},
 	"4025": {
 		"addSpawns": {
 			"1442": {
