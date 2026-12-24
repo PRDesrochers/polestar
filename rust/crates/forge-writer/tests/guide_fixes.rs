@@ -261,6 +261,43 @@ fn northshire_abbey_takes_mcbrides_follow_ups_before_brother_paxton() {
 	assert_eq!(after.lines().count(), before.lines().count(), "lines move, none is added or dropped");
 }
 
+// Lakeshire's first stop (#7289) went past Foreman Oslow at the bridge to Shawn, back to Oslow, and down to the docks before
+// the inn. The records make it one loop from the bridge, with Shawn last, and the tip names the givers in that order.
+#[test]
+fn lakeshires_first_stop_is_one_loop_from_the_bridge_7289() {
+	let file = "forever/alliance/03-loch-modan.guide";
+	let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
+	let fixes = document("data/guide-fixes.json");
+	let fixes = json!({ "fixes": fixes["fixes"].as_array().unwrap().iter().filter(|r| r["issue"] == 7289).cloned().collect::<Vec<_>>() });
+	assert_eq!(fixes["fixes"].as_array().unwrap().len(), 5);
+	let ours = |s: &&str| s.lines().any(|l| l.split_whitespace().take(2).eq(["accept", "3741"]));
+	let step_of = |text: &str| text.split("\nstep ").find(ours).unwrap().to_string();
+	// The step as the route build wrote it, so the test still reads after the seed carries the records.
+	let seed = std::fs::read_to_string(root.join("forge/seed/guides").join(file)).unwrap().replace("\r\n", "\n");
+	let old = "Lakeshire\n  tip Cross the long bridge north into town: Shawn and Hilary play by the shore.\n  accept 3741                                 -- Shawn\n  accept 125                                  -- Foreman Oslow\n  accept 118                                  -- Verner Osgood\n  accept 120                                  -- Magistrate Solomon\n  accept 127                                  -- Dockmaster Baren\n  turnin 65                                   -- Wiley the Black\n  accept 132\n  accept 129                                  -- Darcy, inside\n  accept 92                                   -- Chef Breanna, inside\n";
+	let before = seed.replacen(&step_of(&seed), old, 1);
+	let mut tree = BTreeMap::from([(file.to_string(), before.clone())]);
+	let quests = HashSet::from([3741, 125, 118, 120, 127, 65, 132, 129, 92]);
+	let write = |tree: &mut BTreeMap<String, String>, side: &str| apply(tree, &[file.into()], &quests, Some(side), Records { places: None, guide_fixes: Some(&fixes) }, None);
+	let rows = write(&mut tree, "Alliance");
+	assert!(rows.len() == 5 && rows.iter().all(|r| r.state == "applied"), "{rows:?}");
+	let after = tree[file].clone();
+	let step = step_of(&after);
+	let goals: Vec<String> = step.lines().filter(|l| ["accept", "turnin"].contains(&l.split_whitespace().next().unwrap_or(""))).map(|l| l.split_whitespace().take(2).collect::<Vec<_>>().join(" ")).collect();
+	assert_eq!(goals, ["accept 125", "accept 118", "accept 120", "accept 129", "accept 92", "turnin 65", "accept 132", "accept 127", "accept 3741"], "{step}");
+	let tip = step.lines().find(|l| l.trim_start().starts_with("tip ")).unwrap();
+	let named: Vec<usize> = ["Oslow", "Verner", "Solomon", "Darcy", "Breanna", "Wiley", "Baren", "Shawn"].iter().map(|n| tip.find(n).unwrap()).collect();
+	assert!(named.is_sorted(), "{tip}");
+	// Nothing outside the step moves, a second write changes nothing, and the Horde does not take the records.
+	let rest = |text: &str| text.split("\nstep ").filter(|s| !ours(s)).map(str::to_string).collect::<Vec<_>>();
+	assert_eq!(rest(&before), rest(&after));
+	write(&mut tree, "Alliance");
+	assert_eq!(tree[file], after);
+	let mut horde = BTreeMap::from([(file.to_string(), before.clone())]);
+	write(&mut horde, "Horde");
+	assert_eq!(horde[file], before);
+}
+
 #[test]
 fn stone_circle_is_outside_livs_workshop_for_both_factions() {
 	let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");

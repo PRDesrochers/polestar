@@ -17817,6 +17817,128 @@
 			"issue": 3026
 		},
 		{
+			"id": "7289-lakeshire-darcy-after-solomon",
+			"faction": "Alliance",
+			"at": {
+				"quest": 129,
+				"goal": "accept",
+				"guide": "forever/alliance/03-loch-modan"
+			},
+			"follows": {
+				"quest": 120,
+				"goal": "accept"
+			},
+			"note": "#7289: Lakeshire's first stop went from the bridge to Shawn, back past Foreman Oslow, then to the docks and north again to the inn. With this and the next three records it is one loop from the bridge: Oslow, Verner Osgood, Magistrate Solomon, Darcy, Chef Breanna, Wiley the Black, Dockmaster Baren, and Shawn last, on the way back to the bridge. In a straight line from Oslow and back that is about 550 yd instead of 690.",
+			"source": [
+				{
+					"kind": "in-game-check",
+					"ref": "#7289 (0.5.1): walked past Foreman Oslow to Shawn for the step's first quest, then back to Oslow for the second"
+				},
+				{
+					"kind": "client",
+					"ref": "the givers' places on map 1433 (npcs.json): Oslow 341, Verner 415, Solomon 344, Darcy 379, Breanna 343, Wiley 266, Baren 381, Shawn 8965"
+				}
+			],
+			"issue": 7289
+		},
+		{
+			"id": "7289-lakeshire-breanna-after-darcy",
+			"faction": "Alliance",
+			"at": {
+				"quest": 92,
+				"goal": "accept",
+				"guide": "forever/alliance/03-loch-modan"
+			},
+			"follows": {
+				"quest": 129,
+				"goal": "accept"
+			},
+			"note": "#7289: Chef Breanna after Darcy, before Wiley and the docks: see 7289-lakeshire-darcy-after-solomon.",
+			"source": [
+				{
+					"kind": "in-game-check",
+					"ref": "#7289 (0.5.1): walked past Foreman Oslow to Shawn for the step's first quest, then back to Oslow for the second"
+				},
+				{
+					"kind": "client",
+					"ref": "the givers' places on map 1433 (npcs.json): Oslow 341, Verner 415, Solomon 344, Darcy 379, Breanna 343, Wiley 266, Baren 381, Shawn 8965"
+				}
+			],
+			"issue": 7289
+		},
+		{
+			"id": "7289-lakeshire-baren-after-wiley",
+			"faction": "Alliance",
+			"at": {
+				"quest": 127,
+				"goal": "accept",
+				"guide": "forever/alliance/03-loch-modan"
+			},
+			"follows": {
+				"quest": 132,
+				"goal": "accept"
+			},
+			"note": "#7289: Dockmaster Baren on the way back down from the inn to the shore: see 7289-lakeshire-darcy-after-solomon.",
+			"source": [
+				{
+					"kind": "in-game-check",
+					"ref": "#7289 (0.5.1): walked past Foreman Oslow to Shawn for the step's first quest, then back to Oslow for the second"
+				},
+				{
+					"kind": "client",
+					"ref": "the givers' places on map 1433 (npcs.json): Oslow 341, Verner 415, Solomon 344, Darcy 379, Breanna 343, Wiley 266, Baren 381, Shawn 8965"
+				}
+			],
+			"issue": 7289
+		},
+		{
+			"id": "7289-lakeshire-shawn-last",
+			"faction": "Alliance",
+			"at": {
+				"quest": 3741,
+				"goal": "accept",
+				"guide": "forever/alliance/03-loch-modan"
+			},
+			"follows": {
+				"quest": 127,
+				"goal": "accept"
+			},
+			"note": "#7289: Shawn stands on the shore between the docks and the bridge, so he is last: see 7289-lakeshire-darcy-after-solomon.",
+			"source": [
+				{
+					"kind": "in-game-check",
+					"ref": "#7289 (0.5.1): walked past Foreman Oslow to Shawn for the step's first quest, then back to Oslow for the second"
+				},
+				{
+					"kind": "client",
+					"ref": "the givers' places on map 1433 (npcs.json): Oslow 341, Verner 415, Solomon 344, Darcy 379, Breanna 343, Wiley 266, Baren 381, Shawn 8965"
+				}
+			],
+			"issue": 7289
+		},
+		{
+			"id": "7289-lakeshire-tip-in-order",
+			"faction": "Alliance",
+			"at": {
+				"quest": 125,
+				"goal": "accept",
+				"guide": "forever/alliance/03-loch-modan"
+			},
+			"tip": "Cross the long bridge north into town. Foreman Oslow stands at its north end, Verner Osgood by the smithy, Magistrate Solomon in the town hall, Darcy and Chef Breanna inside the inn, Wiley the Black upstairs in it, Dockmaster Baren on the docks, and Shawn and Hilary play by the shore on the way back to the bridge.",
+			"note": "#7289: the tip names the givers in the order the step now takes them; the places are the old tip's.",
+			"source": [
+				{
+					"kind": "in-game-check",
+					"ref": "#7289 (0.5.1): walked past Foreman Oslow to Shawn for the step's first quest, then back to Oslow for the second"
+				},
+				{
+					"kind": "client",
+					"ref": "the givers' places on map 1433 (npcs.json): Oslow 341, Verner 415, Solomon 344, Darcy 379, Breanna 343, Wiley 266, Baren 381, Shawn 8965"
+				}
+			],
+			"issue": 7289
+		},
+		{
 			"id": "3220-marcus-jonathan-rides-the-valley",
 			"faction": "Alliance",
 			"at": {
