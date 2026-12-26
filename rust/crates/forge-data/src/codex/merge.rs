@@ -3449,6 +3449,20 @@ mod tests {
 		assert_eq!([bring[0].get("item").num(), bring[0].get("count").num()], [6265.0, 1.0], "one Soul Shard");
 	}
 
+	// #7413: Scarlet Diversions' command tent burns with the Flame in a Bottle from the box beside its giver, which no
+	// objective names; Lookup's steps led straight to the camp without it.
+	#[test]
+	fn scarlet_diversions_brings_the_flame_in_a_bottle_from_the_shipped_public_mechanics_7413() {
+		let public = include_str!("../../../../../data/mechanics-public.json");
+		let quests = r#"{ "5096": { "id": 5096, "title": "Scarlet Diversions", "objectives": [{ "type": "event", "text": "Destroy the command tent and plant the Scourge banner in the camp" }] } }"#;
+		let mut i = inputs(quests, r#"{ "quests": {} }"#);
+		i.mechanics_public = parse_json(public).unwrap();
+		let codex = merge_codex(&i);
+		let bring = codex.quests.get("5096").get("bring").items();
+		assert_eq!(bring.len(), 1, "{bring:?}");
+		assert_eq!([bring[0].get("item").num(), bring[0].get("count").num()], [12814.0, 1.0], "one Flame in a Bottle");
+	}
+
 	// Find the Gems (2201) is handed in at Talvash's Scrying Bowl, which Talvash's Phial of Scrying calls up wherever
 	// it is used (#5239): the quest's `endItem` ships, so the hand-in guide hands it in where the player stands.
 	#[test]

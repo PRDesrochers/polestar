@@ -2308,6 +2308,9 @@
 		"6497": { "tests": [
 			{"node": "tests/guides-reported-alliance-1-30.test.js", "test": "Ashenvale (#6497): data/places.json pins Alliance Ruuzel (1009.1) to the northern Zoram Strand islet"}
 		] },
+		"7413": { "tests": [
+			{ "node": "tests/data-corrections.test.js", "test": "Scarlet Diversions says to take the Flame in a Bottle from the box beside Derrington first (#7413)" }
+		] },
 		"6517": { "tests": [
 			{ "cargo": "forge-writer", "target": "guide_fixes", "file": "rust/crates/forge-writer/tests/guide_fixes.rs", "test": "supplies_and_studies_is_done_in_the_dustbowl_6517" },
 			{ "node": "tests/guides-reported-horde-30-60.test.js", "test": "Badlands (#6517): data/places.json and data/guide-fixes.json send Supplies and Studies (97663) to the Dustbowl" }

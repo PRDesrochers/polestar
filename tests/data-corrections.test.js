@@ -60,6 +60,13 @@ test('Imp Delivery sends the jar to the alchemy lab in Scholomance (#6110)', () 
 	assert.match(step.fact, /alchemy lab inside Scholomance/);
 });
 
+test('Scarlet Diversions says to take the Flame in a Bottle from the box beside Derrington first (#7413)', () => {
+	const [step] = require('../data/mechanics-public.json').quests[5096].steps;
+	assert.deepEqual([step.action, step.item.id, step.count], ['collect', 12814, 1]);
+	assert.equal(step.target, undefined, 'a targetless collect is what the Codex build turns into `bring`');
+	assert.match(step.fact, /Box of Incendiaries next to High Executor Derrington/);
+});
+
 test('Of Lost Honor says the symbol lies on the lake floor and is clicked, not dropped (#6231)', () => {
 	const { steps: [step] } = require('../data/mechanics-public.json').quests[5845];
 	assert.deepEqual([step.action, step.target.type, step.target.id, step.item], ['collect-object', 'object', 177264, 14625]);

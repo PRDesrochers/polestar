@@ -1101,6 +1101,12 @@
 			],
 			"note": "Fire Plume Forged (5802, the Horde's Scholomance key): as 5801. Source: the game's quest text ('Take the Skeleton Key Mold and 2 Thorium Bars to the top of Fire Plume Ridge in Un'Goro Crater. Use the Skeleton Key Mold by the lava lake'); the server data has the mold's use at the lava lake (objects 4004, 177306). Step 4, the bars with no source to lead to, makes them a goal of Lookup's step (#5218: a player followed the arrow to the lake without them)."
 		},
+		"5096": {
+			"steps": [
+				{ "n": 50, "action": "collect", "item": { "id": 12814, "name": "Flame in a Bottle" }, "count": 1, "fact": "Take the Flame in a Bottle from the Box of Incendiaries next to High Executor Derrington at the Bulwark before you leave: it burns the command tent.", "confidence": "high" }
+			],
+			"note": "Scarlet Diversions (5096): the command tent burns with the Flame in a Bottle (12814), which no objective names and the quest does not hand over; it hands over the Scourge Banner (12807) only. The quest database has the bottle in one object, the Box of Incendiaries (176092), which stands beside the quest's giver, High Executor Derrington (10837), at the Bulwark; the client's item tables have the bottle's use as Destroy Tent (17015). The Horde Azshara guide (50-60/04) already loots it there; Lookup's steps led straight to the camp. Player report #7413."
+		},
 		"5097": {
 			"kinds": [
 				{ "kind": "use-item-on-mob", "confidence": "high" }
