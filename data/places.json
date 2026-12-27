@@ -5602,22 +5602,59 @@
 				"frame": "live",
 				"points": [
 					[
+						30.0,
+						60.6
+					],
+					[
 						28.9,
 						59.8
 					],
 					[
-						30.0,
-						60.6
+						27.68,
+						59.79
+					],
+					[
+						24.53,
+						59.04
+					],
+					[
+						26.07,
+						57.19
+					],
+					[
+						25.6,
+						54.93
+					],
+					[
+						27.07,
+						54.66
+					],
+					[
+						29.21,
+						53.73
+					],
+					[
+						28.96,
+						58.1
 					]
 				]
 			},
-			"note": "Slay the Spitelash: Spitelash Warriors (46-47) and Screamers (47-48) looped along Azshara's south-western shore (28.9,59.8 -> 30.0,60.6), clear of the northern Blackmaw Thralls (55-57, elite).",
+			"note": "Slay the Spitelash: 8 Spitelash Warriors (46-47) and 8 Screamers (47-48). The loop had two points on the south-western shore, 28.9,59.8 and 30.0,60.6, with 2 of the 24 warrior spawns and 2 of the 23 screamer spawns within 60 yd of it, so the area on the map left out most of them. It now goes on north and west through the ruins, where players killed most of theirs, and passes 7 warrior and 8 screamer spawns. It leaves out the spawns further north and east: Cliff Walker (6148, levels 52-53, elite) is about 130 yd from the loop and Grok'lo Mok'lo (238415, level 60, elite) about 150 yd, and level 49-52 naga stand among the eastern ones.",
 			"source": [
 				{
+					"kind": "recording",
+					"ref": "data/recorded/quests.json, quest 88807 objectives 1 and 2 (trusted, 16 and 17 players): the six places with 8 players or more (30.68,53.39, 26.69,56.12 and 24.08,59.65 for the warriors, 29.3,52.47, 26.41,55.94 and 23.91,59.71 for the screamers, map 1447) are 165 to 255 yd from the old loop and within 80 yd of the new one"
+				},
+				{
 					"kind": "client",
-					"ref": "Spitelash Warrior (6190) at 28.9,59.8 and Spitelash Screamer (6193) at 30.0,60.6 are >210 yd clear of any level 49+ or elite spawns in the game data."
+					"ref": "forever-db/data/spawn.jsonl: Spitelash Warrior (6190) and Spitelash Screamer (6193) spawns on map 1447; every point of the loop is one of them, to within 2 yd"
+				},
+				{
+					"kind": "in-game-check",
+					"ref": "#7416 (ZappaZ, Hunter 49): the area shown for the quest is too small"
 				}
-			]
+			],
+			"issue": 7416
 		},
 		{
 			"id": "alliance-azshara-3601-east-crates-1",

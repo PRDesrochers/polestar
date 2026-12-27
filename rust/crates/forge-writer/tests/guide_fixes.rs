@@ -338,6 +338,40 @@ fn supplies_and_studies_is_done_in_the_dustbowl_6517() {
 	assert_eq!(tree[file], after);
 }
 
+// ZappaZ (#7416): Slay the Spitelash (88807) looped over two points on Azshara's south-western shore, with 4 of the
+// mobs' 47 spawns near them. The place record goes on through the western ruins, where most players killed theirs.
+#[test]
+fn spitelash_loop_goes_on_through_the_western_ruins_7416() {
+	let file = "forever/alliance/40-50/04-tanaris.guide";
+	let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
+	let all = document("data/places.json");
+	let places = json!({ "places": all["places"].as_array().unwrap().iter().filter(|r| r["issue"] == 7416).collect::<Vec<_>>() });
+	let ours = |s: &&str| s.lines().any(|l| l.trim_start().starts_with("kill 6190 quest 88807"));
+	let step_of = |text: &str| text.split("\nstep ").find(ours).unwrap().to_string();
+	// The step as the route build wrote it, so the test still reads after the seed carries the record.
+	let seed = std::fs::read_to_string(root.join("forge/seed/guides").join(file)).unwrap().replace("\r\n", "\n");
+	let old = "The western shore\n  zone Azshara\n  loop\n  goto 28.9,59.8 map 1447 r 12\n  goto 30.0,60.6 map 1447 r 12\n  kill 6190 quest 88807               -- Spitelash Warrior\n  kill 6193 quest 88807               -- Spitelash Screamer\n";
+	let before = seed.replacen(&step_of(&seed), old, 1);
+	let mut tree = BTreeMap::from([(file.to_string(), before.clone())]);
+	let write = |tree: &mut BTreeMap<String, String>, side: &str| apply(tree, &[file.into()], &HashSet::from([88807]), Some(side), Records { places: Some(&places), guide_fixes: None }, None);
+	let rows = write(&mut tree, "Alliance");
+	assert!(rows.len() == 1 && rows[0].state == "applied", "{rows:?}");
+	let after = tree[file].clone();
+	let step = step_of(&after);
+	let gotos: Vec<&str> = step.lines().map(str::trim).filter(|l| l.starts_with("goto ")).collect();
+	let want = ["30,60.6", "28.9,59.8", "27.68,59.79", "24.53,59.04", "26.07,57.19", "25.6,54.93", "27.07,54.66", "29.21,53.73", "28.96,58.1"].map(|p| format!("goto {p} map 1447 live"));
+	assert_eq!(gotos, want, "{step}");
+	assert!(step.contains("  loop\n  goto 30,60.6") && step.contains("kill 6193 quest 88807"), "{step}");
+	// Nothing outside the step moves, a second write changes nothing, and the Horde does not take the record.
+	let rest = |text: &str| text.split("\nstep ").filter(|s| !ours(s)).map(str::to_string).collect::<Vec<_>>();
+	assert_eq!(rest(&before), rest(&after));
+	write(&mut tree, "Alliance");
+	assert_eq!(tree[file], after);
+	let mut horde = BTreeMap::from([(file.to_string(), before.clone())]);
+	write(&mut horde, "Horde");
+	assert_eq!(horde[file], before);
+}
+
 #[test]
 fn desolace_insane_druids_routes_through_the_barrow_den_entrance_first() {
 	let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");

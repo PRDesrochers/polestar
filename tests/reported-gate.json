@@ -1639,6 +1639,10 @@
 		"1993": { "tests": [
 			{ "cargo": "forge-addontest", "target": "addontest", "file": "rust/crates/forge-addontest/tests/addontest/dungeons-pickup.rs", "test": "a_waiting_quest_s_line_is_plain_text_marked_accent_never_a_colour_code_the_window_prints_1993" }
 		] },
+		"7416": { "tests": [
+			{ "cargo": "forge-writer", "target": "guide_fixes", "file": "rust/crates/forge-writer/tests/guide_fixes.rs", "test": "spitelash_loop_goes_on_through_the_western_ruins_7416" },
+			{ "node": "tests/guides-reported-alliance-30-60.test.js", "test": "Azshara (#7416): the Spitelash loop in data/places.json passes the places where most players killed them" }
+		] },
 		"1999": { "tests": [
 			{ "node": "tests/guides-reported-alliance-30-60.test.js", "test": "Bennistrov's report (#1999): Feralas never grinds on Rage Scar yetis and Improved Quality (7733) runs on outer 46-47 yetis on the 50-60/02-felwood pass" }
 		] },

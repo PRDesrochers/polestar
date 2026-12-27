@@ -4463,6 +4463,35 @@ test('#3499: both factions meet Privateer Bloads at the bank for Akiris by the B
 	}
 });
 
+// #7416 (ZappaZ, 0.5.1 Beta): Slay the Spitelash (88807) searched two points on Azshara's south-western shore, so the
+// area on the map left out most of the spawns. The loop goes on through the ruins where players' recordings place the kills.
+test('Azshara (#7416): the Spitelash loop in data/places.json passes the places where most players killed them', () => {
+	const read = (file) => JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', file), 'utf8'));
+	const place = read('places.json').places.find((p) => p.quest === 88807 && p.faction === 'Alliance');
+	const loop = place.path.points;
+	assert.equal(place.path.map, 1447);
+	// Azshara is 5070.8 by 3381.3 yd (TravelData.lua), so a map percent is 50.708 by 33.813 yd.
+	const yd = ([x, y]) => [x * 50.708, y * 33.813];
+	const toLeg = (p, a, b) => {
+		const [[px, py], [ax, ay], [bx, by]] = [p, a, b].map(yd);
+		const [dx, dy] = [bx - ax, by - ay];
+		const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy)));
+		return Math.hypot(px - ax - t * dx, py - ay - t * dy);
+	};
+	const away = (p) => Math.min(...loop.map((a, i) => toLeg(p, a, loop[(i + 1) % loop.length])));
+	const quests = read('recorded/quests.json');
+	const recorded = quests['88807'] || quests.quests['88807'];
+	for (const line of [1, 2]) {
+		const spots = recorded.objectives.find((o) => o.line === line).at.value;
+		const people = (list) => list.reduce((sum, s) => sum + s.voters, 0);
+		const near = spots.filter((s) => away([s.x, s.y]) <= 80);
+		assert.ok(spots.length >= 5, `objective ${line}: the recordings place the kills`);
+		assert.ok(people(near) >= people(spots) * 0.6, `objective ${line}: ${people(near)} of ${people(spots)} recorded players within 80 yd of the loop`);
+	}
+	assert.ok(away([28.44, 50.09]) >= 120, 'clear of Cliff Walker (6148, elite)');
+	assert.ok(away([32.2, 54.4]) >= 140, "clear of Grok'lo Mok'lo (238415, elite)");
+});
+
 // #6869 (Zeriodasu, 0.5.0.3 Beta): turning in Arcane Runes (3449) at Pilot Xiggs Fuselighter requires firing the
 // Standard Issue Flare Gun (10444); offer it as an optional use row before turnin 3449 and note Ironforge's
 // repeatable Signal for Pickup if the player lost the flare gun.
