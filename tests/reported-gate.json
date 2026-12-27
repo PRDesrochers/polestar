@@ -32,6 +32,10 @@
 			{ "node": "tests/guides-reported-misc.test.js", "test": "single-pet vendor guides wait for the pet purchase at its seller (#6317)" },
 			{ "node": "tests/guides-reported-misc.test.js", "test": "the White Kitten guide stays at an out-of-stock vendor and finishes on acquisition (#6317)" }
 		] },
+		"7407": { "tests": [
+			{ "node": "tests/lookup-drop-spot.test.js", "test": "a mob more than 5 levels above gives way to one within reach that drops the item too (#7407)" },
+			{ "node": "tests/lookup-drop-spot.test.js", "test": "when every mob that drops the item is far above, the step still leads to one (#7407)" }
+		] },
 		"4259": { "tests": [
 			{ "cargo": "forge-guide", "target": "guide", "file": "rust/crates/forge-guide/tests/guide/dsl_heights.rs", "test": "spawn_spots_get_the_z_of_a_spawn_within_15_yards_else_within_their_own_radius_4352_a_collects_by_its_sources" }
 		] },

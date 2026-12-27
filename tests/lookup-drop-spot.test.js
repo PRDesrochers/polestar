@@ -35,19 +35,20 @@ function fixture(count) {
 
 // The quest's Lookup guide: where its collect goal points.
 function spot(count, opts = {}) {
-	const { compact = false, split = false, noTravel = false, setup = '' } =
+	const { compact = false, split = false, noTravel = false, setup = '', levels = null, at = 50 } =
 		typeof opts === 'string' ? { setup: opts } : opts;
 	const codex = fixture(count);
 	if (split) {
 		codex.npcs[CAMP].spawns = [codex.npcs[CAMP].spawns[0], { map: 9001, x: 98, y: 98, f: 'e' }];
 		codex.items[HIDE].sources[0].chance = 70;
 	} else if (compact) codex.npcs[CAMP].spawns = codex.npcs[CAMP].spawns.slice(0, 1);
+	if (levels) [codex.npcs[LONE].level, codex.npcs[CAMP].level] = levels;
 	const pack = writeCodexPack(codex);
 	const maps = Object.entries(codex.frames).map(([id, frame]) => `w.addMap(${id}, ${luaValue({ name: codex.zones[id].name, ...frame })})`).join('\n');
 	try {
 		return runAddon({
 			stubs: ['stub_world.lua'],
-			before: `${pack.stubLua}\nlocal w = stub.world\n${maps}\nw.level = 20\nw.race, w.raceName, w.faction = "Human", "Human", "Alliance"\nw.class, w.className = "WARRIOR", "Warrior"\nw.moveTo(9001, 50, 50)`,
+			before: `${pack.stubLua}\nlocal w = stub.world\n${maps}\nw.level = 20\nw.race, w.raceName, w.faction = "Human", "Human", "Alliance"\nw.class, w.className = "WARRIOR", "Warrior"\nw.moveTo(9001, ${at}, ${at})`,
 			addons: [{ name: 'Polestar', files: ['Core/Core.xml', 'Lookup/Lookup.xml', 'Dungeons/Dungeons.xml', 'Quests/AuctionBuys.lua'] }],
 			login: true,
 			script: `assert(Polestar.Codex.Load())
@@ -196,4 +197,17 @@ C.Npc = function(id) if id == 123 then return auctioneer end return old(id) end`
 	assert.deepEqual(spot(10, setup), { x: 50, y: 50 });
 	assert.equal(spot(10, setup + '\nauctioneer.faction = "H"').y, 30);
 	assert.equal(spot(10, setup + '\nPolestar.Compat.ItemKind = function() return 12 end').y, 30);
+});
+
+// #7407: Barbecued Buzzard Wings sent a level 39 to the level 55 Sky Shadows of Deadwind Pass, the nearest droppers, not to
+// the Badlands' buzzards. The character here is level 20 and stands beside the lone mob.
+test('a mob more than 5 levels above gives way to one within reach that drops the item too (#7407)', () => {
+	const near = { at: 69 };
+	assert.deepEqual(spot(1, { ...near, levels: [20, 21] }), { x: 70, y: 70 }, 'the near mob, at the level of the character');
+	assert.deepEqual(spot(1, { ...near, levels: [25, 21] }), { x: 70, y: 70 }, '5 levels above is within reach');
+	for (const count of [1, 10]) assert.equal(spot(count, { ...near, levels: [36, 21] }).y, 30, `16 levels above, ${count} wanted: the camp`);
+});
+
+test('when every mob that drops the item is far above, the step still leads to one (#7407)', () => {
+	assert.deepEqual(spot(1, { at: 69, levels: [36, 36] }), { x: 70, y: 70 });
 });

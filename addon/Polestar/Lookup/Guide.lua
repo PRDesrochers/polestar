@@ -314,6 +314,37 @@ local function rareGivesWay(item)
 	return topRare and common
 end
 
+-- Mobs more than LEVEL_GAP levels above the character give way to the item's
+-- other sources (Lookup/Sources.lua's MOB_LEVEL_GAP, which marks such a row out
+-- of reach) when one within reach gives it COMMON_CHANCE percent of the time or
+-- more and needs no group (#7407: Barbecued Buzzard Wings sent a level 39 to
+-- the level 55 Sky Shadows of Deadwind Pass, not to the Badlands' buzzards). Without one the item is farmed
+-- where it drops, as before. -> the highest mob level itemSpot and itemFrom
+-- take, or nil
+local LEVEL_GAP = 5
+
+local function levelCap(item)
+	local C = Codex()
+	local cap = (Lookup.PlayerInfo and Lookup.PlayerInfo().level or 1) + LEVEL_GAP
+	local over, within = false, false
+	for _, src in ipairs(item.sources or {}) do
+		local rec, kind
+		if src.type == "drop" and src.npc then
+			rec, kind = C.Npc(src.npc), "npc"
+		elseif src.type == "object" and src.object then
+			rec, kind = C.Object(src.object), "object"
+		end
+		if rec and rec.spawns and #rec.spawns > 0 then
+			if kind == "npc" and rec.level and rec.level > cap then
+				over = true
+			elseif (src.chance or 0) >= COMMON_CHANCE and soloSource(kind, rec, src.chance) and not rec.rare then
+				within = true
+			end
+		end
+	end
+	return over and within and cap or nil
+end
+
 -- Expected travel + farm seconds for a placed item source when a travel estimate
 -- `travel` exists, keeping single-spawn bottlenecks costly when `need` exceeds
 -- the source's spawn count (#5229, #6446).
@@ -346,6 +377,7 @@ local function itemSpot(itemId, from, inside, direct, need)
 	-- best[1]: the best placed source that needs no group; best[2]: the best of all.
 	local best, placed, placedChance, placedName, placedId, placedKind = {}, nil, nil, nil, nil, nil
 	local noRare = rareGivesWay(item)
+	local cap = levelCap(item)
 	for _, src in ipairs(item.sources or {}) do
 		local rec, kind, id
 		if src.type == "drop" and src.npc then
@@ -355,6 +387,8 @@ local function itemSpot(itemId, from, inside, direct, need)
 		end
 		-- A rare the common droppers stand in for (rareGivesWay) is no source here.
 		if noRare and kind == "npc" and rec and rec.rare then rec, kind = nil, nil end
+		-- Nor is a mob out of reach while one within it gives the item (levelCap).
+		if cap and kind == "npc" and rec and rec.level and rec.level > cap then rec, kind = nil, nil end
 		local chance = src.chance or 0
 		if rec and rec.spawns and #rec.spawns > 0 then
 			local s, travel = Lookup.Nearest(rec.spawns, from, true)
@@ -429,6 +463,7 @@ local function itemFrom(goal, itemId, chosenId, chosenKind)
 	if not item then return goal end
 	local located, solo = {}, {}
 	local noRare = rareGivesWay(item)
+	local cap = levelCap(item)
 	for _, src in ipairs(item.sources or {}) do
 		local kind, rec
 		if src.type == "drop" and src.npc then
@@ -436,7 +471,8 @@ local function itemFrom(goal, itemId, chosenId, chosenKind)
 		elseif src.type == "object" and src.object then
 			kind, rec = "object", C.Object(src.object)
 		end
-		if rec and rec.name and rec.spawns and #rec.spawns > 0 and not (noRare and kind == "npc" and rec.rare) then
+		local out = kind == "npc" and rec and ((noRare and rec.rare) or (cap and rec.level and rec.level > cap))
+		if rec and rec.name and rec.spawns and #rec.spawns > 0 and not out then
 			local s = { kind = kind, id = src.npc or src.object, rec = rec, chance = src.chance or 0 }
 			located[#located + 1] = s
 			if soloSource(kind, rec, src.chance) then solo[#solo + 1] = s end
