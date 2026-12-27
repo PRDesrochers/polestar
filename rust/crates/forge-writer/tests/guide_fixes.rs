@@ -67,6 +67,39 @@ fn riverglades_old_rot_chum_hand_in_waits_for_the_harpoon() {
 	}
 }
 
+// Dsin (#7425): Jaedenar's step used the Empty Tainted Ooze Jar of A Little Slime Goes a Long Way (4512) without saying
+// that it comes out of the Package of Empty Ooze Containers. The tip names the package and keeps its warning.
+#[test]
+fn jaedenar_says_where_the_empty_ooze_jars_are_7425() {
+	let file = "forever/alliance/50-60/02-felwood.guide";
+	let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
+	let all = document("data/guide-fixes.json");
+	let fixes = json!({ "fixes": all["fixes"].as_array().unwrap().iter().filter(|r| r["id"] == "4231-tainted-ooze-jar-use").collect::<Vec<_>>() });
+	let ours = |s: &&str| s.lines().any(|l| l.trim_start().starts_with("collect 11949 quest 4512.2"));
+	let step_of = |text: &str| text.split("\nstep ").find(ours).unwrap().to_string();
+	// The tip as the route build wrote it, so the test still reads after the seed carries the record.
+	let seed = std::fs::read_to_string(root.join("forge/seed/guides").join(file)).unwrap().replace("\r\n", "\n");
+	let step = step_of(&seed);
+	let tip = step.lines().find(|l| l.trim_start().starts_with("tip Jaedenar is the ruined temple")).unwrap();
+	let old =
+		"  tip Jaedenar is the ruined temple north of the glen, and Tainted Oozes slide around its fel pools. Careful: the Spirit of Trey Lightforge (53, elite) haunts the west end around 35,60.";
+	let before = seed.replacen(tip, old, 1);
+	let mut tree = BTreeMap::from([(file.to_string(), before.clone())]);
+	let write = |tree: &mut BTreeMap<String, String>| apply(tree, &[file.into()], &HashSet::from([4512]), Some("Alliance"), Records { places: None, guide_fixes: Some(&fixes) }, None);
+	let rows = write(&mut tree);
+	assert!(rows.len() == 1 && rows[0].state == "applied", "{rows:?}");
+	let after = tree[file].clone();
+	let step = step_of(&after);
+	assert!(step.contains("The empty jars are in the Package of Empty Ooze Containers in your bags: open it first."), "{step}");
+	assert_eq!(step.matches("Spirit of Trey Lightforge").count(), 1, "{step}");
+	assert!(step.contains("use 11948 quest 4512.2"), "{step}");
+	// Nothing outside the step moves, and a second write changes nothing.
+	let rest = |text: &str| text.split("\nstep ").filter(|s| !ours(s)).map(str::to_string).collect::<Vec<_>>();
+	assert_eq!(rest(&before), rest(&after));
+	write(&mut tree);
+	assert_eq!(tree[file], after);
+}
+
 #[test]
 fn alliance_bloodsail_hand_in_shares_the_return_after_zanzil_4934() {
 	let all = document("data/guide-fixes.json");

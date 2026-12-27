@@ -3967,6 +3967,16 @@ test("forever/alliance/50-60/02-felwood.guide: Pokey's report: both ooze steps s
 });
 
 
+// #7425 (Dsin, 0.5.1 Beta): Jaedenar's step used the Empty Tainted Ooze Jar without a word of where it is: it comes out
+// of the Package of Empty Ooze Containers, which only the later Cursed Oozes step opens. The tip names the package.
+test('Felwood (#7425): the first ooze step of A Little Slime Goes a Long Way says the jars are in the package', () => {
+	const fixes = JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', 'guide-fixes.json'), 'utf8')).fixes;
+	const tips = fixes.filter((f) => f.tip && f.at && f.at.quest === 4512 && f.at.objective === 2 && f.at.guide === 'forever/alliance/50-60/02-felwood');
+	assert.equal(tips.length, 1, 'one record writes the tip');
+	assert.match(tips[0].tip, /empty jars are in the Package of Empty Ooze Containers in your bags: open it first/);
+	assert.match(tips[0].tip, /Careful: the Spirit of Trey Lightforge/, 'the warning stays');
+});
+
 // #4253 (nepyanbin, zhCN): the note on Eridan's next task named the quest Ancient Spirit (4261), but the compiler took
 // the words for the same-named creature, so other languages showed the creature's name there. The note writes the
 // quest's token itself.

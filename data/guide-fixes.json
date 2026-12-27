@@ -19712,10 +19712,13 @@
 			"id": "4231-tainted-ooze-jar-use",
 			"faction": "Alliance",
 			"at": { "quest": 4512, "goal": "objective", "objective": 2, "guide": "forever/alliance/50-60/02-felwood" },
-			"tip": "Jaedenar is the ruined temple north of the glen, and Tainted Oozes slide around its fel pools. Careful: the Spirit of Trey Lightforge (53, elite) haunts the west end around 35,60.",
-			"note": "#4231: a Filled Tainted Ooze Jar is made by using an Empty Tainted Ooze Jar (from Laris's package) on a Tainted Ooze's remains, as the Cursed Ooze tip of Jadefire Glen says for its jar; the Jaedenar step named the oozes only in a comment, so the player was told to kill them and nothing more.",
+			"tip": "Jaedenar is the ruined temple north of the glen, and Tainted Oozes slide around its fel pools. The empty jars are in the Package of Empty Ooze Containers in your bags: open it first. Careful: the Spirit of Trey Lightforge (53, elite) haunts the west end around 35,60.",
+			"note": "#4231: a Filled Tainted Ooze Jar is made by using an Empty Tainted Ooze Jar (from Laris's package) on a Tainted Ooze's remains, as the Cursed Ooze tip of Jadefire Glen says for its jar; the Jaedenar step named the oozes only in a comment, so the player was told to kill them and nothing more. #7425: the step used the Empty Tainted Ooze Jar without saying that it comes out of the Package of Empty Ooze Containers, which only the later Cursed Oozes step opens, so the tip names the package.",
 			"source": [
-				{ "kind": "in-game-check", "ref": "#4231 (Pokey): the jars in the bags are used on the ooze's corpse to fill them" }
+				{ "kind": "in-game-check", "ref": "#4231 (Pokey): the jars in the bags are used on the ooze's corpse to fill them" },
+				{ "kind": "in-game-check", "ref": "#7425 (Dsin, 0.5.1): a container in the bags gives the two items the quest needs, and the step did not say so" },
+				{ "kind": "client", "ref": "forever-db/data/item.jsonl: 11912 Package of Empty Ooze Containers, 11914 Empty Cursed Ooze Jar, 11948 Empty Tainted Ooze Jar" },
+				{ "kind": "questie", "ref": "quests.json 4512: source item 11912; items.json 11914 and 11948: container 11912" }
 			],
 			"issue": 4231
 		},

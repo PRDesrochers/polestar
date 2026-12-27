@@ -1645,6 +1645,10 @@
 		"2014": { "tests": [
 			{ "node": "tests/data-corrections.test.js", "test": "Henrig Lonebrow's Journal lies where players loot it now, its old spot gone (#2014)" }
 		] },
+		"7425": { "tests": [
+			{ "node": "tests/guides-reported-alliance-30-60.test.js", "test": "Felwood (#7425): the first ooze step of A Little Slime Goes a Long Way says the jars are in the package" },
+			{ "cargo": "forge-writer", "target": "guide_fixes", "file": "rust/crates/forge-writer/tests/guide_fixes.rs", "test": "jaedenar_says_where_the_empty_ooze_jars_are_7425" }
+		] },
 		"2039": { "tests": [
 			{ "cargo": "forge-gamedata", "target": "forever", "file": "rust/crates/forge-gamedata/tests/forever.rs", "test": "with_both_installed_wowf_wins_whatever_the_order" },
 			{ "cargo": "forge", "target": "doctor", "file": "rust/crates/forge/tests/doctor.rs", "test": "the_live_client_wowf_is_the_one_doctor_reads" }
