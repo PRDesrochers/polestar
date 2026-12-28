@@ -5671,11 +5671,14 @@
 		"set": {
 			"byLetter": true,
 			"pre": [
-				78699
+				78699,
+				6681
 			],
-			"preAny": [
-				78699
-			]
+			"preAll": [
+				78699,
+				6681
+			],
+			"preAny": []
 		},
 		"source": [
 			{
@@ -5685,9 +5688,13 @@
 			{
 				"kind": "recording",
 				"ref": "players' in-game recordings (to 2026-12-08): 8 Rogues accepted Fool Me Twice (80526) and The Talisman of Kazdor (80411) at levels 45 to 51 (three at level 45, confirming minLevel 45); all 5 recorded from below level 30 had completed The Eye of Bhossca (78699) first, while 2 Rogues recorded from below level 26 who skipped 78699 were not offered 80526 at levels 49 to 60 (#6233)"
+			},
+			{
+				"kind": "in-game-check",
+				"ref": "#7434 (Pasta, 0.5.1): a level 50 Night Elf Rogue with The Eye of Bhossca (78699) handed in could take Fool Me Twice only after also handing in The Manor, Ravenholdt (6681) and then going back to a major city for the letter. A second player's account quoted there lists the same quests before the letter came, in Undercity"
 			}
 		],
-		"note": "Fool Me Twice (Fahrad, Ravenholdt Manor; it leads to The Talisman of Kazdor 80411 in Zul'Farrak) requires The Eye of Bhossca (78699) and comes after a letter, like C's jobs before it: once the earlier Rogue class quests are done (minLevel 45, verified in recordings), the letter arrives in the mailbox on the next visit to a capital city, and only then does Fahrad offer it. Without pre 78699, Zul'Farrak's pick-up guide routed Rogues who had not finished the Scarlet Monastery job to Ravenholdt Manor (#6233)."
+		"note": "Fool Me Twice (Fahrad, Ravenholdt Manor; it leads to The Talisman of Kazdor 80411 in Zul'Farrak) requires The Eye of Bhossca (78699) and The Manor, Ravenholdt (6681), and comes after a letter, like C's jobs before it: once both are done (minLevel 45, verified in recordings), the letter arrives in the mailbox on the next visit to a capital city, and only then does Fahrad offer it. Without pre 78699, Zul'Farrak's pick-up guide routed Rogues who had not finished the Scarlet Monastery job to Ravenholdt Manor (#6233); without 6681 it did the same to Rogues who had never handed in the Seal of Ravenholdt (#7434)."
 	},
 	"78830": {
 		"set": {

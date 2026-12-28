@@ -3,7 +3,7 @@
 // - Mage Polymorph: Pig (9364 / 90789, #6036)
 // - Gelkis Centaur Economic Warfare (92812, both factions)
 // - Windshapers Runecloth donations (99199, 99200, Horde race mask)
-// - Rogue Zul'Farrak chain prerequisite (80526 -> 78699, #6233; minLevel stays 45 per recordings & #5228)
+// - Rogue Zul'Farrak chain prerequisites (80526 -> 78699, #6233, and 6681, #7434; minLevel stays 45 per recordings & #5228)
 // - Chief Engineer Scooty minimum level (2842, #6157)
 
 const { test } = require('node:test');
@@ -43,11 +43,12 @@ test('Windshapers Runecloth donations (99199, 99200) carry the Horde race mask, 
 	assert.deepEqual(q[99200].set.objectives, [{ type: 'item', id: 14047, count: 20, text: 'Runecloth' }]);
 });
 
-test('Fool Me Twice (80526) requires The Eye of Bhossca (78699) and keeps minLevel 45 (#6233, #5228)', () => {
+test('Fool Me Twice (80526) requires The Eye of Bhossca (78699) and The Manor, Ravenholdt (6681), and keeps minLevel 45 (#6233, #7434, #5228)', () => {
 	assert.equal(q[80526].set.byLetter, true);
-	assert.deepEqual(q[80526].set.pre, [78699]);
-	assert.deepEqual(q[80526].set.preAny, [78699]);
-	assert.deepEqual(blockingPrereqs({ id: 80526, start: { npc: [6707] }, ...q[80526].set }), { all: [], any: [78699] });
+	assert.deepEqual(q[80526].set.pre, [78699, 6681]);
+	assert.deepEqual(q[80526].set.preAll, [78699, 6681]);
+	assert.deepEqual(q[80526].set.preAny, []);
+	assert.deepEqual(blockingPrereqs({ id: 80526, start: { npc: [6707] }, ...q[80526].set }), { all: [78699, 6681], any: [] });
 	assert.equal(q[80526].set.minLevel, undefined, 'minLevel stays 45 as confirmed by player recordings');
 });
 
