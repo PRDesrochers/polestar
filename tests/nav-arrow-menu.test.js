@@ -43,6 +43,12 @@ local function labels(items)
 	return out
 end
 
+local function submenus(items)
+	local out = {}
+	for _, it in ipairs(items) do if it.submenu then out[#out + 1] = it.text end end
+	return out
+end
+
 local function findItem(items, text)
 	for _, it in ipairs(items) do
 		if not it.separator and it.text == text then return it end
@@ -76,6 +82,7 @@ test('right-clicking the arrow opens its menu with waypoint, nearby, arrow and s
 			shownAfterDragOff = shownAfterDragOff,
 			resetDisabled = reset and reset.disabled or false,
 			lockChecked = lock and lock.checked or false,
+			submenus = submenus(first.items),
 		})`);
 	assert.equal(out.count, 1);
 	assert.equal(out.short, true, 'the arrow menu is a short action menu with no filter box');
@@ -85,9 +92,9 @@ test('right-clicking the arrow opens its menu with waypoint, nearby, arrow and s
 	assert.equal(out.resetDisabled, true, 'Reset arrow position is disabled at the default position');
 	assert.equal(out.lockChecked, false, 'Lock arrow reflects ui.lockHud');
 	assert.deepEqual(out.labels, [
-		'Nearby services  \u203a',
+		'Nearby services',
 		'-',
-		'Route style  \u203a',
+		'Route style',
 		'Point arrow at end goal',
 		'Arrival sound',
 		'-',
@@ -97,6 +104,7 @@ test('right-clicking the arrow opens its menu with waypoint, nearby, arrow and s
 		'-',
 		'Arrow settings',
 	]);
+	assert.deepEqual(out.submenus, ['Nearby services', 'Route style'], 'the rows that open another list carry its arrow (#7474)');
 });
 
 test('contextual items: manual override, multi-spot objective, held corpse target and no target', () => {
@@ -188,7 +196,7 @@ test('actions: clear waypoint, lock arrow, hide arrow, reset arrow position and 
 test('Nearby services opens anchored to the arrow with a Back button that returns to the arrow menu', () => {
 	const [out] = run(`
 		rightClick()
-		local nearRow = findItem(opened[1].items, "Nearby services  \\226\\128\\186")
+		local nearRow = findItem(opened[1].items, "Nearby services")
 		nearRow.onClick()
 		local nearPage = opened[2]
 		local backRow = findItem(nearPage.items, "Back")
@@ -198,7 +206,7 @@ test('Nearby services opens anchored to the arrow with a Back button that return
 			nearCount = #nearPage.items,
 			firstNear = nearPage.items[1].text,
 			hasRepair = findItem(nearPage.items, "Repair") ~= nil,
-			hasVendor = findItem(nearPage.items, "Vendor  \\226\\128\\186") ~= nil,
+			hasVendor = findItem(nearPage.items, "Vendor") ~= nil,
 			returned = findItem(backMenu.items, "Arrow settings") ~= nil,
 			menuStillShown = W.MenuShown(A.frame),
 		})`);
@@ -214,7 +222,7 @@ test('route style, route lines and arrival sound settings work from the arrow me
 		Polestar.RegisterDefaults("nav", { routeLines = true })
 		rightClick()
 		local items = opened[1].items
-		local styleRow = findItem(items, "Route style  \\226\\128\\186")
+		local styleRow = findItem(items, "Route style")
 		local linesRow = findItem(items, "Route lines")
 		local soundRow = findItem(items, "Arrival sound")
 

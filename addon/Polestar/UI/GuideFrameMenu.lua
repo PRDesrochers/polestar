@@ -92,7 +92,7 @@ ns.UI.GuideFrame.Part(function(GF)
 		local n = open and #open or 0
 		local mini = GF.Minimal() and n > 0
 		local several = n >= 2 or mini
-		local tabsRow = several and { text = string.format(L["Open tabs (%d)"], n) .. "  \226\128\186", icon = "guides",
+		local tabsRow = several and { text = string.format(L["Open tabs (%d)"], n), submenu = true, icon = "guides",
 			flyout = GF.TabListItems, onClick = function() openTabsPage(button) end }
 		-- The window's toggles on top, then groups, each after a separator: the
 		-- guide, its tabs and finding things; Free mode; this step; the quest
@@ -161,7 +161,7 @@ ns.UI.GuideFrame.Part(function(GF)
 		-- Nearby services and All steps, while the header does not show them:
 		-- Nearby's own page of services (openNearby), the step browser.
 		if not lite and not inHeader("Nearby") then
-			add({ text = L["Nearby services"] .. "  \226\128\186", icon = "icon-goto", onClick = function() GF.OpenNearby(button) end })
+			add({ text = L["Nearby services"], submenu = true, icon = "icon-goto", onClick = function() GF.OpenNearby(button) end })
 		end
 		if not lite and UI.ShowGoTo then
 			add({ text = L["Go to\226\128\166"], icon = "search", onClick = function() UI.ShowGoTo() end })
@@ -376,11 +376,11 @@ ns.UI.GuideFrame.Part(function(GF)
 				items[#items + 1] = e
 			elseif e.page then
 				-- A page of its own: what to buy.
-				items[#items + 1] = { text = e.label .. "  \226\128\186", icon = e.icon, disabled = fight,
+				items[#items + 1] = { text = e.label, submenu = true, icon = e.icon, disabled = fight,
 					onClick = function() openPage(button, e) end }
 			elseif e.weapons then
 				-- A page of its own: which weapon to learn.
-				items[#items + 1] = { text = e.label .. "  \226\128\186", icon = e.icon, disabled = fight,
+				items[#items + 1] = { text = e.label, submenu = true, icon = e.icon, disabled = fight,
 					onClick = function() openWeapons(button, e) end }
 			else
 				local key, line = e.key, e.line

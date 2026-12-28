@@ -2338,6 +2338,8 @@ local function paintMenuRow(row, lit)
 	local face = rawget(row, "Face")
 	if face then W.Color(face, ink, textOff) end
 	if item.icon then W.Color(row.Icon, item.color or (on and "accent" or "icon"), off) end
+	local sub = rawget(row, "Submenu")
+	if sub then W.Color(sub, on and "text" or "textMuted", off) end
 	if W.MenuRows then W.MenuRows.paint(row, item, lit) end
 end
 W.PaintMenuRow = paintMenuRow
@@ -2395,6 +2397,22 @@ local function rowSpeaker(row)
 	b.psTipLines = { L["Hear it without picking it."] }
 	row.Speaker = b
 	return b
+end
+
+-- item.submenu = true: the row opens another list, shown by an arrow at its
+-- right edge. A texture, not "\226\128\186" in the text: a Korean font may lack that
+-- character and draws an empty box in its place (#7474).
+local function rowSubmenu(row, shown)
+	local sub = rawget(row, "Submenu")
+	if not sub then
+		if not shown then return end
+		sub = row:CreateTexture(nil, "ARTWORK")
+		sub:SetTexture(Theme.Media("chevron-right"))
+		sub:SetSize(12, 12)
+		sub:SetPoint("RIGHT", row, "RIGHT", -10, 0)
+		row.Submenu = sub
+	end
+	sub:SetShown(shown)
 end
 
 -- item.flyout = function() -> items: the row's own short list beside the menu while the pointer rests on the row
@@ -2768,6 +2786,7 @@ function layoutMenu(m)
 			end
 			local textX, extra = wantTextX, 0
 			if W.MenuRows then textX, extra = W.MenuRows.place(row, item, textX) end
+			rowSubmenu(row, item.submenu and true or false)
 			paintMenuRow(row, false)
 			row.Check:SetShown(item.checked and true or false)
 			-- A choice to hear first: its speaker at the right, the check left of it.
@@ -2901,7 +2920,7 @@ function W.MenuFlyout()
 	return f and f:IsShown() and f or nil
 end
 
--- items: { { text, icon, checked, disabled, onClick, tip, color, confirm, preview, keepOpen }, { separator = true },
+-- items: { { text, icon, checked, disabled, onClick, tip, color, confirm, preview, keepOpen, submenu }, { separator = true },
 -- { bar = { { icon, text, checked, disabled, onClick }, ... }, caption, captionColor } (the toggle bar, above), ... }
 -- (W.MenuRows, when an addon sets it, places and paints rows of its own kinds:
 -- { place = fn(row, item, textX) -> textX, extra width; paint = fn(row, item, lit) })

@@ -560,14 +560,14 @@ function Prompts.MenuItems(anchor)
 	local Nearby = Nav.nearby
 	if Nearby and Nearby.ShowMenu then
 		group()
-		add({ text = L["Nearby services"] .. "  \226\128\186", icon = "icon-goto", onClick = function()
+		add({ text = L["Nearby services"], submenu = true, icon = "icon-goto", onClick = function()
 			Nearby.ShowMenu(owner, { onBack = function() openMenu(owner, true) end, menuOpts = SUBMENU_OPTS })
 		end })
 	end
 
 	group()
 	if ns.GetDefault and ns.GetDefault("nav.routeStyle") ~= nil then
-		add({ text = L["Route style"] .. "  \226\128\186", icon = "icon-explore", onClick = function() openRouteStyle(owner) end })
+		add({ text = L["Route style"], submenu = true, icon = "icon-explore", onClick = function() openRouteStyle(owner) end })
 	end
 	if ns.GetDefault and ns.GetDefault("nav.arrowEndGoal") ~= nil then
 		add({

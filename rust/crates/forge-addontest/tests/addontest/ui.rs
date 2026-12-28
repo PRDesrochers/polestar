@@ -1366,7 +1366,7 @@ fn the_menu_lists_the_open_tabs_on_a_page_of_its_own_the_active_one_checked_a_cl
 	let texts = |v: &Value| v.as_array().unwrap().iter().map(|r| r["text"].as_str().unwrap().to_string()).collect::<Vec<_>>();
 	let main = texts(&out["main"]);
 	// In New tab's place, its group A to Z.
-	let at = main.iter().position(|t| t == "Open tabs (3)  \u{203a}").unwrap_or_else(|| panic!("Open tabs in New tab's place: {main:?}"));
+	let at = main.iter().position(|t| t == "Open tabs (3)").unwrap_or_else(|| panic!("Open tabs in New tab's place: {main:?}"));
 	assert!(at > 0 && main[at - 1] < main[at], "its group A to Z: {main:?}");
 	assert!(!main.contains(&"Open in new tab".to_string()));
 	assert_eq!(
@@ -1684,24 +1684,41 @@ fn the_nearby_menu_opens_the_vendor_page_a_pick_goes_to_the_nearest_seller_of_it
 			for _, r in ipairs(rows()) do if r.Text:GetText() == text then r:Click() return r end end
 		end
 		B:Click()
-		pick("Vendor  \226\128\186")
+		-- The rows that show the submenu arrow (#7474: a texture, so a font without the character draws no box).
+		local function arrows()
+			local out = {}
+			for _, r in ipairs(rows()) do
+				local a = rawget(r, "Submenu")
+				if a and a:IsShown() then out[#out + 1] = r.Text:GetText() end
+			end
+			return out
+		end
+		local services = arrows()
+		local boxes = 0
+		for _, r in ipairs(rows()) do if (r.Text:GetText() or ""):find("\226\128\186", 1, true) then boxes = boxes + 1 end end
+		pick("Vendor")
 		local page = {}
 		for _, r in ipairs(rows()) do page[#page + 1] = r.Text:GetText() end
+		local onPage = arrows()
 		pick("Arrows")
 		local go = lastCall("NearbyGo")
 		B:Click()
-		pick("Vendor  \226\128\186")
+		pick("Vendor")
 		pick("Nearest")
 		local nearest = lastCall("NearbyGo")
 		B:Click()
-		pick("Vendor  \226\128\186")
+		pick("Vendor")
 		pick("Back")
-		emit({ page = page, go = go, nearest = nearest, back = rows()[1].Text:GetText() })"#)
+		emit({ page = page, go = go, nearest = nearest, back = rows()[1].Text:GetText(), services = services, onPage = onPage, boxes = boxes })"#)
 	.remove(0);
 	assert_eq!(out["page"], json!(["Back", "Arrows", "Food & drink", "Nearest"]), "Back, then A to Z");
 	assert_eq!(out["go"], json!(["NearbyGo", "arrows"]));
 	assert_eq!(out["nearest"], json!(["NearbyGo", "vendor"]));
 	assert_eq!(out["back"], "Go to\u{2026}");
+	assert!(has(&out["services"], "Vendor"), "{}", out["services"]);
+	assert!(!has(&out["services"], "Mailbox"), "a row that goes somewhere has no arrow: {}", out["services"]);
+	assert_eq!(out["onPage"].as_array().map_or(0, Vec::len), 0, "the page's rows, the same ones laid out again, have none: {}", out["onPage"]);
+	assert_eq!(out["boxes"], 0, "no arrow character in a row's text");
 }
 
 #[test]
@@ -1718,7 +1735,7 @@ fn the_nearby_menu_opens_a_page_of_weapons_known_ones_and_those_not_yet_at_this_
 			for _, r in ipairs(rows()) do if r.Text:GetText() == text then r:Click() return r end end
 		end
 		B:Click()
-		pick("Weapon master  \226\128\186")
+		pick("Weapon master")
 		local page = {}
 		for _, r in ipairs(rows()) do page[#page + 1] = { r.Text:GetText(), r.psItem.disabled and true or false } end
 		pick("Daggers (known)")
@@ -1726,7 +1743,7 @@ fn the_nearby_menu_opens_a_page_of_weapons_known_ones_and_those_not_yet_at_this_
 		pick("Swords")
 		local go = lastCall("NearbyGo")
 		B:Click()
-		pick("Weapon master  \226\128\186")
+		pick("Weapon master")
 		pick("Back")
 		local back = rows()[1].Text:GetText()
 		emit({ page = page, stillOpen = stillOpen, go = go, back = back })"#)
@@ -1979,7 +1996,7 @@ fn the_header_carries_nearby_services_between_skip_and_the_bug_its_menu_points_t
 	.remove(0);
 	assert_eq!(out["noGuide"], json!({ "shown": true, "rel": true }), "without a guide it sits by Lookup");
 	assert_eq!(out["order"], json!({ "skip": true, "nearby": true, "report": true }), "Skip, Nearby, the bug, Lookup, the menu");
-	assert_eq!(out["items"], json!(["Go to\u{2026}", "Innkeeper", "Mining trainer", "Vendor  \u{203a}", "Weapon master  \u{203a}", "Bank"]), "the services A to Z, Bank in its own group");
+	assert_eq!(out["items"], json!(["Go to\u{2026}", "Innkeeper", "Mining trainer", "Vendor", "Weapon master", "Bank"]), "the services A to Z, Bank in its own group");
 	assert_eq!(out["mining"], json!(["NearbyGo", "trainer", 186]));
 	assert_eq!(out["inn"], json!(["NearbyGo", "innkeeper"]));
 	assert_eq!(out["enabledInCombat"], 0, "in combat every entry is off");

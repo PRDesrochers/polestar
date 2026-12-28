@@ -939,10 +939,10 @@ function Nearby.ShowMenu(anchor, opts)
 		if e.separator then
 			items[#items + 1] = e
 		elseif e.page then
-			items[#items + 1] = { text = e.label .. "  \226\128\186", icon = e.icon, disabled = fight,
+			items[#items + 1] = { text = e.label, submenu = true, icon = e.icon, disabled = fight,
 				onClick = function() openPage(anchor, e, opts) end }
 		elseif e.weapons then
-			items[#items + 1] = { text = e.label .. "  \226\128\186", icon = e.icon, disabled = fight,
+			items[#items + 1] = { text = e.label, submenu = true, icon = e.icon, disabled = fight,
 				onClick = function() openWeaponPage(anchor, e, opts) end }
 		else
 			local key, line = e.key, e.line
