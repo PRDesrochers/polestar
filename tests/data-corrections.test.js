@@ -937,6 +937,18 @@ test("Strange Pylons lists the three pylons in quest log order (Shen'dralas)", (
 	assert.ok(lines.every((o) => o.type === 'event' && o.count === 1 && o.map === 2652), 'three events on the Shen\'dralas map');
 });
 
+// #7445 (lordp): the merged data had no lines for Summit Sentries, so Lookup's guide said to hand it in right after the
+// accept. Each line stands at the spot players' recordings give that line.
+test('Summit Sentries lists its three sentinel stones at their recorded spots, in quest log order (#7445)', () => {
+	const lines = corrections.quests[93127]?.set?.objectives;
+	assert.ok(lines, 'objectives for 93127');
+	assert.deepEqual(lines.map((o) => o.text), [
+		'Northern Sentinel Stone empowered', 'Western Sentinel Stone empowered', 'Southern Sentinel Stone empowered',
+	]);
+	assert.ok(lines.every((o) => o.type === 'event' && o.count === 1 && o.f === 'l'), 'three events, one each, in the live frame');
+	assert.deepEqual(lines.map((o) => [o.map, o.x, o.y]), [[2482, 83.07, 26.6], [2482, 68.39, 27.28], [2482, 84.71, 36.57]]);
+});
+
 test('Open the Maw waits for Dragonmaw Rumors, so the Excavation Site pick-up guide takes Zaruk\'s lead-in first (#1939)', () => {
 	const entry = corrections.quests[95682];
 	assert.ok(entry, 'a correction for 95682');

@@ -13798,6 +13798,53 @@
 		],
 		"note": "Checking Things Out has no race limit: Forever's server sets no race limit (players' caches). QuestieDB 1.0.14 narrowed it to the Horde races (up to 1.0.13: no race limit), which closed it to the Alliance races. Players can take Checking Things Out (93122) only from level 35 on Forever; the data had 30."
 	},
+	"93127": {
+		"set": {
+			"objectives": [
+				{
+					"type": "event",
+					"id": null,
+					"count": 1,
+					"text": "Northern Sentinel Stone empowered",
+					"map": 2482,
+					"f": "l",
+					"x": 83.07,
+					"y": 26.6
+				},
+				{
+					"type": "event",
+					"id": null,
+					"count": 1,
+					"text": "Western Sentinel Stone empowered",
+					"map": 2482,
+					"f": "l",
+					"x": 68.39,
+					"y": 27.28
+				},
+				{
+					"type": "event",
+					"id": null,
+					"count": 1,
+					"text": "Southern Sentinel Stone empowered",
+					"map": 2482,
+					"f": "l",
+					"x": 84.71,
+					"y": 36.57
+				}
+			]
+		},
+		"source": [
+			{
+				"kind": "in-game-check",
+				"ref": "#7445 (lordp, 0.5.1, client 1.60.1.71619): the quest tracker lists Northern, Western and Southern Sentinel Stone empowered, in that order, each counted to 1"
+			},
+			{
+				"kind": "recording",
+				"ref": "data/recorded/quests.json, quest 93127: three lines the game calls objects, each with a trusted spot on map 2482: line 1 at 83.07,26.6 (6 recorded players), line 2 at 68.39,27.28 (4) and line 3 at 84.71,36.57 (7)"
+			}
+		],
+		"note": "Summit Sentries (Mount Hyjal, Summit of Eternity): the quest log has three lines, one per sentinel stone, the northern first, then the western and the southern. The merged data had none, so Lookup's guide went from the accept straight to the hand-in. The recorded spots fit the names: line 2 is the westernmost and line 3 the southernmost. The game calls the lines objects, but no source names the stones' object ids, so they are events at their recorded spots, as for See Ya, Scallywags! (95165)."
+	},
 	"93128": {
 		"set": {
 			"minLevel": 35,

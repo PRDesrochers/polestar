@@ -3574,6 +3574,32 @@ mod tests {
 		}
 	}
 
+	// #7445 (lordp): Summit Sentries had no objectives in the merged data, so its Lookup guide was an accept and a
+	// hand-in. The shipped correction gives the Codex its three sentinel stones, each with a place to go to.
+	#[test]
+	fn summit_sentries_has_its_three_stones_to_visit_before_the_hand_in_7445() {
+		let corrections = parse_json(include_str!("../../../../../forever-db/corrections/quests.json")).unwrap();
+		let q = corrections.get("93127").get("set");
+		q.set("id", 93127.0);
+		q.set("title", "Summit Sentries");
+		let raw = Obj::new();
+		raw.set("93127", q);
+		let mut i = inputs("{}", "{}");
+		i.forever.quests = V::Obj(raw);
+		let codex = merge_codex(&i);
+		let stones = codex.quests.get("93127").get("objectives");
+		assert_eq!(stones.items().len(), 3);
+		for (i, (text, x, y)) in
+			[("Northern Sentinel Stone empowered", 83.1, 26.6), ("Western Sentinel Stone empowered", 68.4, 27.3), ("Southern Sentinel Stone empowered", 84.7, 36.6)].into_iter().enumerate()
+		{
+			let goal = stones.at(i);
+			assert_eq!(goal.get("type").as_str(), Some("event"));
+			assert_eq!(goal.get("text").as_str(), Some(text));
+			// The Codex keeps a place to a tenth.
+			assert_eq!((goal.get("map").num(), goal.get("x").num(), goal.get("y").num()), (2482.0, x, y));
+		}
+	}
+
 	// #4046 (Soffish): Get the Scoop's "Plucky" Johnson is a chicken until a /beckon turns him human, and Lookup's
 	// Scarlet Monastery pick-up list only said to talk to him. The shipped public mechanics give the quest its how,
 	// which Lookup's step note leads with.
