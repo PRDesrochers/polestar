@@ -1627,10 +1627,10 @@ L["No %s for your side."] = "내 진영에 해당하는 %s 없음."
 L["Battlemaster"] = "전투단 군관"
 L["Point the arrow at the nearest trainer, class trainer, repair, reagents, vendor, innkeeper, bank, mailbox, auction house, flight master, stable master or battlemaster"] = "가장 가까운 상급자, 직업 상급자, 수리, 마법 재료, 상인, 여관주인, 은행, 우체통, 경매장, 비행 조련사, 야수 관리인 또는 전투단 군관으로 화살표를 가리킵니다"
 -- L["Friendly auction house"] = ""
--- L["Friendly"] = ""
+L["Friendly"] = "우호적"
 -- L["Neutral auction house"] = ""
--- L["Any"] = ""
--- L["Anvil"] = ""
+L["Any"] = "전체"
+L["Anvil"] = "모루"
 
 -- Nav/Prompts.lua
 L["travel button: Hearth"] = "귀환석"
