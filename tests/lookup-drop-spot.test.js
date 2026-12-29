@@ -211,3 +211,36 @@ test('a mob more than 5 levels above gives way to one within reach that drops th
 test('when every mob that drops the item is far above, the step still leads to one (#7407)', () => {
 	assert.deepEqual(spot(1, { at: 69, levels: [36, 36] }), { x: 70, y: 70 });
 });
+
+test('a quest collect prefers a reachable camp even without travel estimates', () => {
+	const high = `Polestar.Codex.Npc(${LONE}).level = 36`;
+	for (const noTravel of [false, true]) {
+		assert.equal(spot(1, { noTravel, setup: high }).y, 30);
+	}
+});
+
+test('a dropper five levels above is in reach and higher ones remain a last resort', () => {
+	const at = (a, b) => spot(1, { noTravel: true, setup: `
+Polestar.Codex.Npc(${LONE}).level = ${a}
+Polestar.Codex.Npc(${CAMP}).level = ${b}` });
+	assert.equal(at(25, 20).y, 70);
+	assert.equal(at(26, 20).y, 30);
+	assert.equal(at(26, 27).y, 70);
+});
+
+test('a friendly dropper never replaces a hostile one just because it is lower level', () => {
+	const setup = `Polestar.Codex.Npc(${LONE}).faction = "A"`;
+	assert.equal(spot(1, { noTravel: true, setup }).y, 30);
+	assert.equal(spot(1, { noTravel: true, setup: setup + `\nPolestar.Codex.Npc(${LONE}).faction = "H"` }).y, 70);
+});
+
+test('a friendly camp cannot disqualify the only hostile dropper above the level cutoff', () => {
+	const setup = `Polestar.Codex.Npc(${CAMP}).faction = "A"`;
+	assert.equal(spot(1, { at: 69, levels: [36, 20], setup }).y, 70);
+});
+
+test('a friendly camp cannot displace the only hostile rare', () => {
+	const setup = `Polestar.Codex.Npc(${CAMP}).faction = "A"
+Polestar.Codex.Npc(${LONE}).rare = true`;
+	assert.equal(spot(1, { noTravel: true, setup }).y, 70);
+});
