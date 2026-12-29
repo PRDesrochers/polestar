@@ -4249,7 +4249,7 @@ GF.Part(function(GF)
 	end
 
 	-- Render, then a skin's own (Skin API 2, hooks.guideRender(view, parts)):
-	-- the step on screen, nil when there is none.
+	-- the step on screen, nil when there is none. GF.Update runs the hook as well.
 	-- GF.Update on the next frame (STEP_UPDATED), once however often it is asked.
 	local updateDue = false
 	local function updateNow()
@@ -4296,6 +4296,9 @@ GF.Part(function(GF)
 		-- (Layout lays out the card only): nothing to scroll to, and the rows
 		-- it just rebuilt have no heights yet.
 		if not (UI.StepList and UI.StepList.On and UI.StepList.On()) then followCurrent(false) end
+		-- The new view for a skin's or layout's own parts too: Atlas's Optional card kept a goal open after it was
+		-- done, until the next step or a /reload (#7485).
+		GF.Hook("guideRender", view, GF.SkinParts())
 	end
 
 	-- The card again from the view it shows: a summary line opened or closed,

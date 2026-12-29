@@ -328,6 +328,64 @@ emit({ first = first, later = later, reopened = along:IsVisible(), stripAfter = 
 	assert.equal(out.stripAfter, false);
 });
 
+// The Optional card follows the step while it stays on screen (#7485): Owatanka's Tailspike looted, its quest taken and
+// handed in left "Kill Owatanka for Owatanka's Tailspike" open on the card, with a Skip that did nothing, until a /reload.
+test('the Optional card follows a goal looted, taken and counted without a new step', () => {
+	const out = runAddon({
+		stubs: ['stub_world.lua'],
+		addons: ['Polestar', ATLAS],
+		script: `
+w = stub.world
+w.addMap(1413, { name = "The Barrens", c = 1, left = 1500, right = -1500, top = 500, bottom = -1500 })
+w.level = 28
+w.moveTo(1413, 44.8, 59)
+Polestar.RegisterPack({ addon = "Polestar_Test", id = "test", format = 1, title = "Test", author = "Test", version = "1", license = "MIT" })
+Polestar.Set("behavior.suggestFrom", "test")
+Polestar.RegisterGuide({ id = "test/starter", pack = "test", title = "Starter", minLevel = 1, maxLevel = 60, steps = {
+	{ goals = {
+		{ t = "collect", quest = 868, oi = 1, item = 5058, itemName = "Silithid Egg", map = 1413, x = 44.8, y = 69.4 },
+		{ t = "collect", item = 5102, itemName = "Owatanka's Tailspike", map = 1413, x = 49.2, y = 61.6, optional = true, from = "Owatanka", fromKind = "npc", fromId = 3473 },
+		{ t = "accept", quest = 884, title = "Owatanka", item = 5102, itemName = "Owatanka's Tailspike", optional = true },
+		{ t = "collect", quest = 905, oi = 1, item = 5165, itemName = "Sunscale Feather", map = 1413, x = 52, y = 46, optional = true },
+	} },
+	{ goals = { { t = "goto", map = 1413, x = 0.2, y = 0.2 } } },
+} })
+stub.login()
+w.accept(868, { 12 }); w.accept(905, { 3 })
+stub.fire("QUEST_LOG_UPDATE"); stub.advance(0.6)
+local T, GF, E = Polestar.Theme, Polestar.UI.GuideFrame, Polestar.Engine
+Polestar.Set("ui.shown", true)
+Polestar.Set("ui.width", 280)
+T.SetLayout("atlas")
+GF.Layout(); GF.Render(); GF.Layout(); stub.advance(1)
+local function card()
+	local stack
+	for _, c in ipairs({ T.GuideParts().window:GetChildren() }) do if rawget(c, "cards") then stack = c end end
+	local out = {}
+	for _, r in ipairs(stack.opt:IsShown() and stack.opt.Rows or {}) do
+		if r:IsShown() and r._goal then
+			local p = r._goal.progress
+			out[#out + 1] = r._goal.index .. " " .. r._goal.status .. (r.psCanSkip and " skip" or "") .. (r._goal.index == 4 and p and (" " .. p.cur) or "")
+		end
+	end
+	return table.concat(out, ", ")
+end
+local got = { step = E.GetStepIndex(), open = card() }
+w.addItem(5102, 1); stub.advance(2); got.looted = card()
+w.items[5102] = nil; w.accept(884, {}); stub.advance(2); got.taken = card()
+w.progress(905, 1, 2); stub.advance(2); got.counted = card()
+w.turnIn(884); stub.advance(2); got.handedIn = card()
+got.same = E.GetStepIndex() == got.step
+emit(got)`,
+	}).emitted[0];
+	assert.equal(out.open, '2 active skip, 4 active skip 0', 'the item to loot first');
+	assert.equal(out.looted, '3 active skip, 4 active skip 0', 'then the quest it starts');
+	assert.equal(out.taken, '3 done, 4 active skip 0', 'taken: done, nothing to skip');
+	assert.equal(out.counted, '3 done, 4 active skip 2', 'a count moves too');
+	assert.equal(out.handedIn, '3 done, 4 active skip 2', 'and it stays done after the hand-in');
+	assert.equal(out.same, true, 'one step all along');
+});
+
 // The header's mark is the Polestar emblem for every guide; Free mode's running figure is its tab's (#6666).
 test('Free mode in front keeps the Polestar emblem in the header', () => {
 	const out = run(`

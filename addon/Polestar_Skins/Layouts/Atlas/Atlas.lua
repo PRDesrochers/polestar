@@ -1920,7 +1920,8 @@ local function fillOptional(view, parts)
 		if goal.status ~= "na" and not goal.folded and Core.on("optional") and takesOut(goal) and not (covers and covers(view, goal.index)) then
 			local list = goal.t == "note" and o.notes or o.goals
 			list[#list + 1] = goal
-			sig[#sig + 1] = goal.index .. (goal.status or "") .. (goal.dismissed and "d" or "")
+			local p = type(goal.progress) == "table" and goal.progress
+			sig[#sig + 1] = goal.index .. (goal.status or "") .. (goal.dismissed and "d" or "") .. (p and p.cur and ("=" .. tostring(p.cur)) or "")
 		end
 	end
 	-- The render comes after the layout: lay out again when the card's content changed.
