@@ -113,6 +113,14 @@ test('Burbik Gearspanner sells no Fishing Pole: off its vendor list (#3037)', ()
 	assert.deepEqual(corrections.items[6256].removeVendors, [5163]);
 });
 
+// #7491: Lookup sent a player to Enkles in Silithus for a Season of Discovery manual nobody sells on Forever.
+test('Manual: Dense Runecloth Bandage is off its Season of Discovery vendors in Silithus (#7491)', () => {
+	assert.deepEqual(corrections.items[232434].removeVendors, [17068, 17070]);
+	const { vendors } = require('../data/codex/recorded.json');
+	const sellers = Object.keys(vendors).filter((npc) => vendors[npc][232434]);
+	assert.deepEqual(sellers, [], 'a recorded merchant window lists the manual: the correction needs another look');
+});
+
 test('Service NPCs only QuestieDB has, whom no recorded player met where they would stand, have no place and no role (#5418 sweep)', () => {
 	// Rune Broker (five capitals), Grizzby (Ratchet), Marcy Baker's QuestieDB twin (Forever's is 256390, kept), the
 	// capital guards sold as vendors. (The Nightmare Incursion quartermasters have their own correction, #4750.)

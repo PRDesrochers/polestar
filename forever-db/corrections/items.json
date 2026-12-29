@@ -790,6 +790,27 @@
 		},
 		"note": "Ancient Branch: off the lists of its world-event vendors (15734, 15736), who have no spawn in Forever's world (npcs.json corrections, #1735)."
 	},
+	"232434": {
+		"removeVendors": [
+			17068,
+			17070
+		],
+		"source": [
+			{
+				"kind": "in-game-check",
+				"ref": "#7491 (vulperineblue-stack, 0.5.1): Lookup led to Chief Expeditionary Requisitioner Enkles (17068) in Silithus for the manual; the player stood at his spot (33.13,51.82) and found no NPC to buy it from"
+			},
+			{
+				"kind": "client",
+				"ref": "SkillLineAbility and ItemEffect (1.15.9 and 1.60.1): the manual teaches spell 470349, a Season of Discovery recipe (ID 400000 and up) that Forever's client still carries; the profession data leaves it out by the same rule (professions/tables.rs season_spells)"
+			},
+			{
+				"kind": "recording",
+				"ref": "data/codex/recorded.json: no recorded merchant window of 17068 or 17070, and none of any vendor listing item 232434"
+			}
+		],
+		"note": "Manual: Dense Runecloth Bandage: off the lists of its Season of Discovery vendors in Silithus, Chief Expeditionary Requisitioner Enkles (17068, Alliance) and Apothecary Quinard (17070, Horde). Lookup sent players to them for a manual they do not sell on Forever (#7491)."
+	},
 	"268632": {
 		"removeDrops": {
 			"npc": [
