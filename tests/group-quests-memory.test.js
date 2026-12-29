@@ -19,6 +19,7 @@ w.race, w.raceName, w.faction, w.class, w.className, w.level = "${race}", "${rac
 			addons: ['Polestar', 'Polestar_Guides'],
 			login: true,
 			script: `
+if jit then jit.off() end
 local function full() for _ = 1, 4 do collectgarbage("collect") end return collectgarbage("count") end
 local E = Polestar.Engine
 local before = full()
