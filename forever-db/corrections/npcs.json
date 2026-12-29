@@ -5186,6 +5186,46 @@
 		],
 		"note": "Zorbin Fandazzle (Feralas) opens his shop only once Zapped Giants is handed in. The merged data listed him as a plain vendor, so the bags-full stop could send a player to him before that (#3138)."
 	},
+	"11278": {
+		"set": {
+			"vendorAfter": 5384
+		},
+		"source": [
+			{
+				"kind": "in-game-check",
+				"ref": "#7495 (awakening, Human Warlock 54): the nearest-vendor search sent them from Eastern Plaguelands to Caer Darrow, whose ghosts cannot be seen or used without the Spectral Essence; #3140 and #3272: two players stood on Magnus Frostwake's spot without the trinket and found the house empty (#3522)"
+			},
+			{
+				"kind": "client",
+				"ref": "client tables, build 1.60.1.70450: spell 17622 \"Caer Darrow Ghosts\" is an invisibility aura (type 4) and spell 17623 \"Visions of the Past\", the equip effect of Spectral Essence (item 13544), detects that invisibility"
+			},
+			{
+				"kind": "cmangos",
+				"ref": "classicdb: creature_template_addon gives 11278 the aura 17622 (Caer Darrow Ghosts), as it does the other Caer Darrow townsfolk; quest_template 5384 (Kirtonos the Herald) gives item 13544 with its reward"
+			}
+		],
+		"note": "Magnus Frostwake (Caer Darrow, Western Plaguelands) is a ghost a player sees and trades with only while the Spectral Essence trinket (13544) is equipped, and the trinket comes with the reward of Kirtonos the Herald (5384). The merged data listed him as a plain vendor and repairer, so Nearby services and the sell and repair stops could send a player without the trinket to him (#7495). He counts as a seller once 5384 is handed in; a player who has the trinket still has to wear it."
+	},
+	"11287": {
+		"set": {
+			"vendorAfter": 5384
+		},
+		"source": [
+			{
+				"kind": "in-game-check",
+				"ref": "#7495 (awakening, Human Warlock 54): the nearest-vendor search sent them from Eastern Plaguelands to Caer Darrow, whose ghosts cannot be seen or used without the Spectral Essence"
+			},
+			{
+				"kind": "client",
+				"ref": "client tables, build 1.60.1.70450: spell 17622 \"Caer Darrow Ghosts\" is an invisibility aura (type 4) and spell 17623 \"Visions of the Past\", the equip effect of Spectral Essence (item 13544), detects that invisibility"
+			},
+			{
+				"kind": "cmangos",
+				"ref": "classicdb: creature_template_addon gives 11287 the aura 17622 (Caer Darrow Ghosts), as it does the other Caer Darrow townsfolk; quest_template 5384 (Kirtonos the Herald) gives item 13544 with its reward"
+			}
+		],
+		"note": "Baker Masterson (Caer Darrow, Western Plaguelands) is one of the town's ghosts, seen only while the Spectral Essence trinket (13544) is equipped; the trinket comes with the reward of Kirtonos the Herald (5384). The merged data listed him as a plain vendor, so Nearby services and the sell stops could send a player without the trinket to him (#7495). He counts as a seller once 5384 is handed in, like Magnus Frostwake (11278). No Forever report names him alone: he is here for the aura he shares with the rest of the town and for the report about the town."
+	},
 	"12277": {
 		"set": {
 			"spawns": {

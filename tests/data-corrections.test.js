@@ -1334,6 +1334,11 @@ test('Gaeriyan is a ghost (#4705)', () => {
 	assert.equal(corrections.npcs[9299].set.ghostOnly, true);
 });
 
+// awakening (#7495): Caer Darrow's two ghost vendors are seen only with the Spectral Essence, the reward of Kirtonos the Herald.
+test('Magnus Frostwake and Baker Masterson sell only after Kirtonos the Herald (#7495)', () => {
+	for (const npc of [11278, 11287]) assert.equal(corrections.npcs[npc].set.vendorAfter, 5384, `npc ${npc}`);
+});
+
 // Everlast (#3301): Melizza offers her escort in the Maraudine camp, not along its path.
 test('Melizza Brimbuzzle stands only in the Maraudine camp (#3301)', () => {
 	for (const [x, y] of corrections.npcs[12277].set.spawns[1443].pts) assert.ok(x < 34.5 && y < 55, `${x},${y}`);
