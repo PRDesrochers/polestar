@@ -8,7 +8,8 @@ const { runAddon, tocFiles } = require('./helpers/lua');
 // was removed. Run the real approach selection and policy checks with a
 // single nearby surface and a fixed answer in place of each graph search.
 function walk(mode) {
-	const files = tocFiles('Polestar_Nav').filter((file) => /Routing\/|API\.lua$/.test(file));
+	// tocFiles names a path with the platform's separator (a backslash on Windows): the filter reads it with slashes.
+	const files = tocFiles('Polestar_Nav').filter((file) => /Routing\/|API\.lua$/.test(file.replace(/\\/g, '/')));
 	return runAddon({
 		addons: [{ name: 'Polestar_Nav', files }],
 		script: `

@@ -15,9 +15,13 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { runAddon, tocFiles, ROOT } = require('./helpers/lua');
+const { needs } = require('./helpers/data');
 
-const frames = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/forever/map-frames.json'), 'utf8'));
-const zones = JSON.parse(fs.readFileSync(path.join(ROOT, 'data/forever/zones.json'), 'utf8'));
+// The maps are the reference data's: without it every test here skips (tests/README.md, "Tests that need local data").
+const skip = needs('map-frames.json', 'zones.json');
+const read = (f) => JSON.parse(fs.readFileSync(path.join(ROOT, 'data/forever', f), 'utf8'));
+const frames = skip ? { era: {}, forever: {} } : read('map-frames.json');
+const zones = skip ? {} : read('zones.json');
 
 function toLua(v) {
 	if (v == null) return 'nil';
@@ -179,7 +183,7 @@ function runFull(script) {
 	}).emitted[0];
 }
 
-test('#2163: unheighted outdoor rock-perched mining goal walks to the walkable stand within 10 yd without extending off-mesh', () => {
+test('#2163: unheighted outdoor rock-perched mining goal walks to the walkable stand within 10 yd without extending off-mesh', { skip }, () => {
 	const out = runFull(`
 		local c, sx, sy = C.MapToWorld(1437, 37.1, 46.2)
 		local _, tx, ty = C.MapToWorld(1437, 43.6, 45.3, "e")
@@ -202,7 +206,7 @@ test('#2163: unheighted outdoor rock-perched mining goal walks to the walkable s
 	assert.equal(out.sim.nw, 0, 'zero unmapped samples along the walk');
 });
 
-test('#2889: Riverglades Cubic Draconia border crossing finishes cleanly with zero flips at full and half stride', () => {
+test('#2889: Riverglades Cubic Draconia border crossing finishes cleanly with zero flips at full and half stride', { skip }, () => {
 	const out = runFull(`
 		local full = runSim({ side = "A", level = 41, s = { 2548, 30.25, 69.08 }, t = { 2548, 30.0, 73.3 }, sz = 170.0, tz = 190, style = "balanced", fine = true, race = "Dwarf", playerClass = "SHAMAN", limit = 120 })
 		local half = runSim({ side = "A", level = 41, s = { 2548, 30.25, 69.08 }, t = { 2548, 30.0, 73.3 }, sz = 170.0, tz = 190, style = "balanced", fine = true, race = "Dwarf", playerClass = "SHAMAN", step = 3.5, limit = 180 })
@@ -216,7 +220,7 @@ test('#2889: Riverglades Cubic Draconia border crossing finishes cleanly with ze
 	}
 });
 
-test('#6769: Ruins of Lordaeron exit reaches the east Gromgol zeppelin platform without stalling', () => {
+test('#6769: Ruins of Lordaeron exit reaches the east Gromgol zeppelin platform without stalling', { skip }, () => {
 	const out = runFull(`
 		local sim = runSim({
 			side = "H", level = 49, s = { 1458, 67.03, 41.58 }, t = { 1434, 31.23, 28.68 },
@@ -232,7 +236,7 @@ test('#6769: Ruins of Lordaeron exit reaches the east Gromgol zeppelin platform 
 	assert.equal(out.nw, 0, 'zero unmapped samples');
 });
 
-test('#6868: Blackmaw Hold ghost corpse walk stays intact after a prior trip and across idle time', () => {
+test('#6868: Blackmaw Hold ghost corpse walk stays intact after a prior trip and across idle time', { skip }, () => {
 	const out = runFull(`
 		local prime = runSim({
 			side = "A", level = 60, s = { 1449, 45.3, 5.97 }, t = { 1451, 51.1, 38.1 },
@@ -263,7 +267,7 @@ test('#6868: Blackmaw Hold ghost corpse walk stays intact after a prior trip and
 	}
 });
 
-test('Walk.Measure refreshes when a moved start acquires a floor and reuses checked same-floor moves only with dry sight', () => {
+test('Walk.Measure refreshes when a moved start acquires a floor and reuses checked same-floor moves only with dry sight', { skip }, () => {
 	const out = runAddon({
 		stubs: ['stub_nav.lua'],
 		addons: [{ name: 'Polestar', files: ['Core/Init.lua', 'Nav/Nav.xml'] }],

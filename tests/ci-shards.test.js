@@ -36,7 +36,7 @@ test('split playtest cases keep their original names for both the baseline and t
 	assert.equal(rerunArgs([moved], base).at(-1), file);
 });
 
-test('real shard reports reconcile nested and skipped tests, reject lost records and enforce the base verdict', () => {
+test('real shard reports reconcile nested and skipped tests, reject lost records and enforce the base verdict', { skip: process.platform === 'win32' && 'tools/ci-shards.js starts tools/ci-tests.sh as a command, which Windows cannot' }, () => {
 	const cwd = tmpdir();
 	for (const d of ['tools', 'tests', 'results', 'base/tests']) fs.mkdirSync(path.join(cwd, d), { recursive: true });
 	for (const tool of ['ci-shards.js', 'ci-shard-reporter.js', 'ci-failures.js', 'ci-tests.sh']) {
