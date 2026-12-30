@@ -7,11 +7,13 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const path = require('node:path');
 const { spawnSync } = require('node:child_process');
+const { pathToFileURL } = require('node:url');
 const { compare, rerunArgs } = require('../tools/ci-failures');
 const { tmpdir } = require('./helpers/tmp');
 
 const ROOT = path.join(__dirname, '..');
 const TOOL = path.join(ROOT, 'tools', 'ci-failures.js');
+const TOOL_URL = pathToFileURL(TOOL).href;
 
 test('compare: a failure the baseline has is known, one of a test next passes is new, one of a test next never ran is unseen', () => {
 	const base = [{ file: 'tests/a.test.js', name: 'x' }, { file: 'tests/a.test.js', name: 'y', ok: true }, { file: 'tests/b.test.js', name: 'x', ok: true }];
@@ -43,7 +45,7 @@ test('the reporter writes a line per test, and the compare command fails on both
 	const env = { ...process.env };
 	delete env.NODE_TEST_CONTEXT;
 	const out = path.join(dir, 'run.jsonl');
-	const r = spawnSync(process.execPath, ['--test', '--test-reporter=dot', '--test-reporter-destination=stdout', `--test-reporter=${TOOL}`, `--test-reporter-destination=${out}`, file], { cwd: ROOT, env, encoding: 'utf8' });
+	const r = spawnSync(process.execPath, ['--test', '--test-reporter=dot', '--test-reporter-destination=stdout', `--test-reporter=${TOOL_URL}`, `--test-reporter-destination=${out}`, file], { cwd: ROOT, env, encoding: 'utf8' });
 	assert.equal(r.status, 1, r.stdout + r.stderr);
 	const lines = fs.readFileSync(out, 'utf8').split('\n').filter(Boolean).map((l) => JSON.parse(l));
 	assert.deepEqual(lines.map((l) => [l.name, !!l.ok]).sort(), [['fails', false], ['passes', true]]);

@@ -17,7 +17,8 @@ const zlib = require('node:zlib');
 const { runAddon, tocFiles } = require('./helpers/lua');
 
 function navCoreFiles() {
-	return tocFiles('Polestar_Nav').filter((f) => /Routing\/(?:Costs|PathGrid|Path|PathJobs)\.lua$/.test(f) || /API\.lua$/.test(f));
+	// tocFiles names a path with the platform's separator (a backslash on Windows): the filter reads it with slashes.
+	return tocFiles('Polestar_Nav').filter((f) => /Routing\/(?:Costs|PathGrid|Path|PathJobs)\.lua$/.test(f.replace(/\\/g, '/')) || /API\.lua$/.test(f));
 }
 
 function luaQuote(buf) {

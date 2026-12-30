@@ -41,8 +41,9 @@ if [ -n "${CI_BASE:-}" ] && [ -d "$CI_BASE" ]; then
 		[ -e data/forever ] && ln -sfn "$root/data/forever" "$CI_BASE/data/forever"
 		[ -e data/sources ] && ln -sfn "$root/data/sources" "$CI_BASE/data/sources"
 		echo "The failures of tests the baseline has not run, again in the base checkout on the same data:"
+		reporter=$(node -p "require('node:url').pathToFileURL(process.argv[1]).href" "$root/tools/ci-failures.js")
 		(cd "$CI_BASE" && node --test --test-timeout=900000 "${conc[@]}" --test-reporter=spec --test-reporter-destination=stdout \
-			--test-reporter="$root/tools/ci-failures.js" --test-reporter-destination="$base_out" "${rerun[@]}") || {
+			--test-reporter="$reporter" --test-reporter-destination="$base_out" "${rerun[@]}") || {
 			test "$?" = 1 && test -s "$base_out" || { echo "::error::Base rerun failed to produce results"; exit 1; }
 		}
 		opts+=(--base-run "$base_out")
