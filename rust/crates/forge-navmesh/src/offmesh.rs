@@ -251,7 +251,7 @@ pub fn load_lifts(grid_dir: Option<&Path>, area_table: Option<&Path>, map_id: u3
 		let id = l["id"].as_u64().map(|n| n.to_string()).or_else(|| l["id"].as_str().map(str::to_string)).unwrap_or_default();
 		let name = l["name"].as_str().unwrap_or("Lift").to_string();
 		let dz = (b[2] - a[2]).abs();
-		let ride_seconds = rides.get(&id).copied().unwrap_or_else(|| 15.0 + dz / 5.0);
+		let ride_seconds = rides.get(&id).copied().unwrap_or(15.0 + dz / 5.0);
 		out.push(LiftSpec { id, name, a, b, ride_seconds });
 	}
 	out

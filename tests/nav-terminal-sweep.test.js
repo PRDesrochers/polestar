@@ -6,7 +6,8 @@ const { runAddon, tocFiles } = require('./helpers/lua');
 // All eight neighbours of the test chunk are present in this flat 4 x 4
 // page, even where a padded stride must stop at the seam.
 function check(script, build = '70532') {
-	const files = tocFiles('Polestar_Nav').filter((file) => /Routing\/|API\.lua$/.test(file));
+	// tocFiles names a path with the platform's separator (a backslash on Windows): the filter reads it with slashes.
+	const files = tocFiles('Polestar_Nav').filter((file) => /Routing\/|API\.lua$/.test(file.replace(/\\/g, '/')));
 	runAddon({
 		stubs: ['stub_encoding.lua', 'stub_nav.lua'],
 		addons: [{ name: 'Polestar', files: ['Core/Init.lua', 'Nav/Nav.xml'] }, { name: 'Polestar_Nav', files }],
