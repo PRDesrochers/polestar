@@ -4039,3 +4039,30 @@ test('Dwarf Shaman (#4677) visits Gozwin between the Spirit Stone and Teo', { sk
 	assert.ok(at(list, 'Spirit Stone', is('turnin', 94374)) < camp);
 	assert.ok(camp < at(list, 'Teo', is('turnin', 94375)));
 });
+
+// #7517 (Undead Lion, 0.5.1 Beta): the Buzzbox 323 step searched two points by the Cliffspring River for the
+// Moonstalker Fangs (1002), so the area on the map left out most of the Moonstalkers there. The loop keeps the hills
+// south of Auberdine and goes round the river spawns, where players' recordings place most of the fangs.
+test('Darkshore (#7517): the Moonstalker loop in data/places.json takes in the Cliffspring River, where most players got the fangs', () => {
+	const read = (file) => JSON.parse(fs.readFileSync(path.join(__dirname, '..', 'data', file), 'utf8'));
+	const place = read('places.json').places.find((p) => p.quest === 1002 && p.faction === 'Alliance');
+	const loop = place.path.points;
+	assert.equal(place.path.map, 1439);
+	assert.deepEqual(loop.slice(0, 3), [[38, 59.7], [39.4, 63.8], [40.6, 70]], 'the hills south of Auberdine stay');
+	const river = loop.filter(([, y]) => y < 35);
+	assert.ok(river.length >= 9, `${river.length} points around the Cliffspring River`);
+	// Darkshore is 6550 by 4366.7 yd (Auberdine's flight master in TravelData.lua: world 6341.4,557.7 at 36.4,45.62), so
+	// a map percent is 65.5 by 43.667 yd. The arrow takes the nearest point, so a place counts by its nearest point.
+	const away = ([x, y]) => Math.min(...loop.map(([ax, ay]) => Math.hypot((x - ax) * 65.5, (y - ay) * 43.667)));
+	const quests = read('recorded/quests.json');
+	const recorded = quests['1002'] || quests.quests['1002'];
+	const spots = recorded.objectives.find((o) => o.line === 1).at.value;
+	const north = spots.filter((s) => s.y < 35 && s.voters >= 20);
+	assert.ok(north.length >= 2, 'the recordings place the fangs by the river');
+	for (const s of north) assert.ok(away([s.x, s.y]) <= 80, `${s.voters} recorded players at ${s.x},${s.y}: ${Math.round(away([s.x, s.y]))} yd from the loop`);
+	const people = (list) => list.reduce((sum, s) => sum + s.voters, 0);
+	const near = spots.filter((s) => away([s.x, s.y]) <= 80);
+	assert.ok(people(near) >= people(spots) * 0.6, `${people(near)} of ${people(spots)} recorded places' players within 80 yd of a point`);
+	// The two spawns north-east of the river stay out: a Raging Reef Crawler (20-21) is about 70 yd from the further one.
+	assert.ok(away([55.42, 20.85]) >= 150 && away([55.5, 23.29]) >= 150, 'the north-eastern spawns stay out');
+});

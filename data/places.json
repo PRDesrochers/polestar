@@ -5391,16 +5391,61 @@
 					[
 						40.6,
 						70
+					],
+					[
+						49.2,
+						32.46
+					],
+					[
+						44.64,
+						24.76
+					],
+					[
+						48.87,
+						25.47
+					],
+					[
+						48.98,
+						27.75
+					],
+					[
+						50.78,
+						28.56
+					],
+					[
+						52.74,
+						29.42
+					],
+					[
+						54.94,
+						30.1
+					],
+					[
+						53.26,
+						27.2
+					],
+					[
+						51.74,
+						25.63
 					]
 				]
 			},
-			"note": "Buzzbox 323 (Moonstalker Fangs): hunt level 14-15 Moonstalkers along the hills south of Auberdine (38.0,59.7 to 40.6,70.0) and around the Cliffspring River, clear of the level 17-18 Moonstalker Sires further south.",
+			"note": "Buzzbox 323 (Moonstalker Fangs): level 14-15 Moonstalkers (2069). The loop is the search area of both steps that collect the fangs, so it holds both grounds: the hills south of Auberdine (38.0,59.7 to 40.6,70.0), clear of the level 17-18 Moonstalker Sires further south, and nine Moonstalker spawns around the Cliffspring River, by Buzzbox 323 (#7517: that step looped over 49.5,27.0 and 47.0,29.5, with 1 of the 11 northern spawns within 60 yd). It leaves out the two spawns north-east of the river (55.5,23.29 and 55.42,20.85), the second about 70 yd from a Raging Reef Crawler (20-21). Moonstalker Runts (16-17) stand 20 and 30 yd from the western point, 44.64,24.76; they drop the fang too.",
 			"source": [
 				{
 					"kind": "client",
 					"ref": "npcs.json map 1439: Moonstalker (2069, level 14-15) spawns at 37.97,59.74, 39.38,63.84, and 40.58,70.03 with zero Moonstalker Sires within 40 yd"
+				},
+				{
+					"kind": "client",
+					"ref": "forever-db/data/spawn.jsonl: Moonstalker (2069) spawns 14 to 22, the nine northern points of the loop (map 1439, to within 1 yd)"
+				},
+				{
+					"kind": "recording",
+					"ref": "data/recorded/quests.json, quest 1002 objective 1 (trusted, 77 players): 56 at 50.78,28.6 and 42 at 44.75,26.15 (map 1439), 109 and 208 yd from the old northern loop, 2 and 61 yd from a point of the new one"
 				}
-			]
+			],
+			"issue": 7517
 		},
 		{
 			"id": "routes-v2-a1-loch-modan-reagent-pouch",

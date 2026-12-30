@@ -338,6 +338,58 @@ fn supplies_and_studies_is_done_in_the_dustbowl_6517() {
 	assert_eq!(tree[file], after);
 }
 
+// Undead Lion (#7517): the Buzzbox 323 step searched two points by the Cliffspring River for the Moonstalker Fangs
+// (1002), with one of the eleven northern Moonstalker spawns near them. The place record is the loop of both steps
+// that collect the fangs: it keeps the hills south of Auberdine and goes round nine spawns by the river.
+#[test]
+fn moonstalker_loop_goes_round_the_cliffspring_river_7517() {
+	let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
+	let all = document("data/places.json");
+	let places = json!({ "places": all["places"].as_array().unwrap().iter().filter(|r| r["issue"] == 7517).collect::<Vec<_>>() });
+	let ours = |s: &&str| s.lines().any(|l| l.trim_start().starts_with("collect 5413 quest 1002"));
+	let want = ["38,59.7", "39.4,63.8", "40.6,70", "49.2,32.46", "44.64,24.76", "48.87,25.47", "48.98,27.75", "50.78,28.56", "52.74,29.42", "54.94,30.1", "53.26,27.2", "51.74,25.63"]
+		.map(|p| format!("goto {p} map 1439 era"));
+	for file in ["forever/alliance/03-darkshore.guide", "forever/alliance/nightelf/02-darkshore.guide"] {
+		// The two steps as the route build wrote them, so the test still reads after the seed carries the record.
+		let seed = std::fs::read_to_string(root.join("forge/seed/guides").join(file)).unwrap().replace("\r\n", "\n");
+		let before = seed
+			.split("\nstep ")
+			.map(|step| {
+				if !ours(&step) {
+					return step.to_string();
+				}
+				let old: &[&str] = if step.contains("along until q1002") { &["  goto 38.0,59.7", "  goto 39.4,63.8", "  goto 40.6,70.0"] } else { &["  goto 49.5,27.0", "  goto 47.0,29.5"] };
+				let mut lines: Vec<&str> = step.split('\n').filter(|l| !l.trim_start().starts_with("goto ")).collect();
+				let at = lines.iter().position(|l| l.trim_start().starts_with("collect 5413 quest 1002")).unwrap();
+				lines.splice(at..at, old.iter().copied());
+				lines.join("\n")
+			})
+			.collect::<Vec<_>>()
+			.join("\nstep ");
+		let mut tree = BTreeMap::from([(file.to_string(), before.clone())]);
+		let write = |tree: &mut BTreeMap<String, String>, side: &str| apply(tree, &[file.into()], &HashSet::from([1002]), Some(side), Records { places: Some(&places), guide_fixes: None }, None);
+		let rows = write(&mut tree, "Alliance");
+		assert!(rows.len() == 1 && rows[0].state == "applied", "{file}: {rows:?}");
+		let after = tree[file].clone();
+		let steps: Vec<&str> = after.split("\nstep ").filter(ours).collect();
+		assert_eq!(steps.len(), 2, "{file}: the fangs on the way, and at Buzzbox 323");
+		for step in &steps {
+			let gotos: Vec<&str> = step.lines().map(str::trim).filter(|l| l.starts_with("goto ")).collect();
+			assert_eq!(gotos, want, "{file}: {step}");
+			assert_eq!(step.lines().filter(|l| l.trim() == "loop").count(), 1, "{file}: {step}");
+		}
+		assert!(steps[1].contains("turnin 1002"), "{file}: {}", steps[1]);
+		// Nothing outside the two steps moves, a second write changes nothing, and the Horde does not take the record.
+		let rest = |text: &str| text.split("\nstep ").filter(|s| !ours(s)).map(str::to_string).collect::<Vec<_>>();
+		assert_eq!(rest(&before), rest(&after));
+		write(&mut tree, "Alliance");
+		assert_eq!(tree[file], after);
+		let mut horde = BTreeMap::from([(file.to_string(), before.clone())]);
+		write(&mut horde, "Horde");
+		assert_eq!(horde[file], before);
+	}
+}
+
 #[test]
 fn desolace_insane_druids_routes_through_the_barrow_den_entrance_first() {
 	let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
