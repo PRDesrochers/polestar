@@ -72,7 +72,7 @@ impl Geo {
 	pub fn to_map(&self, map: Id, wx: f64, wy: f64, era: bool) -> Option<(f64, f64)> {
 		let (a, b) = if era { (&self.era, &self.live) } else { (&self.live, &self.era) };
 		let f = a.get(&map).or_else(|| b.get(&map))?;
-		(f.right != f.left && f.bottom != f.top).then(|| ((wy - f.left) / (f.right - f.left) * 100.0, (wx - f.top) / (f.bottom - f.top) * 100.0))
+		(f.right != f.left && f.bottom != f.top).then_some(((wy - f.left) / (f.right - f.left) * 100.0, (wx - f.top) / (f.bottom - f.top) * 100.0))
 	}
 }
 

@@ -5,7 +5,8 @@ const assert = require('node:assert/strict');
 const { runAddon, tocFiles } = require('./helpers/lua');
 
 function funnel(script) {
-	const files = tocFiles('Polestar_Nav').filter(f => /Nav3D\/(Scratch|TileStore|Spatial|Raycast|Funnel)\.lua$/.test(f));
+	// tocFiles names a path with the platform's separator (a backslash on Windows): the filter reads it with slashes.
+	const files = tocFiles('Polestar_Nav').filter((f) => /Nav3D\/(Scratch|TileStore|Spatial|Raycast|Funnel)\.lua$/.test(f.replace(/\\/g, '/')));
 	return runAddon({
 		script: `
 			local ns = __load("Polestar_Nav", {${files.map(f => JSON.stringify(f)).join(',')}})

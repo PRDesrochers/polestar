@@ -259,7 +259,7 @@ struct Cell<'a> {
 /// The slope through 0 of `y` on `x`, weighted.
 fn slope0(pts: &[(f64, f64, f64)]) -> Option<f64> {
 	let (num, den) = pts.iter().fold((0.0, 0.0), |(n, d), &(x, y, w)| (n + w * x * y, d + w * x * x));
-	(den > 0.0).then(|| num / den)
+	(den > 0.0).then_some(num / den)
 }
 
 fn idx<T: PartialEq>(v: &mut Vec<T>, x: T) -> usize {
@@ -440,7 +440,7 @@ pub fn fit(sessions: usize, samples: &[Sample]) -> FightFit {
 			out.elite_cells += 1;
 		}
 	}
-	let el = (ew > 0.0).then(|| ev / ew);
+	let el = (ew > 0.0).then_some(ev / ew);
 
 	// Step 2: level and class, across players, from what step 1 leaves of each cell.
 	struct Rest<'a> {
