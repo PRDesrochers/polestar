@@ -1806,7 +1806,7 @@ end
 -- to take them in (TL.nearOrder), else list's own order.
 local function addDroppers(list, rg, meta, order)
 	if type(list) ~= "table" then return end
-	for j = 1, #list do
+	for j = 1, order and #order or #list do
 		local i = order and order[j] or j
 		local e = list[i]
 		if type(e) == "table" then
@@ -1870,6 +1870,35 @@ function TL.nearOrder(qdb, key, list, meta)
 		end
 		return a < b
 	end)
+	return order
+end
+
+-- For a goal with sources of its own, the places in list of the droppers
+-- that may follow them, in list's order: all but those the quest database
+-- has only on other maps than the goal's and the one the player is on
+-- (#7521: Loch Modan's Bear Meat named Darkshore's Thistle Bears after its
+-- own bears). A dropper with no spawn on record stays. nil (every dropper)
+-- when neither map is known.
+function TL.spawnHere(st, _, map)
+	if map == st.goal or map == st.map then st.on = true end
+end
+
+function TL.hereOrder(qdb, rg, gv, list, meta)
+	local C = ns.Compat
+	if type(list) ~= "table" or not qdb.EachSpawn then return nil end
+	local st = TL.hereSt or {}
+	TL.hereSt = st
+	st.goal = rg.map or gv.map
+	st.map = C.GetPlayerMapPosition and (C.GetPlayerMapPosition()) or nil
+	if not (st.goal or st.map) then return nil end
+	local order = wipe(st.order or {})
+	st.order = order
+	for i = 1, #list do
+		local v = list[i]
+		local id = type(v) == "table" and v.id or (type(meta) == "table" and type(meta[i]) == "table" and meta[i].id) or nil
+		st.on = false
+		if not id or qdb.EachSpawn(id, TL.spawnHere, st) == 0 or st.on then order[#order + 1] = i end
+	end
 	return order
 end
 
@@ -2036,14 +2065,24 @@ local function addGoalNames(gv, rg, qdb)
 	local way = rg.gather or gv.gather
 	if qdb and not (type(way) == "table" and way.skill) then
 		-- With no sources of its own, the droppers near the player first
-		-- (TL.nearOrder); a goal with sources keeps them in the listed order (#1616).
+		-- (TL.nearOrder); a goal with sources keeps them in the listed order
+		-- (#1616), less those that stand only on other maps (TL.hereOrder, #7521).
+		local own = type(src) == "table" and #src > 0
 		if gv.quest and rg.oi and qdb.GetObjectiveMobs then
 			local mobs, meta = qdb.GetObjectiveMobs(gv.quest, rg.oi)
-			addDroppers(mobs, rg, meta, not src and TL.nearOrder(qdb, tonumber(gv.quest) and tonumber(rg.oi) and gv.quest * 100 + rg.oi, mobs, meta))
+			if own then
+				addDroppers(mobs, rg, meta, TL.hereOrder(qdb, rg, gv, mobs, meta))
+			else
+				addDroppers(mobs, rg, meta, not src and TL.nearOrder(qdb, tonumber(gv.quest) and tonumber(rg.oi) and gv.quest * 100 + rg.oi, mobs, meta))
+			end
 		elseif (gv.item or rg.item) and qdb.GetItemDroppers then
 			local item = gv.item or rg.item
 			local d = qdb.GetItemDroppers(item)
-			addDroppers(d, rg, nil, not src and TL.nearOrder(qdb, tonumber(item) and -item, d))
+			if own then
+				addDroppers(d, rg, nil, TL.hereOrder(qdb, rg, gv, d))
+			else
+				addDroppers(d, rg, nil, not src and TL.nearOrder(qdb, tonumber(item) and -item, d))
+			end
 		end
 	end
 end

@@ -2327,6 +2327,9 @@
 		"7123": { "tests": [
 			{ "cargo": "forge-guide", "target": "guide", "file": "rust/crates/forge-guide/tests/guide/dsl_smart.rs", "test": "learn_uses_the_recipes_teachers_even_within_the_apprentice_cap_7123" },
 			{ "node": "tests/profession-trainers.test.js", "test": "Mining guides keep Junior trainers for Apprentice and leave them out of smelting lessons (#7123)" }
+		] },
+		"7521": { "tests": [
+			{ "node": "tests/qol-target-groups.test.js", "test": "a goal with sources of its own leaves out the droppers that stand only on other maps (#7521)" }
 		] }
 	},
 	"seedDrift": {

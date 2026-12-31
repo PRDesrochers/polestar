@@ -18,7 +18,7 @@ const FILES = { name: 'Polestar', files: [
 // droppers: [name, spawns] best chance first; spawns: "map;frame;count;x;y;r..."
 // (frame 1: the live frame) or "" for none. The player stands at 50,50 on
 // map 9000.
-function run(droppers, script) {
+function run(droppers, script, goal = '') {
 	const npcs = droppers.map(([name, spawns], i) => `${500301 + i}\\t'${name}${spawns ? ';' + spawns : ''}`).join('\\n');
 	const item = droppers.map((_, i) => `${500301 + i};${60 - i * 5}`).join(';');
 	const program = 'assert(_VERSION == "Lua 5.1", "requires Lua 5.1")\n' + buildProgram({
@@ -33,7 +33,7 @@ function run(droppers, script) {
 			Q.AddChunk("items", 500100, 500100, "\n500100\t'Bloodscalp Ear;${droppers.length};${item};0\n")
 			Q.AddChunk("quests", 500200, 500200, "\n500200\t" .. table.concat({ "'Test Quest", "", "", "", "", "", "", "", "", "", "", "{2,500100,1" }, ";") .. "\n")
 			q.player = { c = 0, wx = 0, wy = 0 }
-			q.step({ { t = "collect", item = 500100, quest = 500200, oi = 1 } })
+			q.step({ { t = "collect", item = 500100, quest = 500200, oi = 1${goal} } })
 			stub.runTimers()
 			local function rows()
 				local out = {}
@@ -85,6 +85,37 @@ test('droppers with no spawn on the player\'s map keep their drop chance order',
 		['Fen Toad', ''],
 	], 'emit(rows())');
 	assert.deepEqual(names(list), ['Dune Snake', 'Ash Crawler', 'Bog Lurker', 'Cave Bat', 'Elm Treant']);
+});
+
+// #7521 (lordp): Thelsamar Blood Sausages' Bear Meat in Loch Modan listed the Grizzled and Rabid Thistle Bears of
+// Darkshore after its own bears: the droppers that follow a goal's own sources were the item's best by chance over the
+// whole world.
+test('a goal with sources of its own leaves out the droppers that stand only on other maps (#7521)', () => {
+	const bears = [
+		['Bear Patriarch', '9000;1;1;80;80;0'],
+		['Thistle Bear', '9002;1;1;50;50;0'],
+		['Rabid Thistle Bear', '9002;1;2;40;40;0;45;45;0'],
+		['Elder Bear', '9000;1;1;50;50;0'],
+		['Old Sooty', '9002;1;1;10;10;0;9000;1;1;20;20;0'],
+		['Cave Bear', ''],
+		['Den Bear', '9001;1;1;30;30;0'],
+	];
+	const own = ', fromNpcs = { { npc = 500304, npcName = "Elder Bear" } }';
+	const [list, all] = run(bears, String.raw`
+		emit(rows())
+		local out = {}
+		for i, n in ipairs((B.TargetNames(nil, nil, true, true, 12))) do out[i] = n end
+		emit(out)
+	`, own);
+	// Its own source first, then the droppers of this map in drop chance order; one with no spawn on record stays.
+	assert.deepEqual(names(list), ['Elder Bear', 'Bear Patriarch', 'Old Sooty', 'Cave Bear']);
+	assert.deepEqual(all, ['Elder Bear', 'Bear Patriarch', 'Old Sooty', 'Cave Bear']);
+	// The goal's own map counts as well as the player's: a goal on map 9001 keeps the Den Bear.
+	const [away] = run(bears, 'emit(rows())', own + ', map = 9001');
+	assert.deepEqual(names(away), ['Elder Bear', 'Bear Patriarch', 'Old Sooty', 'Cave Bear', 'Den Bear']);
+	// A goal with no sources of its own is as before: the near ones first, the rest by chance.
+	const [bare] = run(bears, 'emit(rows())');
+	assert.deepEqual(names(bare), ['Elder Bear', 'Bear Patriarch', 'Old Sooty', 'Thistle Bear', 'Rabid Thistle Bear']);
 });
 
 // Eight kinds that drop the ear, best chance first, none with a spawn.
