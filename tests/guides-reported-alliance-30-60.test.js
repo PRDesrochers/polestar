@@ -4482,3 +4482,40 @@ test('Arcane Runes (#6869) offers the flare at the island before the hand-in', {
 	assert.equal(step, list[atPilot].step);
 	assert.ok(goal.t === 'use' && goal.item === 10444 && goal.optional && goal.map === 1447);
 });
+
+// #7503 (Wookeh, 0.5.1 Beta): the Pesterhide Snarlers step led to one point by Thalanaar for the Pristine Pesterhide
+// Pelts (98155), 850 yd by the arrow from where the player was getting them. The loop goes round nine of the snarlers'
+// western spawns, down the edge of Thousand Needles.
+test('Thousand Needles (#7503): the Pesterhide Snarler loop in data/places.json goes round their western spawns, clear of Whitereach Post', () => {
+	const root = path.join(__dirname, '..');
+	const place = JSON.parse(fs.readFileSync(path.join(root, 'data', 'places.json'), 'utf8')).places.find((p) => p.quest === 98155 && p.faction === 'Alliance');
+	const loop = place.path.points;
+	assert.equal(place.path.map, 1441);
+	assert.equal(loop.length, 9);
+	// Thousand Needles' map frame (data/forever/map-frames.json, 1441): 4400 by 2933.3 yd, so a map percent is 44 by
+	// 29.333 yd. World x runs north to south with the map's y, world y west to east with its x.
+	const [left, top, W, H] = [-433.333, -3966.667, 44, 29.33333];
+	const yards = ([x, y], [ax, ay]) => Math.hypot((x - ax) * W, (y - ay) * H);
+	const away = (p) => Math.min(...loop.map((q) => yards(p, q)));
+	const spawns = fs
+		.readFileSync(path.join(root, 'forever-db', 'data', 'spawn.jsonl'), 'utf8')
+		.split('\n')
+		.filter((l) => l.includes('"id":4249,'))
+		.map((l) => JSON.parse(l))
+		.filter((s) => s.kind === 'npc' && s.id === 4249)
+		.map((s) => [(left - s.y) / W, (top - s.x) / H]);
+	assert.ok(spawns.length >= 30, `${spawns.length} Pesterhide Snarler spawns in the data`);
+	for (const p of loop) assert.ok(Math.min(...spawns.map((s) => yards(p, s))) <= 1, `${p}: a snarler stands there`);
+	// The western spawns are within 30 yd of a point, but for the two left out: by Whitereach Post, and in the Galak camp.
+	const west = spawns.filter(([x]) => x < 30);
+	const out = west.filter((s) => away(s) > 30);
+	assert.ok(out.length >= 2 && out.every((s) => yards(s, [21.72, 34.2]) < 5 || yards(s, [17.7, 19.89]) < 5), JSON.stringify(out));
+	assert.ok(away([21.72, 34.2]) >= 100 && away([17.7, 19.89]) >= 100, 'both stay 100 yd or more from the loop');
+	// The report's place, and where players' recordings place the pelts on the western side.
+	assert.ok(away([17.16, 36.48]) <= 120, `the report: ${Math.round(away([17.16, 36.48]))} yd`);
+	const quests = JSON.parse(fs.readFileSync(path.join(root, 'data', 'recorded', 'quests.json'), 'utf8'));
+	const recorded = quests['98155'] || quests.quests['98155'];
+	const spots = recorded.objectives.find((o) => o.line === 1).at.value.filter((s) => s.map === 1441 && s.x < 30);
+	assert.ok(spots.length >= 2, 'the recordings place pelts on the western side');
+	for (const s of spots) assert.ok(away([s.x, s.y]) < yards([s.x, s.y], loop[0]), `${s.x},${s.y}: nearer a point of the loop than the old one`);
+});

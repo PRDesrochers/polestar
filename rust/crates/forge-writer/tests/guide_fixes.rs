@@ -338,6 +338,38 @@ fn supplies_and_studies_is_done_in_the_dustbowl_6517() {
 	assert_eq!(tree[file], after);
 }
 
+// Wookeh (#7503): the Pesterhide Snarlers step led to one point by Thalanaar for the Pristine Pesterhide Pelts
+// (98155), a mob that stands along the whole western edge of Thousand Needles. The place record is a loop round nine
+// of the western spawns.
+#[test]
+fn pesterhide_snarler_loop_goes_down_the_western_edge_of_thousand_needles_7503() {
+	let file = "forever/alliance/30-40/03-ashenvale.guide";
+	let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");
+	let all = document("data/places.json");
+	let places = json!({ "places": all["places"].as_array().unwrap().iter().filter(|r| r["issue"] == 7503).collect::<Vec<_>>() });
+	let ours = |s: &&str| s.lines().any(|l| l.trim_start().starts_with("collect 279472 quest 98155"));
+	let before = std::fs::read_to_string(root.join("forge/seed/guides").join(file)).unwrap().replace("\r\n", "\n");
+	let mut tree = BTreeMap::from([(file.to_string(), before.clone())]);
+	let write = |tree: &mut BTreeMap<String, String>, side: &str| apply(tree, &[file.into()], &HashSet::from([98155]), Some(side), Records { places: Some(&places), guide_fixes: None }, None);
+	let rows = write(&mut tree, "Alliance");
+	assert!(rows.len() == 1 && (rows[0].state == "applied" || rows[0].state == "redundant"), "{rows:?}");
+	let after = tree[file].clone();
+	let steps: Vec<&str> = after.split("\nstep ").filter(ours).collect();
+	assert_eq!(steps.len(), 1, "one step hunts the snarlers");
+	let want = ["12.27,15.27", "14,14.48", "13.38,13.22", "12.99,11.11", "9.62,9.28", "10.06,15.74", "12.19,25.82", "15.66,30.85", "18.78,33.93"].map(|p| format!("goto {p} map 1441 era"));
+	let gotos: Vec<&str> = steps[0].lines().map(str::trim).filter(|l| l.starts_with("goto ")).collect();
+	assert_eq!(gotos, want, "{}", steps[0]);
+	assert_eq!(steps[0].lines().filter(|l| l.trim() == "loop").count(), 1, "{}", steps[0]);
+	// Nothing outside the step moves, a second write changes nothing, and the Horde does not take the record.
+	let rest = |text: &str| text.split("\nstep ").filter(|s| !ours(s)).map(str::to_string).collect::<Vec<_>>();
+	assert_eq!(rest(&before), rest(&after));
+	write(&mut tree, "Alliance");
+	assert_eq!(tree[file], after);
+	let mut horde = BTreeMap::from([(file.to_string(), before.clone())]);
+	write(&mut horde, "Horde");
+	assert_eq!(horde[file], before);
+}
+
 #[test]
 fn desolace_insane_druids_routes_through_the_barrow_den_entrance_first() {
 	let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..");

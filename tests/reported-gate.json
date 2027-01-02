@@ -10,6 +10,10 @@
 		"6312": { "tests": [
 			{ "node": "tests/group-finder.test.js", "test": "after a chat slot opens, Test and Find a group can join the finder channel again (#6312)" }
 		] },
+		"7503": { "tests": [
+			{ "cargo": "forge-writer", "target": "guide_fixes", "file": "rust/crates/forge-writer/tests/guide_fixes.rs", "test": "pesterhide_snarler_loop_goes_down_the_western_edge_of_thousand_needles_7503" },
+			{ "node": "tests/guides-reported-alliance-30-60.test.js", "test": "Thousand Needles (#7503): the Pesterhide Snarler loop in data/places.json goes round their western spawns, clear of Whitereach Post" }
+		] },
 		"5775": { "tests": [
 			{ "cargo": "forge-writer", "target": "guide_fixes", "file": "rust/crates/forge-writer/tests/guide_fixes.rs", "test": "elwynn_binding_sends_the_warlock_down_to_the_circle_before_using_the_choker" }
 		] },

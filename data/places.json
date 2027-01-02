@@ -6385,6 +6385,70 @@
 				}
 			],
 			"issue": 5893
+		},
+		{
+			"id": "7503-pesterhide-snarler-loop",
+			"faction": "Alliance",
+			"quest": 98155,
+			"objective": 1,
+			"path": {
+				"map": 1441,
+				"frame": "era",
+				"points": [
+					[
+						12.27,
+						15.27
+					],
+					[
+						14,
+						14.48
+					],
+					[
+						13.38,
+						13.22
+					],
+					[
+						12.99,
+						11.11
+					],
+					[
+						9.62,
+						9.28
+					],
+					[
+						10.06,
+						15.74
+					],
+					[
+						12.19,
+						25.82
+					],
+					[
+						15.66,
+						30.85
+					],
+					[
+						18.78,
+						33.93
+					]
+				]
+			},
+			"note": "Pristine Pesterhide Pelts (98155): only Pesterhide Snarlers (4249, level 28-29) drop the pelt. The step led to one point by Thalanaar, 12.27,15.27 on the Thousand Needles map (its 92.2,44.2 on the Feralas map), so the hunt showed one place for a mob that stands along the whole western edge of Thousand Needles (#7503). The loop goes round nine of the western spawns: six by Thalanaar and three down the edge to 18.78,33.93. It leaves out the spawn at 21.72,34.2, 43 to 55 yd from the Horde's Whitereach Post (Motega Firemane, Pack Kodo, Wizlo Bearingshiner), the one at 17.7,19.89, which stands among the Galak centaurs beside Steelsnap (30), and the one at 12.11,16.07, 24 yd from the loop's first point. The eastern spawns, about 2,100 yd away past Freewind Post, stay out too.",
+			"source": [
+				{
+					"kind": "client",
+					"ref": "forever-db/data/spawn.jsonl: Pesterhide Snarler (4249) spawns 16, 17, 18, 23, 25, 26, 28, 29 and 32, the nine points of the loop (map 1441, to within 1 yd)"
+				},
+				{
+					"kind": "recording",
+					"ref": "data/recorded/quests.json, quest 98155 objective 1 (trusted, 4 players): 2 at 11.7,24.99 and 2 at 9.29,20.75 (map 1441), 33 and 151 yd from a point of the loop, 286 and 207 yd from the old point"
+				},
+				{
+					"kind": "in-game-check",
+					"ref": "#7503: Wookeh, a level 34 Dwarf Rogue on 0.5.1 Beta, had 3 of 5 pelts at 17.16,36.48 (map 1441), 103 yd from the loop's southern point, with the arrow 850 yd away at the old point"
+				}
+			],
+			"issue": 7503
 		}
 	]
 }
